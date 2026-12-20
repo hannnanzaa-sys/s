@@ -6775,12 +6775,12 @@ do
 			-- (Tidak mengubah Rotation paksa, karena server memvalidasi posisi jarum asli.)
 			local lr = (tonumber(line.Rotation) or 0) % 360
 			local tr = (tonumber(target.Rotation) or 0) % 360
-			local startA = (tr + 101) % 360
-			local endA = (tr + 117) % 360
-			local inside = angleInSpan(lr, startA, endA)
-				or hasCrossedAngle(TrapSkill.LastLine, lr, startA, endA)
+			-- Jendela sukses sama dengan Legit (102-116), area tekan dibuat sedikit
+			-- di tengah (103-115) supaya tidak kena tepi jendela.
+			local crossed = hasCrossedAngle(TrapSkill.LastLine, lr, (tr + 102) % 360, (tr + 116) % 360)
+			local inside = (TrapSkill.LastLine ~= nil) and angleInSpan(lr, (tr + 103) % 360, (tr + 115) % 360)
 			TrapSkill.LastLine = lr
-			if inside then
+			if crossed or inside then
 				pressTrapKey(0.12)
 			end
 			return true
