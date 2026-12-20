@@ -6787,21 +6787,24 @@ do
 	local function runTrapInstant(pg)
 		local line, target = findTrapPrompt(pg)
 		if line and target then
-			-- Mode Instant: jarum ditahan di tengah area sukses tiap frame, lalu
-			-- tombol ditekan berulang cepat sampai game menerima.
+			-- Mode Instant (sesuai logic asli): jarum dipindah ke titik sukses lalu
+			-- tombol ditekan SEKALI. Jarum ditahan sebentar selama tombol diproses.
 			if not TrapSkill.InstantLock or TrapSkill.InstantLock.line ~= line then
-				TrapSkill.InstantLock = { line = line, target = target, start = os.clock() }
+				TrapSkill.InstantLock = { line = line, target = target, start = os.clock(), pressed = false }
 			end
-			applyInstantLock()
-
-			local held = os.clock() - (TrapSkill.InstantLock.start or os.clock())
-			if held < 0.6 then
-				pressTrapKey(0.10)
+			local lk = TrapSkill.InstantLock
+			local held = os.clock() - (lk.start or os.clock())
+			if held <= 0.45 then
+				applyInstantLock()
+				if not lk.pressed then
+					lk.pressed = true
+					pressTrapKey(0.22)
+				end
 				return true
 			end
 
-			-- Cadangan: kalau paksaan jarum ditolak game, lepas kunci dan pakai
-			-- jarum asli (cara yang sama dengan mode Legit).
+			-- Cadangan kalau game menolak jarum yang dipindah: tunggu jarum asli
+			-- masuk area sukses (cara Legit), supaya trap tidak gagal.
 			TrapSkill.InstantLock = nil
 			local lr = (tonumber(line.Rotation) or 0) % 360
 			local tr = (tonumber(target.Rotation) or 0) % 360
@@ -6809,7 +6812,7 @@ do
 			local inside = (TrapSkill.LastLine ~= nil) and angleInSpan(lr, (tr + 103) % 360, (tr + 115) % 360)
 			TrapSkill.LastLine = lr
 			if crossed or inside then
-				pressTrapKey(0.10)
+				pressTrapKey(0.14)
 			end
 			return true
 		end
