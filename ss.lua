@@ -6717,10 +6717,10 @@ do
 	end
 
 	local function pressTrapKey(delayAfter)
-		if TrapSkill.Busy then return end
+		if TrapSkill.Busy then return false end
 		local now = os.clock()
-		local cooldown = delayAfter or 0.14
-		if now - TrapSkill.LastPress < cooldown then return end
+		local cooldown = math.min(delayAfter or 0.14, 0.12)
+		if now - TrapSkill.LastPress < cooldown then return false end
 
 		TrapSkill.Busy = true
 		TrapSkill.LastPress = now
@@ -6762,6 +6762,7 @@ do
 			TrapSkill.Busy = false
 			TrapSkill.LastLine = nil
 		end)
+		return true
 	end
 
 	local function findTrapPrompt(pg)
@@ -6794,11 +6795,13 @@ do
 			end
 			local lk = TrapSkill.InstantLock
 			local held = os.clock() - (lk.start or os.clock())
-			if held <= 0.45 then
+			if held <= 0.55 then
 				applyInstantLock()
-				if not lk.pressed then
-					lk.pressed = true
-					pressTrapKey(0.22)
+				-- Tunggu trap benar-benar siap dulu (hindari tekan di frame pertama).
+				if held >= 0.08 and not lk.pressed then
+					if pressTrapKey(0.22) then
+						lk.pressed = true
+					end
 				end
 				return true
 			end
