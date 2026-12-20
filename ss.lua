@@ -6788,39 +6788,29 @@ do
 	local function runTrapInstant(pg)
 		local line, target = findTrapPrompt(pg)
 		if line and target then
-			-- Mode Instant (sesuai logic asli): jarum dipindah ke titik sukses lalu
-			-- tombol ditekan SEKALI. Jarum ditahan sebentar selama tombol diproses.
-			if not TrapSkill.InstantLock or TrapSkill.InstantLock.line ~= line then
-				TrapSkill.InstantLock = { line = line, target = target, start = os.clock(), pressed = false }
+			-- Mode Instant: versi dipercepat dari Legit. Game memvalidasi posisi
+			-- jarum asli, jadi jangan diubah. Begitu jarum asli menyentuh area
+			-- sukses trap, langsung tekan (tanpa nunggu lewat tengah).
+			if not TrapSkill.InstantSeen or TrapSkill.InstantLine ~= line then
+				TrapSkill.InstantSeen = true
+				TrapSkill.InstantLine = line
+				TrapSkill.LastLine = nil
 			end
-			local lk = TrapSkill.InstantLock
-			local held = os.clock() - (lk.start or os.clock())
-			if held <= 0.55 then
-				applyInstantLock()
-				-- Tunggu trap benar-benar siap dulu (hindari tekan di frame pertama).
-				if held >= 0.08 and not lk.pressed then
-					if pressTrapKey(0.22) then
-						lk.pressed = true
-					end
-				end
-				return true
-			end
-
-			-- Cadangan kalau game menolak jarum yang dipindah: tunggu jarum asli
-			-- masuk area sukses (cara Legit), supaya trap tidak gagal.
-			TrapSkill.InstantLock = nil
 			local lr = (tonumber(line.Rotation) or 0) % 360
 			local tr = (tonumber(target.Rotation) or 0) % 360
-			local crossed = hasCrossedAngle(TrapSkill.LastLine, lr, (tr + 102) % 360, (tr + 116) % 360)
-			local inside = (TrapSkill.LastLine ~= nil) and angleInSpan(lr, (tr + 103) % 360, (tr + 115) % 360)
+			local startA = (tr + 102) % 360
+			local endA = (tr + 116) % 360
+			local crossed = hasCrossedAngle(TrapSkill.LastLine, lr, startA, endA)
+			local inside = (TrapSkill.LastLine ~= nil) and angleInSpan(lr, startA, endA)
 			TrapSkill.LastLine = lr
 			if crossed or inside then
-				pressTrapKey(0.14)
+				pressTrapKey(0.10)
 			end
 			return true
 		end
+		TrapSkill.InstantSeen = false
+		TrapSkill.InstantLine = nil
 		TrapSkill.LastLine = nil
-		TrapSkill.InstantLock = nil
 
 		for _, gui in ipairs(pg:GetChildren()) do
 			if gui:IsA("ScreenGui") and gui.Enabled then
@@ -6883,7 +6873,6 @@ do
 	end
 
 	local function stopTrapLoop()
-		pcall(function() RunService:UnbindFromRenderStep("HanxTrapInstantForce") end)
 		if trapLoopConn then
 			pcall(function() trapLoopConn:Disconnect() end)
 			trapLoopConn = nil
@@ -6893,18 +6882,6 @@ do
 
 	local function startTrapLoop()
 		stopTrapLoop()
-		-- Jalankan paling akhir di frame supaya penulisan Rotation kita menang
-		-- atas update jarum dari game.
-		RunService:BindToRenderStep("HanxTrapInstantForce", 3001, function()
-			if TrapSkill.Enabled and TrapSkill.InstantLock then
-				applyInstantLock()
-			end
-		end)
-		trapLoopConn = RunService.Heartbeat:Connect(function()
-			if TrapSkill.Enabled and TrapSkill.InstantLock then
-				applyInstantLock()
-			end
-		end)
 		trapLoopConn = RunService.RenderStepped:Connect(function()
 			if not TrapSkill.Enabled or TrapSkill.Busy then return end
 			local pg = getPlayerGuiSafe()
