@@ -2521,6 +2521,7 @@ local ID_DICT = {
 	["Silent Aim Butcher (VIP)"] = "Silent Aim Butcher (VIP)", ["Silent Veil (VIP)"] = "Silent Veil (VIP)",
 	["SILENT VEIL"] = "SILENT VEIL", ["REDEEM KEY"] = "REDEEM KEY", ["VIP"] = "VIP",
 	["HIT!"] = "HIT!", ["FOV"] = "FOV", ["HANX HUB"] = "HANX HUB",
+	["Tap to open"] = "Ketuk untuk buka",
 }
 
 local function langTranslate(text)
@@ -6616,6 +6617,8 @@ do
 		Busy      = false,
 		LastLine  = nil,
 		LastPress = 0,
+		ForceLine = nil,
+		ForceTarget = nil,
 	}
 	local trapLoopConn = nil
 
@@ -6633,6 +6636,22 @@ do
 		TrapSkill.Mode = (mode == "Instant") and "Instant" or "Legit"
 		FeatureState.TrapSkillMode = TrapSkill.Mode
 		TrapSkill.LastLine = nil
+		TrapSkill.ForceLine, TrapSkill.ForceTarget = nil, nil
+	end
+
+	-- Paksa jarum tetap di posisi target (dipakai mode Instant).
+	local function forceLineToTarget()
+		local line, target = TrapSkill.ForceLine, TrapSkill.ForceTarget
+		if not (line and target) then return false end
+		if not line.Parent or not target.Parent or not target.Visible then
+			TrapSkill.ForceLine, TrapSkill.ForceTarget = nil, nil
+			return false
+		end
+		local tr = (tonumber(target.Rotation) or 0) % 360
+		pcall(function()
+			line.Rotation = (tr + 109) % 360
+		end)
+		return true
 	end
 
 	local function hasCrossedAngle(prevAngle, currAngle, startAngle, endAngle)
@@ -6681,6 +6700,8 @@ do
 		TrapSkill.LastPress = now
 
 		task.spawn(function()
+			-- Tahan jarum di target tepat sebelum tombol ditekan.
+			forceLineToTarget()
 			if type(AS_PressSkill) == "function" then
 				pcall(AS_PressSkill)
 			else
@@ -6713,9 +6734,12 @@ do
 					end)
 				end
 			end
+			task.wait(0.02)
+			forceLineToTarget()
 			task.wait(delayAfter or 0.08)
 			TrapSkill.Busy = false
 			TrapSkill.LastLine = nil
+			TrapSkill.ForceLine, TrapSkill.ForceTarget = nil, nil
 		end)
 	end
 
@@ -6742,10 +6766,8 @@ do
 	local function runTrapInstant(pg)
 		local line, target = findTrapPrompt(pg)
 		if line and target then
-			local tr = (tonumber(target.Rotation) or 0) % 360
-			pcall(function()
-				line.Rotation = (tr + 109) % 360
-			end)
+			TrapSkill.ForceLine, TrapSkill.ForceTarget = line, target
+			forceLineToTarget()
 			pressTrapKey(0.35)
 			return true
 		end
@@ -6820,7 +6842,12 @@ do
 	local function startTrapLoop()
 		stopTrapLoop()
 		trapLoopConn = RunService.RenderStepped:Connect(function()
-			if not TrapSkill.Enabled or TrapSkill.Busy then return end
+			if not TrapSkill.Enabled then return end
+			-- Mode Instant: jarum ditahan terus di target tiap frame sampai tombol terkirim.
+			if TrapSkill.ForceLine then
+				forceLineToTarget()
+			end
+			if TrapSkill.Busy then return end
 			local pg = getPlayerGuiSafe()
 			if not pg then
 				TrapSkill.LastLine = nil
@@ -6846,6 +6873,7 @@ do
 		FeatureState.TrapSkill = TrapSkill.Enabled
 		TrapSkill.Busy = false
 		TrapSkill.LastLine = nil
+		TrapSkill.ForceLine, TrapSkill.ForceTarget = nil, nil
 		API.Enabled = TrapSkill.Enabled
 
 		if not TrapSkill.Enabled then
@@ -16616,29 +16644,100 @@ GUIRefs.FloatButton = make("TextButton", {
 	AutoButtonColor = false,
 	AnchorPoint = Vector2.new(0, 0),
 	Position = UDim2.fromOffset(18, 86),
-	Size = UDim2.fromOffset(52, 52),
+	Size = UDim2.fromOffset(118, 48),
 	BackgroundColor3 = Theme.Sidebar,
-	BackgroundTransparency = 0.12,
+	BackgroundTransparency = 0.06,
 	BorderSizePixel = 0,
 	Text = "",
 	Visible = false,
 	ZIndex = 60,
 }, GUIRefs.ScreenGui)
-corner(GUIRefs.FloatButton, 16)
-GUIRefs.floatStroke = stroke(GUIRefs.FloatButton, WHITE, 1.5, 0.22)
-attachStaticRoundedBg(GUIRefs.FloatButton, 0.52, 16)
+corner(GUIRefs.FloatButton, 14)
+GUIRefs.floatStroke = stroke(GUIRefs.FloatButton, Theme.Stroke, 1.2, 0.25)
+attachStaticRoundedBg(GUIRefs.FloatButton, 0.52, 14)
+
+-- Kiri: logo bulat. Ini area KETUK (buka GUI).
+local floatLogoCard = make("Frame", {
+	Name = "FloatLogoCard",
+	BackgroundColor3 = Color3.fromRGB(15, 14, 28),
+	BackgroundTransparency = 0.02,
+	BorderSizePixel = 0,
+	Position = UDim2.fromOffset(6, 6),
+	Size = UDim2.fromOffset(36, 36),
+	ZIndex = 61,
+}, GUIRefs.FloatButton)
+corner(floatLogoCard, 11)
+stroke(floatLogoCard, Theme.Stroke, 1, 0.45)
 
 GUIRefs.floatLogo = make("ImageLabel", {
 	Name = "FloatLogo",
 	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.new(0.5, 0, 0.5, -1),
-	Size = UDim2.new(1, 2, 1, 2),
+	Position = UDim2.fromScale(0.5, 0.5),
+	Size = UDim2.new(1, -6, 1, -6),
 	BackgroundTransparency = 1,
 	Image = HANX_ASSETS.minisize_logo_id,
 	ScaleType = Enum.ScaleType.Fit,
 	ZIndex = 62,
+}, floatLogoCard)
+corner(GUIRefs.floatLogo, 8)
+
+-- Tengah: nama + petunjuk ketuk.
+local floatTitle = make("TextLabel", {
+	Name = "FloatTitle",
+	BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(48, 9),
+	Size = UDim2.fromOffset(46, 14),
+	Text = "HANX HUB",
+	TextColor3 = WHITE,
+	TextSize = fsz(9.5),
+	Font = Enum.Font.GothamBlack,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	ZIndex = 62,
 }, GUIRefs.FloatButton)
-corner(GUIRefs.floatLogo, 12)
+
+local floatHint = make("TextLabel", {
+	Name = "FloatHint",
+	BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(48, 24),
+	Size = UDim2.fromOffset(46, 12),
+	Text = "Tap to open",
+	TextColor3 = Theme.Muted,
+	TextSize = fsz(7.4),
+	Font = Enum.Font.GothamSemibold,
+	TextXAlignment = Enum.TextXAlignment.Left,
+	TextTruncate = Enum.TextTruncate.AtEnd,
+	ZIndex = 62,
+}, GUIRefs.FloatButton)
+
+-- Kanan: gagang geser (titik-titik). Ini area GESER.
+local floatGrip = make("Frame", {
+	Name = "FloatGrip",
+	BackgroundColor3 = Color3.fromRGB(36, 34, 62),
+	BackgroundTransparency = 0.1,
+	BorderSizePixel = 0,
+	Position = UDim2.new(1, -22, 0, 5),
+	Size = UDim2.fromOffset(17, 38),
+	ZIndex = 61,
+}, GUIRefs.FloatButton)
+corner(floatGrip, 8)
+stroke(floatGrip, Theme.Stroke, 1, 0.5)
+
+for col = 0, 1 do
+	for row = 0, 2 do
+		local dot = make("Frame", {
+			Name = "GripDot",
+			BackgroundColor3 = Color3.fromRGB(196, 192, 226),
+			BackgroundTransparency = 0.15,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0.5, (col == 0) and -3 or 3, 0.5, (row - 1) * 6),
+			Size = UDim2.fromOffset(3, 3),
+			ZIndex = 63,
+		}, floatGrip)
+		corner(dot, 99)
+	end
+end
 
 GUIRefs.isExpanded = false
 GUIRefs.savedPreExpandSize = GUIRefs.Root.Size
@@ -16657,6 +16756,43 @@ local function setMainVisible(visible)
 	end
 end
 
+-- Saat tombol "+" (perbesar) dipakai, ukuran teks ikut membesar.
+GUIRefs.expandFontFactor = 1
+local function applyFontScaleTo(inst, factor)
+	if inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
+		if not inst:GetAttribute("HanxBaseTextSize") then
+			inst:SetAttribute("HanxBaseTextSize", inst.TextSize)
+		end
+		local base = tonumber(inst:GetAttribute("HanxBaseTextSize")) or inst.TextSize
+		local newSize = math.max(1, math.floor(base * factor + 0.5))
+		if inst.TextSize ~= newSize then inst.TextSize = newSize end
+	elseif inst:IsA("UITextSizeConstraint") then
+		if not inst:GetAttribute("HanxBaseMax") then
+			inst:SetAttribute("HanxBaseMax", inst.MaxTextSize)
+		end
+		local base = tonumber(inst:GetAttribute("HanxBaseMax")) or inst.MaxTextSize
+		local newMax = math.max(1, math.floor(base * factor + 0.5))
+		if inst.MaxTextSize ~= newMax then inst.MaxTextSize = newMax end
+	end
+end
+local function applyExpandedFontScale(factor)
+	GUIRefs.expandFontFactor = factor or 1
+	if not GUIRefs.Root then return end
+	for _, d in ipairs(GUIRefs.Root:GetDescendants()) do
+		pcall(applyFontScaleTo, d, GUIRefs.expandFontFactor)
+	end
+end
+if GUIRefs.Root then
+	GUIRefs.Root.DescendantAdded:Connect(function(d)
+		local f = GUIRefs.expandFontFactor or 1
+		if f > 1 then
+			task.defer(function()
+				if d and d.Parent then pcall(applyFontScaleTo, d, GUIRefs.expandFontFactor or 1) end
+			end)
+		end
+	end)
+end
+
 local function toggleExpand()
 	if not GUIRefs.Root or not GUIRefs.Root.Parent then return end
 	local cam = workspace.CurrentCamera
@@ -16668,15 +16804,20 @@ local function toggleExpand()
 		GUIRefs.savedPreExpandPos = GUIRefs.Root.Position
 		GUIRefs.isExpanded = true
 
+		local baseW = math.max(tonumber(GUIRefs.savedPreExpandSize.X.Offset) or GUIRefs.baseWidth, 1)
 		local targetW = math.floor(((vp.X - GUIRefs.screenMargin * 2) / sc))
 		local targetH = math.floor(((vp.Y - GUIRefs.screenMargin * 2) / sc))
 		GUIRefs.Root.Size = UDim2.fromOffset(math.max(420, targetW), math.max(300, targetH))
 		GUIRefs.Root.Position = UDim2.fromScale(0.5, 0.5)
+		-- Teks ikut membesar sebanding pelebaran panel (dibatasi supaya tetap enak dibaca).
+		local fontFactor = safeClamp((tonumber(GUIRefs.Root.Size.X.Offset) or targetW) / baseW, 1.05, 1.35)
+		applyExpandedFontScale(fontFactor)
 		lockRootInsideScreen()
 	else
 		GUIRefs.isExpanded = false
 		GUIRefs.Root.Size = GUIRefs.savedPreExpandSize
 		GUIRefs.Root.Position = GUIRefs.savedPreExpandPos
+		applyExpandedFontScale(1)
 		lockRootInsideScreen()
 	end
 end
@@ -16712,7 +16853,7 @@ trackConn(GUIRefs.FloatButton.InputBegan:Connect(function(input)
 		GUIRefs.floatDragStartInput = Vector2.new(input.Position.X, input.Position.Y)
 		GUIRefs.floatDragStartPos = Vector2.new(GUIRefs.FloatButton.Position.X.Offset, GUIRefs.FloatButton.Position.Y.Offset)
 		tween(GUIRefs.FloatButton, { BackgroundColor3 = Theme.Hover }, 0.12)
-		tween(GUIRefs.floatStroke, { Color = WHITE, Transparency = 0.08 }, 0.12)
+		tween(GUIRefs.floatStroke, { Color = Color3.fromRGB(150, 140, 220), Transparency = 0.05 }, 0.12)
 	end
 end))
 
@@ -16737,7 +16878,7 @@ trackConn(UserInputService.InputEnded:Connect(function(input)
 			GUIRefs.floatDragging = false
 			lockFloatInsideScreen()
 			tween(GUIRefs.FloatButton, { BackgroundColor3 = Theme.Sidebar }, 0.16)
-			tween(GUIRefs.floatStroke, { Color = WHITE, Transparency = 0.22 }, 0.16)
+			tween(GUIRefs.floatStroke, { Color = Theme.Stroke, Transparency = 0.25 }, 0.16)
 			if not GUIRefs.floatMoved then
 				setMainVisible(true)
 			end
