@@ -6824,24 +6824,13 @@ do
 					end);
 				end);
 			end
-			if Action then
-				pcall(function()
-					if Action:IsA("GuiButton") then
-						Action:Activate();
-					end
-				end);
-				if (typeof(firesignal) == "function") then
-					pcall(function()
-						firesignal(Action.MouseButton1Down);
-						-- Fix: pasangan Up wajib ada, kalau cuma Down game mikir tombol
-						-- hold-to-repair ditekan terus -> karakter nyangkut gak bisa
-						-- gerak sampe skillcheck/gen kelar sendiri.
-						task.defer(function()
-							pcall(function() firesignal(Action.MouseButton1Up); end);
-						end);
-					end);
-				end
-			end
+			-- Fix (nyangkut gak bisa lari): `Action` = tombol HOLD-TO-REPAIR yang sama
+			-- dipakai buat mulai/nerusin repair (Survivor-mob.Controls.action), BUKAN
+			-- tombol skillcheck. Nembak Activate/MouseButton1Down-Up ke tombol ini tiap
+			-- skillcheck sukses bikin game nganggep tombol itu "ditekan ulang", jadi
+			-- state hold-repair ke-refresh terus dan karakter kekunci sampe gen kelar
+			-- walau jari/real-input lu udah lepas. Cukup "check" + Space buat lewatin
+			-- skillcheck-nya; tombol Action dibiarin ngikutin input asli lu aja.
 			return true;
 		end
 
