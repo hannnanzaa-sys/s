@@ -6815,6 +6815,12 @@ do
 				if (typeof(firesignal) == "function") then
 					pcall(function()
 						firesignal(Action.MouseButton1Down);
+						-- Fix: pasangan Up wajib ada, kalau cuma Down game mikir tombol
+						-- hold-to-repair ditekan terus -> karakter nyangkut gak bisa
+						-- gerak sampe skillcheck/gen kelar sendiri.
+						task.defer(function()
+							pcall(function() firesignal(Action.MouseButton1Up); end);
+						end);
 					end);
 				end
 			end
