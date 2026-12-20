@@ -6640,6 +6640,16 @@ do
 	end
 
 	-- Paksa jarum tetap di posisi target (dipakai mode Instant).
+	local function angleInSpan(ang, sAng, eAng)
+		ang = ang % 360
+		sAng = sAng % 360
+		eAng = eAng % 360
+		if sAng <= eAng then
+			return ang >= sAng and ang <= eAng
+		end
+		return ang >= sAng or ang <= eAng
+	end
+
 	local function forceLineToTarget()
 		local line, target = TrapSkill.ForceLine, TrapSkill.ForceTarget
 		if not (line and target) then return false end
@@ -6700,8 +6710,6 @@ do
 		TrapSkill.LastPress = now
 
 		task.spawn(function()
-			-- Tahan jarum di target tepat sebelum tombol ditekan.
-			forceLineToTarget()
 			if type(AS_PressSkill) == "function" then
 				pcall(AS_PressSkill)
 			else
@@ -6734,12 +6742,9 @@ do
 					end)
 				end
 			end
-			task.wait(0.02)
-			forceLineToTarget()
 			task.wait(delayAfter or 0.08)
 			TrapSkill.Busy = false
 			TrapSkill.LastLine = nil
-			TrapSkill.ForceLine, TrapSkill.ForceTarget = nil, nil
 		end)
 	end
 
@@ -6766,11 +6771,21 @@ do
 	local function runTrapInstant(pg)
 		local line, target = findTrapPrompt(pg)
 		if line and target then
-			TrapSkill.ForceLine, TrapSkill.ForceTarget = line, target
-			forceLineToTarget()
-			pressTrapKey(0.35)
+			-- Mode Instant: tekan langsung begitu jarum asli ada di area sukses trap.
+			-- (Tidak mengubah Rotation paksa, karena server memvalidasi posisi jarum asli.)
+			local lr = (tonumber(line.Rotation) or 0) % 360
+			local tr = (tonumber(target.Rotation) or 0) % 360
+			local startA = (tr + 101) % 360
+			local endA = (tr + 117) % 360
+			local inside = angleInSpan(lr, startA, endA)
+				or hasCrossedAngle(TrapSkill.LastLine, lr, startA, endA)
+			TrapSkill.LastLine = lr
+			if inside then
+				pressTrapKey(0.12)
+			end
 			return true
 		end
+		TrapSkill.LastLine = nil
 
 		for _, gui in ipairs(pg:GetChildren()) do
 			if gui:IsA("ScreenGui") and gui.Enabled then
@@ -6842,12 +6857,7 @@ do
 	local function startTrapLoop()
 		stopTrapLoop()
 		trapLoopConn = RunService.RenderStepped:Connect(function()
-			if not TrapSkill.Enabled then return end
-			-- Mode Instant: jarum ditahan terus di target tiap frame sampai tombol terkirim.
-			if TrapSkill.ForceLine then
-				forceLineToTarget()
-			end
-			if TrapSkill.Busy then return end
+			if not TrapSkill.Enabled or TrapSkill.Busy then return end
 			local pg = getPlayerGuiSafe()
 			if not pg then
 				TrapSkill.LastLine = nil
