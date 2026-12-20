@@ -6915,56 +6915,10 @@ genState.applySpeed = function(on)
 	end
 end
 
+-- Hook remote dimatikan total. Hook bisa memblokir balasan skillcheck dari game,
+-- akibatnya karakter terkunci dan tidak bisa lari. Sekarang cukup tekan tombol asli.
 genState.installHook = function()
-	if genState.hookOn then return end
-	if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then return end
-	local nowHook = os.clock()
-	if (nowHook - (genState.hookAt or 0)) < 3 then return end
-	genState.hookAt = nowHook
-	local ok = pcall(function()
-		local oldNamecall
-		oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
-			local mOk, method = pcall(getnamecallmethod)
-			if not mOk then return oldNamecall(self, ...) end
-			-- Hook cuma aktif selama GenSkill nyala dan hanya sesaat setelah kita menekan.
-			if method == "FireServer" and FeatureState.GenSkill == true
-				and genState.armed and os.clock() <= genState.armedUntil then
-				local callerOk = true
-				if type(checkcaller) == "function" then
-					local cOk, cVal = pcall(checkcaller)
-					callerOk = cOk and cVal == true
-				end
-				if not callerOk then
-					local okName, name = pcall(function() return self.Name end)
-					if okName and name then
-						local n = string.lower(tostring(name))
-						if string.find(n, "skillcheck", 1, true) or string.find(n, "skill check", 1, true) then
-							local isFail = string.find(n, "fail", 1, true) ~= nil
-							local isResult = string.find(n, "result", 1, true) or string.find(n, "valid", 1, true)
-								or string.find(n, "success", 1, true)
-							if isFail then
-								local okP, parent = pcall(function() return self.Parent end)
-								local valid = nil
-								if okP and parent then
-									valid = parent:FindFirstChild("Skillcheckvalidated") or parent:FindFirstChild("SkillCheckResultEvent")
-								end
-								if valid then
-									local called = pcall(function() return oldNamecall(valid, true) end)
-									if called then return end
-								end
-							elseif isResult then
-								local args = { ... }
-								args[1] = true
-								return oldNamecall(self, table.unpack(args))
-							end
-						end
-					end
-				end
-			end
-			return oldNamecall(self, ...)
-		end)
-	end)
-	genState.hookOn = ok
+	return
 end
 
 trackConn(RunService.RenderStepped:Connect(function()
