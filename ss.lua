@@ -130,21 +130,21 @@ pcall(function()
 	card.AnchorPoint = Vector2.new(0.5, 0)
 	card.Position = UDim2.new(0.5, 0, 0, 22)
 	card.Size = UDim2.fromOffset(300, 62)
-	card.BackgroundColor3 = Color3.fromRGB(12, 14, 22)
+	card.BackgroundColor3 = Color3.fromRGB(11, 7, 22)
 	card.BackgroundTransparency = 0.08
 	card.BorderSizePixel = 0
 	card.Parent = sg
 	local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 16); cc.Parent = card
-	local st = Instance.new("UIStroke"); st.Color = Color3.fromRGB(98, 128, 255); st.Thickness = 1; st.Transparency = 0.55; st.Parent = card
+	local st = Instance.new("UIStroke"); st.Color = Color3.fromRGB(150, 110, 255); st.Thickness = 1; st.Transparency = 0.55; st.Parent = card
 	local bar = Instance.new("Frame")
 	bar.Name = "Accent"
 	bar.Position = UDim2.new(0, 14, 0, 14)
 	bar.Size = UDim2.fromOffset(4, 34)
-	bar.BackgroundColor3 = Color3.fromRGB(98, 128, 255)
+	bar.BackgroundColor3 = Color3.fromRGB(170, 120, 255)
 	bar.BorderSizePixel = 0
 	bar.Parent = card
 	local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(1, 0); bc.Parent = bar
-	local grad = Instance.new("UIGradient"); grad.Rotation = 90; grad.Color = ColorSequence.new(Color3.fromRGB(98, 128, 255), Color3.fromRGB(180, 200, 255)); grad.Parent = bar
+	local grad = Instance.new("UIGradient"); grad.Rotation = 90; grad.Color = ColorSequence.new(Color3.fromRGB(190, 140, 255), Color3.fromRGB(255, 196, 84)); grad.Parent = bar
 	local lb = Instance.new("TextLabel")
 	lb.Position = UDim2.new(0, 30, 0, 11)
 	lb.Size = UDim2.new(1, -44, 0, 20)
@@ -162,23 +162,23 @@ pcall(function()
 	sub.Font = Enum.Font.Gotham
 	sub.TextSize = 12
 	sub.TextXAlignment = Enum.TextXAlignment.Left
-	sub.TextColor3 = Color3.fromRGB(150, 160, 182)
+	sub.TextColor3 = Color3.fromRGB(168, 152, 208)
 	sub.Text = "Loading..."
 	sub.Parent = card
 	local track = Instance.new("Frame")
 	track.Position = UDim2.new(0, 30, 1, -8)
 	track.Size = UDim2.new(1, -44, 0, 2)
-	track.BackgroundColor3 = Color3.fromRGB(26, 32, 46)
+	track.BackgroundColor3 = Color3.fromRGB(40, 28, 70)
 	track.BorderSizePixel = 0
 	track.Parent = card
 	local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(1, 0); tc.Parent = track
 	local fill = Instance.new("Frame")
 	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = Color3.fromRGB(98, 128, 255)
+	fill.BackgroundColor3 = Color3.fromRGB(180, 130, 255)
 	fill.BorderSizePixel = 0
 	fill.Parent = track
 	local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(1, 0); fc.Parent = fill
-	local fg = Instance.new("UIGradient"); fg.Color = ColorSequence.new(Color3.fromRGB(98, 128, 255), Color3.fromRGB(180, 200, 255)); fg.Parent = fill
+	local fg = Instance.new("UIGradient"); fg.Color = ColorSequence.new(Color3.fromRGB(170, 120, 255), Color3.fromRGB(255, 196, 84)); fg.Parent = fill
 	sg.Parent = GUIParent
 	HanxSplashGui = sg
 	task.spawn(function()
@@ -234,27 +234,27 @@ local WHITE = Color3.fromRGB(255, 255, 255)
 local MUTED_PURPLE = Color3.fromRGB(168, 152, 208)
 
 local Theme = {
-	Background    = Color3.fromRGB(10, 12, 18),
-	Sidebar       = Color3.fromRGB(15, 18, 26),
-	Panel         = Color3.fromRGB(17, 20, 30),
-	Section       = Color3.fromRGB(22, 26, 38),
-	Control       = Color3.fromRGB(27, 32, 46),
-	Hover         = Color3.fromRGB(36, 42, 60),
-	Stroke        = Color3.fromRGB(56, 66, 92),
-	StrokeSoft    = Color3.fromRGB(42, 50, 70),
+	Background    = Color3.fromRGB(8, 7, 16),
+	Sidebar       = Color3.fromRGB(13, 12, 24),
+	Panel         = Color3.fromRGB(15, 14, 28),
+	Section       = Color3.fromRGB(22, 21, 40),
+	Control       = Color3.fromRGB(29, 28, 51),
+	Hover         = Color3.fromRGB(43, 41, 76),
+	Stroke        = Color3.fromRGB(96, 80, 170),
+	StrokeSoft    = Color3.fromRGB(52, 48, 96),
 	Text          = WHITE,
-	Muted         = Color3.fromRGB(150, 160, 182),
-	Accent        = Color3.fromRGB(98, 128, 255),
-	AccentDeep    = Color3.fromRGB(56, 76, 170),
+	Muted         = Color3.fromRGB(172, 164, 204),
+	Accent        = Color3.fromRGB(124, 92, 255),
+	AccentDeep    = Color3.fromRGB(84, 62, 190),
 	AccentBright  = WHITE,
-	Gold          = Color3.fromRGB(245, 196, 108),
-	GoldSoft      = Color3.fromRGB(52, 44, 34),
+	Gold          = WHITE,
+	GoldSoft      = Color3.fromRGB(48, 40, 86),
 	FreeTag       = WHITE,
-	FreePillBg    = Color3.fromRGB(26, 34, 54),
+	FreePillBg    = Color3.fromRGB(24, 50, 62),
 	ExpireAlert   = WHITE,
 	ExpireAmber   = WHITE,
-	Danger        = Color3.fromRGB(232, 96, 96),
-	Off           = Color3.fromRGB(34, 40, 56),
+	Danger        = WHITE,
+	Off           = Color3.fromRGB(35, 33, 60),
 }
 
 local State = {
@@ -388,8 +388,7 @@ local FeatureState = {
 }
 
 local function isVipUnlocked()
-	-- Semua fitur VIP dibuka gratis.
-	return true
+	return State.IsVip == true
 end
 
 local function setPropSafe(obj, prop, value)
@@ -1209,7 +1208,7 @@ do
 		invokeCallback("Misc / CamDBDV2", FeatureState.CamDBDV2)
 		invokeCallback("Misc / SkipLoading", FeatureState.SkipLoading)
 		invokeCallback("Survivor / GenSkillSpeed", FeatureState.GenSkillSpeed)
-		if FeatureState.GenSkillMode == "Instant" and vip then
+		if FeatureState.GenSkillMode == "Instant" then
 			invokeCallback("Survivor / GenInstant", true)
 		elseif FeatureState.GenSkillMode == "Perfect" then
 			invokeCallback("Survivor / GenPerfect", true)
@@ -1640,7 +1639,7 @@ local Sidebar = make("Frame", {
 	ZIndex = 2,
 }, GUIRefs.Root)
 corner(Sidebar, GUIRefs.panelRadius)
-luxFill(Sidebar, Color3.fromRGB(18, 21, 32), Color3.fromRGB(12, 14, 21))
+luxFill(Sidebar, Color3.fromRGB(20, 18, 38), Color3.fromRGB(10, 9, 20))
 GUIRefs.SidebarOutline = stroke(Sidebar, Theme.Stroke, 1.25, 0.32)
 attachStaticRoundedBg(Sidebar, 0.9, GUIRefs.panelRadius)
 
@@ -1656,13 +1655,13 @@ GUIRefs.SidebarTop = make("Frame", {
 	topLogoStroke.Thickness = 1.4
 	topLogoStroke.Transparency = 0.1
 	topLogoStroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
-	topLogoStroke.Color = Theme.Accent
+	topLogoStroke.Color = Color3.fromRGB(167, 139, 250)
 	topLogoStroke.Parent = topLogo
 	local topLogoStrokeGrad = Instance.new("UIGradient")
 	topLogoStrokeGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(98, 128, 255)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(150, 170, 255)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(98, 128, 255)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(120, 70, 240)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(190, 140, 255)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(60, 130, 255)),
 	})
 	topLogoStrokeGrad.Rotation = 45
 	topLogoStrokeGrad.Parent = topLogoStroke
@@ -1707,7 +1706,7 @@ GUIRefs.TitleGradient.Parent = GUIRefs.TitleLabel
 	local verPill = make("Frame", {
 		Position = UDim2.fromOffset(52, 32),
 		Size = UDim2.fromOffset(28, 13),
-		BackgroundColor3 = Theme.Accent,
+		BackgroundColor3 = Color3.fromRGB(167, 139, 250),
 		BackgroundTransparency = 0.78,
 		BorderSizePixel = 0,
 	}, GUIRefs.SidebarTop)
@@ -1793,12 +1792,12 @@ GUIRefs.ProfileCard = make("Frame", {
 	ZIndex = 3,
 }, Sidebar)
 corner(GUIRefs.ProfileCard, 15)
-GUIRefs.ProfileStroke = stroke(GUIRefs.ProfileCard, Theme.Stroke, 1, 0.5)
+GUIRefs.ProfileStroke = stroke(GUIRefs.ProfileCard, Color3.fromRGB(110, 170, 230), 1.2, 0.25)
 GUIRefs.ProfileGlowGrads = {}
 GUIRefs.ProfileGlowBars = {}
 ;(function()
 	-- Garis cahaya yang muter mengelilingi kartu profil
-	local glowColor = Theme.Accent
+	local glowColor = Color3.fromRGB(135, 210, 255)
 	local function addGlowBar(name, size, position, vertical, index)
 		local bar = make("Frame", {
 			Name = name,
@@ -2085,7 +2084,7 @@ GUIRefs.Right = make("Frame", {
 	ZIndex = 2,
 }, GUIRefs.Root)
 corner(GUIRefs.Right, GUIRefs.panelRadius)
-luxFill(GUIRefs.Right, Color3.fromRGB(20, 24, 34), Color3.fromRGB(13, 16, 24))
+luxFill(GUIRefs.Right, Color3.fromRGB(21, 19, 40), Color3.fromRGB(11, 10, 22))
 GUIRefs.RightOutline = stroke(GUIRefs.Right, Theme.Stroke, 1.25, 0.32)
 attachStaticRoundedBg(GUIRefs.Right, 0.9, GUIRefs.panelRadius)
 
@@ -2623,13 +2622,8 @@ local function ensureTrackerGui()
 	return bb
 end
 
-local lastEspTick = 0
 trackConn(RunService.Heartbeat:Connect(function()
 	if unloaded or not isTokenValid() then return end
-	-- [PERF] scan ESP dibatasi ~5x per detik: hemat saat banyak pemain & fitur aktif.
-	local now = os.clock()
-	if (now - lastEspTick) < (FeatureState.SlowMode and 0.45 or 0.18) then return end
-	lastEspTick = now
 
 	if FeatureState.PlayerESP or (isVipUnlocked() and FeatureState.KillerOutline) then
 		for _, plr in ipairs(Players:GetPlayers()) do
@@ -2849,8 +2843,8 @@ local function sectionCard(parent, titleText, accent)
 		LayoutOrder = nextOrder(parent),
 	}, parent)
 	corner(outer, 18)
-	luxFill(outer, Color3.fromRGB(24, 28, 40), Color3.fromRGB(19, 23, 33))
-	local pageCol = Color3.fromRGB(168, 182, 208)
+	luxFill(outer, Color3.fromRGB(30, 28, 54), Color3.fromRGB(20, 19, 36))
+	local pageCol = accent or Color3.fromRGB(236, 234, 246)
 	stroke(outer, Theme.StrokeSoft, 1, 0.35)
 	pad(outer, 13, 13, 12, 14)
 	listLayout(outer, Enum.FillDirection.Vertical, 9)
@@ -2907,7 +2901,7 @@ local function addFeatureRow(parentSection, opts)
 		LayoutOrder = nextOrder(parentSection),
 	}, parentSection)
 	corner(card, 14)
-	luxFill(card, Color3.fromRGB(29, 34, 48), Color3.fromRGB(22, 26, 38))
+	luxFill(card, Color3.fromRGB(37, 35, 66), Color3.fromRGB(27, 26, 48))
 	local cStroke = stroke(card, Theme.StrokeSoft, 1, 0.4)
 	listLayout(card, Enum.FillDirection.Vertical, 0)
 
@@ -2919,15 +2913,15 @@ local function addFeatureRow(parentSection, opts)
 
 	local iconChip = make("Frame", {
 		Name = "IconChip",
-		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.1,
+		BackgroundColor3 = vipRequired and Color3.fromRGB(58, 48, 104) or Theme.AccentDeep,
+		BackgroundTransparency = 0.35,
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(12, 15),
 		Size = UDim2.fromOffset(30, 30),
 	}, topRow)
 	corner(iconChip, 10)
-	stroke(iconChip, Theme.Stroke, 1, 0.5)
-	addIcon(iconChip, vipRequired and "crown" or iconName, 15, vipRequired and Theme.Gold or Color3.fromRGB(208, 218, 244), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	stroke(iconChip, vipRequired and Theme.Stroke or Theme.Accent, 1, 0.6)
+	addIcon(iconChip, vipRequired and "crown" or iconName, 15, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
 	local rowTitle = make("TextLabel", {
 		BackgroundTransparency = 1,
@@ -3284,15 +3278,15 @@ local function addFeatureRow(parentSection, opts)
 
 			local ratio = safeClamp((curV - minV) / (maxV - minV), 0, 1)
 			local fill = make("Frame", {
-				BackgroundColor3 = Theme.Accent,
+				BackgroundColor3 = Color3.fromRGB(150, 115, 255),
 				Size = UDim2.new(ratio, 0, 1, 0),
 				BorderSizePixel = 0,
 			}, bar)
 			corner(fill, 99)
 			local fillGrad = Instance.new("UIGradient")
 			fillGrad.Color = ColorSequence.new({
-				ColorSequenceKeypoint.new(0, Color3.fromRGB(98, 128, 255)),
-				ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 190, 255)),
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(120, 90, 255)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(205, 155, 255)),
 			})
 			fillGrad.Parent = fill
 
@@ -3315,7 +3309,7 @@ local function addFeatureRow(parentSection, opts)
 				ZIndex = 4,
 			}, knobHit)
 			corner(knob, 99)
-			local knobRing = stroke(knob, Theme.Accent, 2, 0.1)
+			local knobRing = stroke(knob, Color3.fromRGB(150, 115, 255), 2, 0.1)
 
 			local dragging, grabOffset = false, 0
 			local function applySliderVisual(r, animate)
@@ -3428,7 +3422,7 @@ local function addLinkCard(parent, titleText, iconName, linkText, key, accentCol
 		LayoutOrder = nextOrder(parent),
 	}, parent)
 	corner(card, 16)
-	luxFill(card, Color3.fromRGB(28, 33, 47), Color3.fromRGB(21, 25, 36))
+	luxFill(card, Color3.fromRGB(36, 29, 76), Color3.fromRGB(21, 19, 44))
 	local cStroke = stroke(card, Theme.StrokeSoft, 1, 0.4)
 	pad(card, 10, 10, 8, 8)
 
@@ -3440,7 +3434,7 @@ local function addLinkCard(parent, titleText, iconName, linkText, key, accentCol
 		Position = UDim2.fromOffset(0, 2),
 	}, card)
 	corner(badge, 11)
-	stroke(badge, Theme.Stroke, 1, 0.5)
+	stroke(badge, Color3.fromRGB(190, 170, 255), 1, 0.55)
 	addIcon(badge, iconName or "link", 15, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
 	make("TextLabel", {
@@ -3478,8 +3472,8 @@ local function addLinkCard(parent, titleText, iconName, linkText, key, accentCol
 		Font = Enum.Font.GothamBold,
 	}, card)
 	corner(copyBtn, 99)
-	luxFill(copyBtn, Color3.fromRGB(98, 128, 255), Color3.fromRGB(62, 86, 200))
-	local copyStroke = stroke(copyBtn, Color3.fromRGB(170, 186, 255), 1, 0.45)
+	luxFill(copyBtn, Color3.fromRGB(146, 112, 255), Color3.fromRGB(92, 66, 206))
+	local copyStroke = stroke(copyBtn, Color3.fromRGB(200, 180, 255), 1, 0.45)
 	addHover(copyBtn, Theme.Accent, Theme.Hover, copyStroke, WHITE)
 
 	trackConn(copyBtn.MouseButton1Click:Connect(function()
@@ -6684,7 +6678,349 @@ end)()
 	end
 end)()
 
--- (AUTO SKILL CHECK GENERATOR dihapus dari hub; pakai file auto_skillcheck.lua)
+-- ===== AUTO SKILL CHECK GENERATOR (HANX) =====
+-- Logic script asli: SUCCESS (Normal) / PERFECT / NEUTRAL / INSTANT + KingScourge + hook remote.
+-- Semua mode gratis, termasuk Instant (tanpa VIP).
+-- Normal  : tekan saat garis di Goal + 102..116
+-- Perfect : tekan saat garis di Goal + 107..111
+-- Instant : garis dipaksa ke Goal + 109, tekan, lalu tutup prompt
+local genState = {}
+do
+	local VIM = game:GetService("VirtualInputManager")
+	local PG = PlayerGui
+	local SUCCESS_MIN, SUCCESS_MAX = 102, 116
+	local PERFECT_MIN, PERFECT_MAX = 107, 111
+	local NEUTRAL_MIN, NEUTRAL_MAX = 116, 159
+	local TriggerDelay = 0.035
+	local LastTrigger = 0
+	local Busy, ScourgeActive, ScourgeRound, PreviousVisible = false, false, 0, false
+	local Check, Line, Goal, Action
+	local hooked = false
+
+	local speedChar, speedOrig, appliedSpd, appliedChar
+
+	local function genOn()
+		return FeatureState.GenSkill == true and not unloaded
+	end
+
+	local function genMode()
+		return FeatureState.GenSkillMode or "Normal"
+	end
+
+	genState.reset = function()
+		Busy = false
+	end
+
+	local function installHook()
+		if hooked then return end
+		if not (hookmetamethod and getnamecallmethod) then return end
+		hooked = true
+		local ok = pcall(function()
+			local oldNamecall
+			oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+				local method = getnamecallmethod()
+				local args = { ... }
+				if (not checkcaller() and (method == "FireServer")) then
+					if genOn() then
+						local okN, name = pcall(function() return self.Name end)
+						if okN and name then
+							if (name == "SkillCheckFailEvent") then
+								local okP, parent = pcall(function() return self.Parent end)
+								local valid = okP and parent and (parent:FindFirstChild("Skillcheckvalidated") or parent:FindFirstChild("SkillCheckResultEvent"))
+								if valid then
+									return oldNamecall(valid, true)
+								end
+								return
+							elseif ((name == "SkillCheckResultEvent") or (name == "Skillcheckvalidated")) then
+								args[1] = true
+								return oldNamecall(self, unpack(args))
+							end
+						end
+					end
+				end
+				return oldNamecall(self, ...)
+			end)
+		end)
+		if not ok then hooked = false end
+	end
+
+	local function RefreshReferences()
+		pcall(function()
+			local SkillGui = PG:FindFirstChild("SkillCheckPromptGui")
+			if SkillGui then
+				Check = SkillGui:FindFirstChild("Check")
+				if Check then
+					Line = Check:FindFirstChild("Line")
+					Goal = Check:FindFirstChild("Goal")
+				end
+			end
+			local Survivor = PG:FindFirstChild("Survivor-mob")
+			if Survivor then
+				local Controls = Survivor:FindFirstChild("Controls")
+				if Controls then
+					Action = Controls:FindFirstChild("action")
+				end
+			end
+			genState.check = Check
+		end)
+	end
+
+	task.spawn(function()
+		while not unloaded do
+			RefreshReferences()
+			task.wait(1)
+		end
+	end)
+
+	local function TriggerAction()
+		local Now = os.clock()
+		if ((Now - LastTrigger) < TriggerDelay) then
+			return false
+		end
+		LastTrigger = Now
+		pcall(function()
+			VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+			task.wait(0.01)
+			VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+		end)
+		if Action then
+			pcall(function()
+				if Action:IsA("GuiButton") then
+					Action:Activate()
+				end
+			end)
+			if (typeof(firesignal) == "function") then
+				pcall(function()
+					firesignal(Action.MouseButton1Down)
+				end)
+			end
+		end
+		return true
+	end
+
+	local function GetAngle()
+		if (not Line or not Goal) then
+			return nil
+		end
+		return tonumber(Line.Rotation) or 0, tonumber(Goal.Rotation) or 0
+	end
+
+	local function IsSuccess()
+		local LRot, GRot = GetAngle()
+		if not LRot then return false end
+		return (LRot >= (GRot + SUCCESS_MIN)) and (LRot <= (GRot + SUCCESS_MAX))
+	end
+
+	local function IsPerfect()
+		local LRot, GRot = GetAngle()
+		if not LRot then return false end
+		return (LRot >= (GRot + PERFECT_MIN)) and (LRot <= (GRot + PERFECT_MAX))
+	end
+
+	local function IsNeutral()
+		local LRot, GRot = GetAngle()
+		if not LRot then return false end
+		return (LRot > (GRot + NEUTRAL_MIN)) and (LRot <= NEUTRAL_MAX)
+	end
+
+	local function InstantNormal()
+		if (not Check or not Line or not Goal or not Check.Visible) then return end
+		Line.Rotation = (tonumber(Goal.Rotation) or 0) + 109
+		TriggerAction()
+		task.delay(0.05, function()
+			if Check then Check.Visible = false end
+		end)
+	end
+
+	local function InstantScourge()
+		if (not genOn() or not ScourgeActive) then return end
+		if (not Line or not Goal) then RefreshReferences() end
+		if (not Line or not Goal) then return end
+		Line.Rotation = (tonumber(Goal.Rotation) or 0) + 109
+		TriggerAction()
+		task.delay(0.05, function()
+			if Check then Check.Visible = false end
+		end)
+		ScourgeRound += 1
+	end
+
+	-- KingScourge start/end
+	task.spawn(function()
+		pcall(function()
+			local KillerPerks = ReplicatedStorage:WaitForChild("Remotes", 3):WaitForChild("KillerPerks", 3)
+			local KingScourge = KillerPerks:WaitForChild("kingscourge", 3)
+			local KingScourgeStart = KingScourge:WaitForChild("KingScourgeStart", 3)
+			local KingScourgeEnd = KingScourge:WaitForChild("KingScourgeEnd", 3)
+			if KingScourgeStart then
+				trackConn(KingScourgeStart.OnClientEvent:Connect(function()
+					if not genOn() then return end
+					ScourgeActive = true
+					ScourgeRound = 0
+					Busy = false
+					task.defer(function()
+						if (genOn() and (genMode() == "Instant")) then
+							InstantScourge()
+						end
+					end)
+				end))
+			end
+			if KingScourgeEnd then
+				trackConn(KingScourgeEnd.OnClientEvent:Connect(function()
+					ScourgeActive = false
+					Busy = false
+				end))
+			end
+		end)
+	end)
+
+	local function ShouldTrigger()
+		local m = genMode()
+		if m == "Normal" then return IsSuccess() end
+		if m == "Perfect" then return IsPerfect() end
+		return false
+	end
+
+	local function applySpeed(on)
+		local char = LocalPlayer.Character
+		if on and char then
+			if speedChar ~= char then
+				speedChar = char
+				speedOrig = {
+					lower = char:GetAttribute("skillcheckspeed"),
+					upper = char:GetAttribute("SkillCheckSpeed"),
+				}
+			end
+			local spd = math.clamp(tonumber(FeatureState.GenSkillSpeed) or 1, 1, 3)
+			if appliedSpd ~= spd or appliedChar ~= char then
+				appliedSpd, appliedChar = spd, char
+				if spd <= 1 then
+					pcall(function()
+						char:SetAttribute("skillcheckspeed", speedOrig and speedOrig.lower)
+						char:SetAttribute("SkillCheckSpeed", speedOrig and speedOrig.upper)
+					end)
+				else
+					pcall(function() char:SetAttribute("skillcheckspeed", spd) end)
+					pcall(function() char:SetAttribute("SkillCheckSpeed", spd) end)
+				end
+			end
+		elseif speedChar then
+			local oldChar, oldVals = speedChar, speedOrig
+			pcall(function()
+				oldChar:SetAttribute("skillcheckspeed", oldVals and oldVals.lower)
+				oldChar:SetAttribute("SkillCheckSpeed", oldVals and oldVals.upper)
+			end)
+			speedChar, speedOrig, appliedSpd, appliedChar = nil, nil, nil, nil
+		end
+	end
+	genState.applySpeed = applySpeed
+
+	local lastSpeedOn = nil
+	local renderConn = RunService.RenderStepped:Connect(function()
+		local gsOn = genOn()
+		if lastSpeedOn ~= gsOn then
+			lastSpeedOn = gsOn
+			applySpeed(gsOn)
+		end
+		if not gsOn then
+			PreviousVisible = false
+			Busy = false
+			return
+		end
+		installHook()
+		if not Check or not Check.Parent then
+			RefreshReferences()
+		end
+		if not Check then return end
+		local Visible = Check.Visible
+		if (Visible and not PreviousVisible) then
+			Busy = false
+			if (not ScourgeActive and (genMode() == "Instant")) then
+				InstantNormal()
+			end
+		end
+		PreviousVisible = Visible
+		if (Visible and not ScourgeActive) then
+			if not Busy then
+				if ShouldTrigger() then
+					Busy = true
+					TriggerAction()
+					task.delay(0.07, function() Busy = false end)
+				end
+			end
+		end
+		if (ScourgeActive and Visible) then
+			local m = genMode()
+			if m == "Normal" or m == "Perfect" then
+				if (not Busy and ShouldTrigger()) then
+					Busy = true
+					TriggerAction()
+					task.delay(0.06, function() Busy = false end)
+				end
+			elseif m == "Instant" then
+				local CurrentGoal = Goal and (tonumber(Goal.Rotation) or 0) or 0
+				local CurrentLine = Line and (tonumber(Line.Rotation) or 0) or 0
+				if (math.abs(CurrentLine - CurrentGoal) > 130) then
+					Busy = false
+				end
+			end
+		end
+	end)
+	trackConn(renderConn)
+
+	task.spawn(function()
+		local LastGoalRotation = nil
+		while not unloaded do
+			if (genOn() and ScourgeActive and (genMode() == "Instant")) then
+				RefreshReferences()
+				if (Check and Check.Visible and Goal and Line) then
+					local CurrentGoal = tonumber(Goal.Rotation) or 0
+					if ((LastGoalRotation == nil) or (math.abs(CurrentGoal - LastGoalRotation) > 1)) then
+						LastGoalRotation = CurrentGoal
+						InstantScourge()
+					end
+				end
+			else
+				LastGoalRotation = nil
+			end
+			task.wait(0.005)
+		end
+	end)
+
+	Callbacks["Survivor / GenSkill"] = function(v)
+		FeatureState.GenSkill = (v == true)
+		genState.reset()
+		if FeatureState.GenSkill then
+			pcall(installHook)
+		end
+	end
+	Callbacks["Survivor / GenSkillSpeed"] = function(v)
+		FeatureState.GenSkillSpeed = math.clamp(tonumber(v) or 1, 1, 3)
+	end
+	genState.setMode = function(mode)
+		FeatureState.GenSkillMode = mode
+		genState.reset()
+		refreshToggleVisuals()
+	end
+	Callbacks["Survivor / GenNormal"] = function()
+		genState.setMode("Normal")
+	end
+	Callbacks["Survivor / GenPerfect"] = function(v)
+		if v == true then
+			genState.setMode("Perfect")
+		elseif FeatureState.GenSkillMode == "Perfect" then
+			genState.setMode("Normal")
+		end
+	end
+	Callbacks["Survivor / GenInstant"] = function(v)
+		if v == true then
+			genState.setMode("Instant")
+		elseif FeatureState.GenSkillMode == "Instant" then
+			genState.setMode("Normal")
+		else
+			refreshToggleVisuals()
+		end
+	end
+end
 
 -- ===== REJOIN / SERVER HOP (FREE) =====
 local rejoinBusy = false
@@ -6825,14 +7161,14 @@ local function buildHome()
 
 	local function addChip(parent, text, width, bgColor, order)
 		local chip = make("Frame", {
-			BackgroundColor3 = bgColor or Theme.Control,
+			BackgroundColor3 = bgColor or Color3.fromRGB(74, 48, 150),
 			BackgroundTransparency = 0.05,
 			BorderSizePixel = 0,
 			Size = UDim2.fromOffset(width, 20),
 			LayoutOrder = order or 0,
 		}, parent)
 		corner(chip, 99)
-		stroke(chip, Theme.Stroke, 1, 0.5)
+		stroke(chip, Color3.fromRGB(190, 170, 255), 1, 0.5)
 		local lbl = make("TextLabel", {
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
@@ -6847,7 +7183,7 @@ local function buildHome()
 	-- ===== HERO =====
 	local heroCard = make("Frame", {
 		Name = "HomeHero",
-		BackgroundColor3 = Color3.fromRGB(24, 29, 44),
+		BackgroundColor3 = Color3.fromRGB(48, 27, 106),
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -6855,17 +7191,22 @@ local function buildHome()
 		LayoutOrder = nextOrder(GUIRefs.LeftColumn),
 	}, GUIRefs.LeftColumn)
 	corner(heroCard, 22)
-	stroke(heroCard, Theme.Stroke, 1, 0.4)
+	stroke(heroCard, Color3.fromRGB(166, 138, 255), 1, 0.35)
 	pad(heroCard, 12, 12, 10, 10)
 
 	local heroGrad = Instance.new("UIGradient")
 	heroGrad.Rotation = 22
 	heroGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(32, 38, 56)),
-		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(21, 25, 37)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(15, 18, 27)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(72, 42, 160)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(44, 24, 98)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(26, 14, 62)),
 	})
 	heroGrad.Parent = heroCard
+	do
+		local ti = TweenInfo.new(8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true)
+		local t = TweenService:Create(heroGrad, ti, { Rotation = heroGrad.Rotation + 360 })
+		t:Play()
+	end
 
 	local heroRow = make("Frame", {
 		BackgroundTransparency = 1,
@@ -6875,24 +7216,23 @@ local function buildHome()
 	}, heroCard)
 
 	local heroGlow = make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(98, 128, 255),
-		BackgroundTransparency = 0.94,
+		BackgroundColor3 = Color3.fromRGB(150, 110, 255),
+		BackgroundTransparency = 0.9,
 		BorderSizePixel = 0,
 		Size = UDim2.fromOffset(92, 92),
 		Position = UDim2.new(1, -86, 0.5, -46),
 	}, heroRow)
 	corner(heroGlow, 999)
 	local heroGlowSmall = make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(98, 128, 255),
-		BackgroundTransparency = 0.95,
+		BackgroundColor3 = Color3.fromRGB(255, 120, 200),
+		BackgroundTransparency = 0.92,
 		BorderSizePixel = 0,
 		Size = UDim2.fromOffset(38, 38),
 		Position = UDim2.new(1, -44, 0.5, 12),
 	}, heroRow)
 	corner(heroGlowSmall, 999)
 
-	-- Logo rata atas biar tidak melorot ke bawah kartu, dan tampil utuh (Fit).
-	createRoundedImage(heroRow, UDim2.fromOffset(54, 54), UDim2.fromOffset(0, 10), 14, HANX_ASSETS.logo_id, Enum.ScaleType.Fit, 2)
+	createRoundedImage(heroRow, UDim2.fromOffset(54, 54), UDim2.new(0, 0, 0.5, 0), 14, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 2)
 
 	local heroText = make("Frame", {
 		BackgroundTransparency = 1,
@@ -6917,11 +7257,11 @@ local function buildHome()
 	make("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 16 }, GUIRefs.HeroTitleLabel)
 	GUIRefs.HeroTitleGradient = Instance.new("UIGradient")
 	GUIRefs.HeroTitleGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(214, 220, 236)),
-		ColorSequenceKeypoint.new(0.32, Color3.fromRGB(232, 236, 246)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(190, 176, 255)),
+		ColorSequenceKeypoint.new(0.32, Color3.fromRGB(205, 195, 255)),
 		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
-		ColorSequenceKeypoint.new(0.68, Color3.fromRGB(232, 236, 246)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(214, 220, 236)),
+		ColorSequenceKeypoint.new(0.68, Color3.fromRGB(205, 195, 255)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(190, 176, 255)),
 	})
 	GUIRefs.HeroTitleGradient.Offset = Vector2.new(-0.6, 0)
 	GUIRefs.HeroTitleGradient.Parent = GUIRefs.HeroTitleLabel
@@ -6931,7 +7271,7 @@ local function buildHome()
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = trHome(State.IsVip and "THANK YOU FOR CHOOSING HANX HUB — ALL UNLOCKED" or "THANK YOU FOR USING HANX HUB — FREE + VIP TIERS"),
-		TextColor3 = Color3.fromRGB(206, 214, 230),
+		TextColor3 = Color3.fromRGB(232, 226, 255),
 		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -6947,16 +7287,16 @@ local function buildHome()
 	}, heroText)
 	local chipLayout = listLayout(chipRow, Enum.FillDirection.Horizontal, 5)
 	chipLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	addChip(chipRow, "v4.0", 42, Theme.Control, 0)
-	local tierChip, tierChipLbl = addChip(chipRow, State.IsVip and "VIP" or trHome("FREE"), 58, State.IsVip and Theme.AccentDeep or Theme.Section, 1)
-	addChip(chipRow, "HANX HUB", 76, Theme.Section, 2)
+	addChip(chipRow, "v4.0", 42, Color3.fromRGB(74, 48, 150), 0)
+	local tierChip, tierChipLbl = addChip(chipRow, State.IsVip and "VIP" or trHome("FREE"), 58, State.IsVip and Theme.AccentDeep or Color3.fromRGB(52, 44, 96), 1)
+	addChip(chipRow, "HANX HUB", 76, Color3.fromRGB(44, 32, 96), 2)
 
 	local heroMeta = make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = "Place ID: " .. tostring(game.PlaceId) .. " • Engine: Hanx Hub",
-		TextColor3 = Theme.Muted,
+		TextColor3 = Color3.fromRGB(186, 174, 226),
 		TextSize = fsz(9),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -6968,8 +7308,8 @@ local function buildHome()
 	-- ===== SESSION & QUICK ACTIONS =====
 	local quickCard = make("Frame", {
 		Name = "HomeQuickActions",
-		BackgroundColor3 = Color3.fromRGB(20, 24, 36),
-		BackgroundTransparency = 0.05,
+		BackgroundColor3 = Color3.fromRGB(36, 21, 84),
+		BackgroundTransparency = 0.16,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -6977,17 +7317,22 @@ local function buildHome()
 		LayoutOrder = nextOrder(GUIRefs.LeftColumn),
 	}, GUIRefs.LeftColumn)
 	corner(quickCard, 22)
-	stroke(quickCard, Theme.Stroke, 1, 0.45)
+	stroke(quickCard, Color3.fromRGB(150, 120, 250), 1, 0.45)
 	pad(quickCard, 12, 12, 10, 10)
 	listLayout(quickCard, Enum.FillDirection.Vertical, 5)
 
 	local quickGrad = Instance.new("UIGradient")
 	quickGrad.Rotation = 25
 	quickGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(26, 31, 46)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(17, 20, 30)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(52, 30, 118)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(26, 15, 64)),
 	})
 	quickGrad.Parent = quickCard
+	do
+		local ti = TweenInfo.new(10, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true)
+		local t = TweenService:Create(quickGrad, ti, { Rotation = quickGrad.Rotation + 360 })
+		t:Play()
+	end
 
 	local quickTitleRow = make("Frame", {
 		BackgroundTransparency = 1,
@@ -7004,7 +7349,7 @@ local function buildHome()
 		LayoutOrder = 0,
 	}, quickTitleRow)
 	corner(quickBadge, 8)
-	stroke(quickBadge, Theme.Stroke, 1, 0.45)
+	stroke(quickBadge, Color3.fromRGB(190, 168, 255), 1, 0.45)
 	addIcon(quickBadge, "sparkles", 11, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	local quickTitle = make("TextLabel", {
 		BackgroundTransparency = 1,
@@ -7026,21 +7371,21 @@ local function buildHome()
 
 	local function makeStatTile(titleText, iconName, pos, sizeX)
 		local tile = make("Frame", {
-			BackgroundColor3 = Theme.Control,
-			BackgroundTransparency = 0.1,
+			BackgroundColor3 = Color3.fromRGB(58, 38, 122),
+			BackgroundTransparency = 0.25,
 			BorderSizePixel = 0,
 			Position = pos,
 			Size = UDim2.new(sizeX, -4, 1, 0),
 		}, statsRow)
 		corner(tile, 12)
-		stroke(tile, Theme.Stroke, 1, 0.5)
-		addIcon(tile, iconName, 10, Theme.Muted, UDim2.fromOffset(7, 6))
+		stroke(tile, Color3.fromRGB(140, 112, 236), 1, 0.5)
+		addIcon(tile, iconName, 10, Color3.fromRGB(198, 182, 250), UDim2.fromOffset(7, 6))
 		make("TextLabel", {
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(21, 5),
 			Size = UDim2.new(1, -24, 0, 10),
 			Text = titleText,
-			TextColor3 = Theme.Muted,
+			TextColor3 = Color3.fromRGB(180, 168, 224),
 			TextSize = fsz(8),
 			Font = Enum.Font.GothamBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
@@ -7089,11 +7434,11 @@ local function buildHome()
 		end
 		if tierChipLbl and tierChipLbl.Parent and tierChip and tierChip.Parent then
 			tierChipLbl.Text = isVip and "VIP" or trHome("FREE")
-			tierChip.BackgroundColor3 = isVip and Theme.AccentDeep or Theme.Section
+			tierChip.BackgroundColor3 = isVip and Theme.AccentDeep or Color3.fromRGB(52, 44, 96)
 		end
 		if tierVal and tierVal.Parent then
 			tierVal.Text = isVip and "VIP" or trHome("FREE")
-			tierVal.TextColor3 = isVip and Theme.Gold or WHITE
+			tierVal.TextColor3 = isVip and Color3.fromRGB(255, 214, 120) or WHITE
 		end
 		if autoVal and autoVal.Parent then
 			local on = FeatureState.AutoLoadEnabled and true or false
@@ -7106,7 +7451,7 @@ local function buildHome()
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 12),
 		Text = "SHORTCUTS",
-		TextColor3 = Theme.Muted,
+		TextColor3 = Color3.fromRGB(186, 174, 226),
 		TextSize = fsz(9),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -7119,11 +7464,11 @@ local function buildHome()
 			if pg.Name == pageName then pageObj = pg break end
 		end
 		if not pageObj then return end
-		local accent = Theme.Accent
+		local accent = pageObj.Color or Color3.fromRGB(167, 139, 250)
 		local btn = make("TextButton", {
 			AutoButtonColor = false,
-			BackgroundColor3 = Theme.Control,
-			BackgroundTransparency = 0.1,
+			BackgroundColor3 = Color3.fromRGB(44, 30, 98),
+			BackgroundTransparency = 0.25,
 			BorderSizePixel = 0,
 			Size = size,
 			Position = pos,
@@ -7151,13 +7496,13 @@ local function buildHome()
 			Font = Enum.Font.GothamBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}, btn)
-		addIcon(btn, "chevron-right", 10, Theme.Muted, UDim2.new(1, -14, 0.5, 0), Vector2.new(0, 0.5))
+		addIcon(btn, "chevron-right", 10, Color3.fromRGB(168, 156, 214), UDim2.new(1, -14, 0.5, 0), Vector2.new(0, 0.5))
 		trackConn(btn.MouseEnter:Connect(function()
-			tween(btn, { BackgroundTransparency = 0.12 }, 0.14)
+			tween(btn, { BackgroundTransparency = 0 }, 0.14)
 			st.Transparency = 0.25
 		end))
 		trackConn(btn.MouseLeave:Connect(function()
-			tween(btn, { BackgroundTransparency = 0.1 }, 0.18)
+			tween(btn, { BackgroundTransparency = 0.25 }, 0.18)
 			st.Transparency = 0.55
 		end))
 		trackConn(btn.MouseButton1Click:Connect(function()
@@ -7179,7 +7524,7 @@ local function buildHome()
 	-- ===== REDEEM KEY =====
 	local redeemCard = make("Frame", {
 		Name = "HomeRedeem",
-		BackgroundColor3 = Theme.Section,
+		BackgroundColor3 = Color3.fromRGB(42, 24, 96),
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -7193,10 +7538,15 @@ local function buildHome()
 	local redeemGrad = Instance.new("UIGradient")
 	redeemGrad.Rotation = 25
 	redeemGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 35, 50)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 24, 35)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(60, 34, 132)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(32, 18, 78)),
 	})
 	redeemGrad.Parent = redeemCard
+	do
+		local ti = TweenInfo.new(9, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true)
+		local t = TweenService:Create(redeemGrad, ti, { Rotation = redeemGrad.Rotation + 360 })
+		t:Play()
+	end
 
 	local redeemTitleRow = make("Frame", {
 		BackgroundTransparency = 1,
@@ -7212,7 +7562,7 @@ local function buildHome()
 		LayoutOrder = 0,
 	}, redeemTitleRow)
 	corner(redeemBadge, 9)
-	stroke(redeemBadge, Theme.Stroke, 1, 0.4)
+	stroke(redeemBadge, Color3.fromRGB(190, 168, 255), 1, 0.4)
 	addIcon(redeemBadge, "key-round", 14, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
 	local redeemTitle = make("TextLabel", {
@@ -7236,7 +7586,7 @@ local function buildHome()
 	}, redeemCard)
 	corner(keyWrap, 10)
 	local keyWrapStroke = stroke(keyWrap, Theme.Stroke, 1, 0.42)
-	addIcon(keyWrap, "key-round", 13, Theme.Muted, UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5))
+	addIcon(keyWrap, "key-round", 13, Color3.fromRGB(198, 186, 236), UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5))
 
 	local keyInput = make("TextBox", {
 		ClearTextOnFocus = false,
@@ -7273,7 +7623,7 @@ local function buildHome()
 		LayoutOrder = 2,
 	}, redeemCard)
 	corner(redeemBtn, 11)
-	luxFill(redeemBtn, Color3.fromRGB(98, 128, 255), Color3.fromRGB(62, 86, 200))
+	luxFill(redeemBtn, Color3.fromRGB(146, 112, 255), Color3.fromRGB(92, 66, 206))
 
 	local statusBox = make("Frame", {
 		BackgroundColor3 = Theme.Control,
@@ -7292,7 +7642,7 @@ local function buildHome()
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = trHome(State.StatusMsg),
-		TextColor3 = Theme.Muted,
+		TextColor3 = Color3.fromRGB(212, 204, 242),
 		TextSize = fsz(10),
 		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -7325,7 +7675,7 @@ local function buildHome()
 			redeemBtn.TextColor3 = WHITE
 			redeemBtn.Text = trHome("Redeem VIP Key")
 			statusSub.Text = trHome(State.StatusMsg)
-			statusSub.TextColor3 = Theme.Muted
+			statusSub.TextColor3 = Color3.fromRGB(212, 204, 242)
 		end
 	end
 
@@ -7358,9 +7708,9 @@ local function buildHome()
 	end))
 
 	-- ===== LINKS =====
-	addLinkCard(GUIRefs.RightColumn, "YOUTUBE", "play-circle", HANX_ENDPOINTS.youtube, "Home / CopyYoutube")
-	addLinkCard(GUIRefs.RightColumn, "DISCORD", "message-square", HANX_ENDPOINTS.discord, "Home / CopyDiscord")
-	addLinkCard(GUIRefs.RightColumn, "WEBSITE", "globe", HANX_ENDPOINTS.website, "Home / CopyWebsite")
+	addLinkCard(GUIRefs.RightColumn, "YOUTUBE", "play-circle", HANX_ENDPOINTS.youtube, "Home / CopyYoutube", Color3.fromRGB(160, 44, 62))
+	addLinkCard(GUIRefs.RightColumn, "DISCORD", "message-square", HANX_ENDPOINTS.discord, "Home / CopyDiscord", Color3.fromRGB(64, 78, 170))
+	addLinkCard(GUIRefs.RightColumn, "WEBSITE", "globe", HANX_ENDPOINTS.website, "Home / CopyWebsite", Color3.fromRGB(44, 102, 150))
 end
 -- ======= HANX HUB: FULL VISUALS (ACCURATE GEN + SPECTRUM COLOR + MERGED) =====
 -- ============================================================================
@@ -14831,10 +15181,10 @@ local function buildSurvivor()
 			},
 			{
 				Type = "toggle",
-				Label = "Mode Instant (VIP)",
+				Label = "Mode Instant",
 				Default = false,
 				Key = "Survivor / GenInstant",
-				GetState = function() return FeatureState.GenSkillMode == "Instant" and isVipUnlocked() end,
+				GetState = function() return FeatureState.GenSkillMode == "Instant" end,
 			},
 			{
 				Type = "slider",
@@ -15100,12 +15450,12 @@ end
 -- -- NAVIGASI HALAMAN --
 -- ============================================================================
 GUIRefs.Pages = {
-	{ Name = "Home",     Subtitle = "Script information, links & redeem key",        Icon = "home",     Color = Theme.Accent, Build = buildHome },
-	{ Name = "Survivor", Subtitle = "Twist of Fate • Skill Check", Icon = "shield",   Color = Theme.Accent, Build = buildSurvivor },
-	{ Name = "Visuals",  Subtitle = "Player, killer & object ESP",                   Icon = "eye",      Color = Theme.Accent, Build = buildVisuals },
-	{ Name = "Killer",   Subtitle = "Combat & killer tracking tools",                Icon = "flame",    Color = Theme.Accent, Build = buildKiller },
-	{ Name = "Misc",     Subtitle = "Server setting, anti lag & anti AFK",            Icon = "layers",   Color = Theme.Accent, Build = buildMisc },
-	{ Name = "Config",   Subtitle = "Save presets, multi load & auto load",          Icon = "settings", Color = Theme.Accent, Build = buildConfig },
+	{ Name = "Home",     Subtitle = "Script information, links & redeem key",        Icon = "home",     Color = Color3.fromRGB(167, 139, 250), Build = buildHome },
+	{ Name = "Survivor", Subtitle = "Twist of Fate • Skill Check", Icon = "shield",   Color = Color3.fromRGB(56, 218, 227), Build = buildSurvivor },
+	{ Name = "Visuals",  Subtitle = "Player, killer & object ESP",                   Icon = "eye",      Color = Color3.fromRGB(96, 165, 250), Build = buildVisuals },
+	{ Name = "Killer",   Subtitle = "Combat & killer tracking tools",                Icon = "flame",    Color = Color3.fromRGB(251, 113, 133), Build = buildKiller },
+	{ Name = "Misc",     Subtitle = "Server setting, anti lag & anti AFK",            Icon = "layers",   Color = Color3.fromRGB(250, 204, 21), Build = buildMisc },
+	{ Name = "Config",   Subtitle = "Save presets, multi load & auto load",          Icon = "settings", Color = Color3.fromRGB(74, 222, 160), Build = buildConfig },
 }
 
 local NAV_TEXT = Color3.fromRGB(234, 236, 242)
@@ -15587,21 +15937,22 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 
-			local now = os.clock()
-		local uiVisible = (GUIRefs.ScreenGui == nil or GUIRefs.ScreenGui.Enabled)
-		-- Efek dekoratif hanya jalan saat panel terlihat dan dibatasi 30 fps (hemat saat fitur banyak nyala).
-		if uiVisible and (now - (GUIRefs.lastDecorUpdate or 0)) >= 0.033 then
-			GUIRefs.lastDecorUpdate = now
-			if GUIRefs.ProfileGlowGrads then
-				local ringCol = Theme.Accent
-				if GUIRefs.ProfileStroke then GUIRefs.ProfileStroke.Color = ringCol end
-				if GUIRefs.ProfileGlowUpdate then GUIRefs.ProfileGlowUpdate(now, ringCol) end
-			end
-			local shine = math.sin(now * 1.9) * 0.55
-			if GUIRefs.TitleGradient then GUIRefs.TitleGradient.Offset = Vector2.new(shine, 0) end
-			if GUIRefs.HeroTitleGradient then GUIRefs.HeroTitleGradient.Offset = Vector2.new(shine, 0) end
+	local now = os.clock()
+	local uiVisible = (GUIRefs.ScreenGui == nil or GUIRefs.ScreenGui.Enabled)
+	-- Efek dekoratif hanya jalan saat panel terlihat dan dibatasi 30 fps (hemat saat fitur banyak nyala).
+	if uiVisible and (now - (GUIRefs.lastDecorUpdate or 0)) >= 0.033 then
+		GUIRefs.lastDecorUpdate = now
+		if GUIRefs.ProfileGlowGrads then
+			local hue = (now * 0.16) % 1
+			local ringCol = Color3.fromHSV(hue, 0.55, 1)
+			if GUIRefs.ProfileStroke then GUIRefs.ProfileStroke.Color = ringCol end
+			if GUIRefs.ProfileGlowUpdate then GUIRefs.ProfileGlowUpdate(now, ringCol) end
 		end
-		if now - GUIRefs.lastStatsUpdate >= (FeatureState.SlowMode and 0.9 or 0.45) then
+		local shine = math.sin(now * 1.9) * 0.55
+		if GUIRefs.TitleGradient then GUIRefs.TitleGradient.Offset = Vector2.new(shine, 0) end
+		if GUIRefs.HeroTitleGradient then GUIRefs.HeroTitleGradient.Offset = Vector2.new(shine, 0) end
+	end
+	if now - GUIRefs.lastStatsUpdate >= (FeatureState.SlowMode and 0.9 or 0.45) then
 		GUIRefs.lastStatsUpdate = now
 		GUIRefs.FpsLabel.Text = "FPS: " .. tostring(GUIRefs.currentFps)
 
