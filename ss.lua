@@ -6686,7 +6686,16 @@ end)()
 -- Instant : garis dipaksa ke Goal + 109, tekan, lalu tutup prompt
 local genState = {}
 do
-	local VIM = game:GetService("VirtualInputManager")
+	-- [FIX] VirtualInputManager diambil belakangan (lazy) + pcall.
+	-- Di sebagian executor HP, GetService("VirtualInputManager") diblok/error saat load,
+	-- dan error itu membuat seluruh hub berhenti sebelum GUI sempat tampil.
+	local VIM = nil
+	local function getVIM()
+		if VIM then return VIM end
+		local ok, svc = pcall(function() return game:GetService("VirtualInputManager") end)
+		if ok and svc then VIM = svc end
+		return VIM
+	end
 	local PG = PlayerGui
 	local SUCCESS_MIN, SUCCESS_MAX = 102, 116
 	local PERFECT_MIN, PERFECT_MAX = 107, 111
@@ -6711,37 +6720,62 @@ do
 		Busy = false
 	end
 
+	local hookTried = false
 	local function installHook()
-		if hooked then return end
-		if not (hookmetamethod and getnamecallmethod) then return end
-		hooked = true
+		if hooked or hookTried then return end
+		if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then return end
+		if getgenv().HanxGenSkillHooked then
+			hooked = true
+			return
+		end
+		hookTried = true
 		local ok = pcall(function()
 			local oldNamecall
-			oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
-				local method = getnamecallmethod()
-				local args = { ... }
-				if (not checkcaller() and (method == "FireServer")) then
-					if genOn() then
-						local okN, name = pcall(function() return self.Name end)
-						if okN and name then
-							if (name == "SkillCheckFailEvent") then
-								local okP, parent = pcall(function() return self.Parent end)
-								local valid = okP and parent and (parent:FindFirstChild("Skillcheckvalidated") or parent:FindFirstChild("SkillCheckResultEvent"))
-								if valid then
-									return oldNamecall(valid, true)
-								end
-								return
-							elseif ((name == "SkillCheckResultEvent") or (name == "Skillcheckvalidated")) then
-								args[1] = true
-								return oldNamecall(self, unpack(args))
-							end
-						end
+			oldNamecall = hookmetamethod(game, "__namecall", (newcclosure or function(f) return f end)(function(self, ...)
+				local pass = table.pack(...)
+				local mode, target, fireArgs = "pass", nil, nil
+				pcall(function()
+					local method = getnamecallmethod()
+					if method ~= "FireServer" or not genOn() then return end
+					local isCaller = true
+					if type(checkcaller) == "function" then
+						local okC, res = pcall(checkcaller)
+						if okC then isCaller = res end
 					end
+					if isCaller then return end
+					local okN, name = pcall(function() return self.Name end)
+					if not (okN and name) then return end
+					if (name == "SkillCheckFailEvent") then
+						local okP, parent = pcall(function() return self.Parent end)
+						local valid
+						if okP and parent then
+							valid = parent:FindFirstChild("Skillcheckvalidated") or parent:FindFirstChild("SkillCheckResultEvent")
+						end
+						if valid then
+							mode, target = "redirect", valid
+						else
+							mode = "drop"
+						end
+					elseif ((name == "SkillCheckResultEvent") or (name == "Skillcheckvalidated")) then
+						fireArgs = table.pack(table.unpack(pass, 1, pass.n))
+						fireArgs[1] = true
+						mode = "fire"
+					end
+				end)
+								if mode == "redirect" then
+					if type(setnamecallmethod) == "function" then pcall(setnamecallmethod, "FireServer") end
+					return oldNamecall(target, true)
+				elseif mode == "fire" then
+					if type(setnamecallmethod) == "function" then pcall(setnamecallmethod, "FireServer") end
+					return oldNamecall(self, table.unpack(fireArgs, 1, fireArgs.n))
+				elseif mode == "drop" then
+					return
 				end
-				return oldNamecall(self, ...)
-			end)
+				return oldNamecall(self, table.unpack(pass, 1, pass.n))
+			end))
 		end)
-		if not ok then hooked = false end
+		hooked = ok
+		if ok then getgenv().HanxGenSkillHooked = true end
 	end
 
 	local function RefreshReferences()
@@ -6779,9 +6813,12 @@ do
 		end
 		LastTrigger = Now
 		pcall(function()
-			VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
-			task.wait(0.01)
-			VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+			local vim = getVIM()
+			if vim then
+				vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+				task.wait(0.01)
+				vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+			end
 		end)
 		if Action then
 			pcall(function()
@@ -6926,7 +6963,6 @@ do
 			Busy = false
 			return
 		end
-		installHook()
 		if not Check or not Check.Parent then
 			RefreshReferences()
 		end
@@ -6990,7 +7026,9 @@ do
 		FeatureState.GenSkill = (v == true)
 		genState.reset()
 		if FeatureState.GenSkill then
-			pcall(installHook)
+			task.spawn(function()
+				pcall(installHook)
+			end)
 		end
 	end
 	Callbacks["Survivor / GenSkillSpeed"] = function(v)
