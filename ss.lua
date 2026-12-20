@@ -6685,6 +6685,7 @@ do
 	getgenv().MasterConnections = getgenv().MasterConnections or {}
 	getgenv().AutoGenON = FeatureState.GenSkill == true
 	getgenv().AutoGenMode = FeatureState.GenSkillMode or "SUCCESS"
+	local genFinishNow = nil
 
 	-- Auto Generator System
 	do
@@ -6729,21 +6730,34 @@ do
 		local Busy, ScourgeActive, ScourgeRound, PreviousVisible = false, false, 0, false;
 		local Check, Line, Goal, Action;
 
+		-- Fix: cari GUI skillcheck secara rekursif (nama bisa "SkillCheckPromptGui" atau
+		-- "SkillCheckPromptGui-con", dan Check/Line/Goal bisa bertingkat). Sebelumnya
+		-- pencarian cuma 1 level, jadi Check/Line/Goal = nil dan generator tidak pernah menekan.
 		local function RefreshReferences()
 			pcall(function()
-				local SkillGui = PG:FindFirstChild("SkillCheckPromptGui");
-				if SkillGui then
-					Check = SkillGui:FindFirstChild("Check");
-					if Check then
-						Line = Check:FindFirstChild("Line");
-						Goal = Check:FindFirstChild("Goal");
+				local SkillGui
+				for _, gn in ipairs({ "SkillCheckPromptGui", "SkillCheckPromptGui-con" }) do
+					local r = PG:FindFirstChild(gn, true);
+					if r and r.Enabled ~= false then
+						local c = r:FindFirstChild("Check", true);
+						if c and c.Visible then
+							SkillGui = r;
+							Check = c;
+							break;
+						end
 					end
 				end
-				local Survivor = PG:FindFirstChild("Survivor-mob");
+				if SkillGui and Check then
+					Line = Check:FindFirstChild("Line", true);
+					Goal = Check:FindFirstChild("Goal", true);
+				else
+					Check, Line, Goal = nil, nil, nil;
+				end
+				local Survivor = PG:FindFirstChild("Survivor-mob", true);
 				if Survivor then
-					local Controls = Survivor:FindFirstChild("Controls");
+					local Controls = Survivor:FindFirstChild("Controls", true);
 					if Controls then
-						Action = Controls:FindFirstChild("action");
+						Action = Controls:FindFirstChild("action", true);
 					end
 				end
 			end);
@@ -6762,11 +6776,36 @@ do
 				return false;
 			end
 			LastTrigger = Now;
+			-- Fix: jalur HP. Tombol "check" ditekan pakai touch + firesignal, seperti logic trap.
 			pcall(function()
-				VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game);
-				task.wait(0.01);
-				VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game);
+				local btn = PG:FindFirstChild("check", true);
+				if btn and btn:IsA("GuiObject") and btn.Visible then
+					local p, sz = btn.AbsolutePosition, btn.AbsoluteSize;
+					local ins = game:GetService("GuiService"):GetGuiInset();
+					local x, y = p.X + sz.X / 2 + ins.X, p.Y + sz.Y / 2 + ins.Y;
+					if VirtualInputManager then
+						pcall(function()
+							VirtualInputManager:SendTouchEvent(8822, Enum.UserInputState.Begin.Value, x, y);
+							task.wait(0.01);
+							VirtualInputManager:SendTouchEvent(8822, Enum.UserInputState.End.Value, x, y);
+						end);
+					end
+					if btn:IsA("GuiButton") then
+						pcall(function() btn:Activate(); end);
+						if (typeof(firesignal) == "function") then
+							pcall(function() firesignal(btn.MouseButton1Click); end);
+						end
+					end
+				end
 			end);
+			-- Jalur PC: Space. Aman kalau VirtualInputManager tidak tersedia.
+			if VirtualInputManager then
+				pcall(function()
+					VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game);
+					task.wait(0.01);
+					VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game);
+				end);
+			end
 			if Action then
 				pcall(function()
 					if Action:IsA("GuiButton") then
@@ -6780,6 +6819,14 @@ do
 				end
 			end
 			return true;
+		end
+
+		-- Fix: kalau generator dimatikan saat skillcheck masih tampil, tekan sekali biar
+		-- pemain langsung lepas (tidak beku sampai skillcheck habis).
+		genFinishNow = function()
+			if Check and Check.Visible then
+				TriggerAction();
+			end
 		end
 
 		local function GetAngle()
@@ -6948,6 +6995,9 @@ do
 	Callbacks["Survivor / GenSkill"] = function(v)
 		FeatureState.GenSkill = (v == true)
 		getgenv().AutoGenON = FeatureState.GenSkill
+		if not FeatureState.GenSkill and genFinishNow then
+			pcall(genFinishNow)
+		end
 	end
 	local function setGenMode(mode)
 		FeatureState.GenSkillMode = mode
