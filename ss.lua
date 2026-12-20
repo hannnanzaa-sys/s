@@ -300,6 +300,8 @@ local FeatureState = {
 	TofFreeEnable      = false,
 	TrapSkill          = false,
 	TrapSkillMode      = "Legit",
+	GenSkill           = false,
+	GenSkillMode       = "SUCCESS",
 	VaultEnabled       = false,
 	VaultMode          = "Fast",
 	VaultUnlimited     = false,
@@ -914,6 +916,8 @@ do
 			SkipLoading = FeatureState.SkipLoading == true,
 			TrapSkill = FeatureState.TrapSkill == true,
 			TrapSkillMode = (FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
+			GenSkill = FeatureState.GenSkill == true,
+			GenSkillMode = FeatureState.GenSkillMode or "SUCCESS",
 			AutoParryFreeEnable = FeatureState.AutoParryFreeEnable == true,
 			AutoParryFreeRange = safeClamp(tonumber(FeatureState.AutoParryFreeRange) or 5, 1, 15),
 			AutoParryFreeTiming = safeClamp(tonumber(FeatureState.AutoParryFreeTiming) or 150, 0, 400),
@@ -1112,6 +1116,8 @@ do
 		FeatureState.SkipLoading = (data.SkipLoading == true)
 		FeatureState.TrapSkill = (data.TrapSkill == true)
 		FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
+		FeatureState.GenSkill = (data.GenSkill == true)
+		FeatureState.GenSkillMode = (data.GenSkillMode == "NEUTRAL" or data.GenSkillMode == "INSTANT") and data.GenSkillMode or "SUCCESS"
 		FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
 		FeatureState.AutoParryFreeRange = safeClamp(tonumber(data.AutoParryFreeRange) or 5, 1, 15)
 		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(data.AutoParryFreeTiming) or 150, 0, 400)
@@ -1204,6 +1210,14 @@ do
 			invokeCallback("Survivor / TrapInstant", false)
 		end
 		invokeCallback("Survivor / TrapSkill", FeatureState.TrapSkill)
+		if FeatureState.GenSkillMode == "INSTANT" then
+			invokeCallback("Survivor / GenInstant", true)
+		elseif FeatureState.GenSkillMode == "NEUTRAL" then
+			invokeCallback("Survivor / GenNeutral", true)
+		else
+			invokeCallback("Survivor / GenSuccess", true)
+		end
+		invokeCallback("Survivor / GenSkill", FeatureState.GenSkill)
 		invokeCallback("Survivor / MW2_Float", data.MW_V2_Float == true)
 		invokeCallback("Survivor / MoonwalkV2", data.MW_V2 == true)
 		invokeCallback("Survivor / MW1_Float", data.MW_V1_Float == true)
@@ -6660,7 +6674,308 @@ end)()
 	end
 end)()
 
--- (AUTO SKILL CHECK GENERATOR dihapus dari hub)
+-- ===== AUTO SKILL CHECK GENERATOR (HANX) =====
+-- Diambil dari 2satu(1).lua: Auto Generator / SkillCheck section. Logic tidak diubah.
+-- Semua mode FREE: SUCCESS / NEUTRAL / INSTANT.
+do
+	local PG = PlayerGui
+	local VirtualInputManager = nil
+	pcall(function() VirtualInputManager = game:GetService("VirtualInputManager") end)
+	getgenv().VD_ScriptRunning = true
+	getgenv().MasterConnections = getgenv().MasterConnections or {}
+	getgenv().AutoGenON = FeatureState.GenSkill == true
+	getgenv().AutoGenMode = FeatureState.GenSkillMode or "SUCCESS"
+
+	-- Auto Generator System
+	do
+		local KingScourgeStart, KingScourgeEnd;
+		task.spawn(function()
+			pcall(function()
+				local KillerPerks = ReplicatedStorage:WaitForChild("Remotes", 3):WaitForChild("KillerPerks", 3);
+				local KingScourge = KillerPerks:WaitForChild("kingscourge", 3);
+				KingScourgeStart = KingScourge:WaitForChild("KingScourgeStart", 3);
+				KingScourgeEnd = KingScourge:WaitForChild("KingScourgeEnd", 3);
+			end);
+		end);
+
+		if (not getgenv().AutoGenHooked and hookmetamethod and getnamecallmethod) then
+			getgenv().AutoGenHooked = true;
+			local oldNamecall;
+			oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+				local method = getnamecallmethod();
+				local args = {...};
+				if (not checkcaller() and (method == "FireServer")) then
+					if getgenv().AutoGenON then
+						if (self.Name == "SkillCheckFailEvent") then
+							local valid = self.Parent:FindFirstChild("Skillcheckvalidated") or self.Parent:FindFirstChild("SkillCheckResultEvent");
+							if valid then
+								return oldNamecall(valid, true);
+							end
+							return;
+						elseif ((self.Name == "SkillCheckResultEvent") or (self.Name == "Skillcheckvalidated")) then
+							args[1] = true;
+							return oldNamecall(self, unpack(args));
+						end
+					end
+				end
+				return oldNamecall(self, ...);
+			end);
+		end
+
+		local SUCCESS_MIN, SUCCESS_MAX = 102, 116;
+		local NEUTRAL_MIN, NEUTRAL_MAX = 116, 159;
+		local TriggerDelay = 0.035;
+		local LastTrigger = 0;
+		local Busy, ScourgeActive, ScourgeRound, PreviousVisible = false, false, 0, false;
+		local Check, Line, Goal, Action;
+
+		local function RefreshReferences()
+			pcall(function()
+				local SkillGui = PG:FindFirstChild("SkillCheckPromptGui");
+				if SkillGui then
+					Check = SkillGui:FindFirstChild("Check");
+					if Check then
+						Line = Check:FindFirstChild("Line");
+						Goal = Check:FindFirstChild("Goal");
+					end
+				end
+				local Survivor = PG:FindFirstChild("Survivor-mob");
+				if Survivor then
+					local Controls = Survivor:FindFirstChild("Controls");
+					if Controls then
+						Action = Controls:FindFirstChild("action");
+					end
+				end
+			end);
+		end
+
+		task.spawn(function()
+			while getgenv().VD_ScriptRunning do
+				RefreshReferences();
+				task.wait(1);
+			end
+		end);
+
+		local function TriggerAction()
+			local Now = os.clock();
+			if ((Now - LastTrigger) < TriggerDelay) then
+				return false;
+			end
+			LastTrigger = Now;
+			pcall(function()
+				VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game);
+				task.wait(0.01);
+				VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game);
+			end);
+			if Action then
+				pcall(function()
+					if Action:IsA("GuiButton") then
+						Action:Activate();
+					end
+				end);
+				if (typeof(firesignal) == "function") then
+					pcall(function()
+						firesignal(Action.MouseButton1Down);
+					end);
+				end
+			end
+			return true;
+		end
+
+		local function GetAngle()
+			if (not Line or not Goal) then
+				return nil;
+			end
+			return tonumber(Line.Rotation) or 0, tonumber(Goal.Rotation) or 0;
+		end
+
+		local function IsSuccess()
+			local LRot, GRot = GetAngle();
+			if not LRot then
+				return false;
+			end
+			return (LRot >= (GRot + SUCCESS_MIN)) and (LRot <= (GRot + SUCCESS_MAX));
+		end
+
+		local function IsNeutral()
+			local LRot, GRot = GetAngle();
+			if not LRot then
+				return false;
+			end
+			return (LRot > (GRot + NEUTRAL_MIN)) and (LRot <= NEUTRAL_MAX);
+		end
+
+		local function InstantNormal()
+			if (not Check or not Line or not Goal or not Check.Visible) then
+				return;
+			end
+			Line.Rotation = (tonumber(Goal.Rotation) or 0) + 109;
+			TriggerAction();
+			task.delay(0.05, function()
+				if Check then
+					Check.Visible = false;
+				end
+			end);
+		end
+
+		local function InstantScourge()
+			if (not getgenv().AutoGenON or not ScourgeActive) then
+				return;
+			end
+			if (not Line or not Goal) then
+				RefreshReferences();
+			end
+			if (not Line or not Goal) then
+				return;
+			end
+			Line.Rotation = (tonumber(Goal.Rotation) or 0) + 109;
+			TriggerAction();
+			task.delay(0.05, function()
+				if Check then
+					Check.Visible = false;
+				end
+			end);
+			ScourgeRound += 1;
+		end
+
+		if KingScourgeStart then
+			table.insert(getgenv().MasterConnections, KingScourgeStart.OnClientEvent:Connect(function()
+				if not getgenv().AutoGenON then
+					return;
+				end
+				ScourgeActive = true;
+				ScourgeRound = 0;
+				Busy = false;
+				task.defer(function()
+					if (getgenv().AutoGenON and (getgenv().AutoGenMode == "INSTANT")) then
+						InstantScourge();
+					end
+				end);
+			end));
+		end
+		if KingScourgeEnd then
+			table.insert(getgenv().MasterConnections, KingScourgeEnd.OnClientEvent:Connect(function()
+				ScourgeActive = false;
+				Busy = false;
+			end));
+		end
+
+		local renderConn = RunService.RenderStepped:Connect(function()
+			if not getgenv().AutoGenON then
+				PreviousVisible = false;
+				return;
+			end
+			if not Check then
+				RefreshReferences();
+			end
+			if not Check then
+				return;
+			end
+			local Visible = Check.Visible;
+			if (Visible and not PreviousVisible) then
+				Busy = false;
+				if (not ScourgeActive and (getgenv().AutoGenMode == "INSTANT")) then
+					InstantNormal();
+				end
+			end
+			PreviousVisible = Visible;
+			if (Visible and not ScourgeActive) then
+				if not Busy then
+					local ShouldTrigger = false;
+					if (getgenv().AutoGenMode == "SUCCESS") then
+						ShouldTrigger = IsSuccess();
+					elseif (getgenv().AutoGenMode == "NEUTRAL") then
+						ShouldTrigger = IsNeutral();
+					end
+					if ShouldTrigger then
+						Busy = true;
+						TriggerAction();
+						task.delay(0.07, function()
+							Busy = false;
+						end);
+					end
+				end
+			end
+			if (ScourgeActive and Visible) then
+				if (getgenv().AutoGenMode == "SUCCESS") then
+					if (not Busy and IsSuccess()) then
+						Busy = true;
+						TriggerAction();
+						task.delay(0.06, function()
+							Busy = false;
+						end);
+					end
+				elseif (getgenv().AutoGenMode == "NEUTRAL") then
+					if (not Busy and IsNeutral()) then
+						Busy = true;
+						TriggerAction();
+						task.delay(0.06, function()
+							Busy = false;
+						end);
+					end
+				elseif (getgenv().AutoGenMode == "INSTANT") then
+					local CurrentGoal = tonumber(Goal.Rotation) or 0;
+					local CurrentLine = tonumber(Line.Rotation) or 0;
+					if (math.abs(CurrentLine - CurrentGoal) > 130) then
+						Busy = false;
+					end
+				end
+			end
+		end);
+		table.insert(getgenv().MasterConnections, renderConn);
+
+		task.spawn(function()
+			local LastGoalRotation = nil;
+			while getgenv().VD_ScriptRunning do
+				if (getgenv().AutoGenON and ScourgeActive and (getgenv().AutoGenMode == "INSTANT")) then
+					RefreshReferences();
+					if (Check and Check.Visible and Goal and Line) then
+						local CurrentGoal = tonumber(Goal.Rotation) or 0;
+						if ((LastGoalRotation == nil) or (math.abs(CurrentGoal - LastGoalRotation) > 1)) then
+							LastGoalRotation = CurrentGoal;
+							InstantScourge();
+						end
+					end
+				else
+					LastGoalRotation = nil;
+				end
+				task.wait(0.005);
+			end
+		end);
+	end
+
+	-- Bridge toggle hub ke logic generator (semua mode gratis).
+	Callbacks["Survivor / GenSkill"] = function(v)
+		FeatureState.GenSkill = (v == true)
+		getgenv().AutoGenON = FeatureState.GenSkill
+	end
+	local function setGenMode(mode)
+		FeatureState.GenSkillMode = mode
+		getgenv().AutoGenMode = mode
+		refreshToggleVisuals()
+	end
+	Callbacks["Survivor / GenSuccess"] = function()
+		setGenMode("SUCCESS")
+	end
+	Callbacks["Survivor / GenNeutral"] = function(v)
+		if v == true then
+			setGenMode("NEUTRAL")
+		elseif FeatureState.GenSkillMode == "NEUTRAL" then
+			setGenMode("SUCCESS")
+		else
+			refreshToggleVisuals()
+		end
+	end
+	Callbacks["Survivor / GenInstant"] = function(v)
+		if v == true then
+			setGenMode("INSTANT")
+		elseif FeatureState.GenSkillMode == "INSTANT" then
+			setGenMode("SUCCESS")
+		else
+			refreshToggleVisuals()
+		end
+	end
+end
 
 -- ===== REJOIN / SERVER HOP (FREE) =====
 local rejoinBusy = false
@@ -14795,6 +15110,40 @@ local function buildSurvivor()
 		},
 	})
 
+	local genFreeSec = sectionCard(GUIRefs.LeftColumn, "SKILL CHECK GENERATOR")
+	addFeatureRow(genFreeSec, {
+		Title = "Auto Generator",
+		Subtitle = "Success â¢ Neutral â¢ Instant â¢ FREE",
+		Icon = "wrench",
+		Key = "Survivor / GenSkill",
+		Vip = false,
+		SyncKey = "GenSkill",
+		GetState = function() return FeatureState.GenSkill == true end,
+		Controls = {
+			{
+				Type = "toggle",
+				Label = "Mode Success",
+				Default = true,
+				Key = "Survivor / GenSuccess",
+				GetState = function() return (FeatureState.GenSkillMode or "SUCCESS") == "SUCCESS" end,
+			},
+			{
+				Type = "toggle",
+				Label = "Mode Neutral",
+				Default = false,
+				Key = "Survivor / GenNeutral",
+				GetState = function() return FeatureState.GenSkillMode == "NEUTRAL" end,
+			},
+			{
+				Type = "toggle",
+				Label = "Mode Instant",
+				Default = false,
+				Key = "Survivor / GenInstant",
+				GetState = function() return FeatureState.GenSkillMode == "INSTANT" end,
+			},
+		},
+	})
+
 	local vipSec = sectionCard(GUIRefs.RightColumn, "TWIST OF FATE (VIP)")
 	addFeatureRow(vipSec, {
 		Title = "TOF VIP Omni-Aim",
@@ -15447,6 +15796,14 @@ end))
 trackConn(GUIRefs.YesCloseBtn.MouseButton1Click:Connect(function()
 	if unloaded then return end
 	unloaded = true
+	pcall(function()
+		getgenv().AutoGenON = false
+		getgenv().VD_ScriptRunning = false
+		if getgenv().MasterConnections then
+			for _, c in ipairs(getgenv().MasterConnections) do pcall(function() c:Disconnect() end) end
+			table.clear(getgenv().MasterConnections)
+		end
+	end)
 	GUIRefs.winDragging = false
 	GUIRefs.floatDragging = false
 	GUIRefs.ConfirmBackdrop.Visible = false
