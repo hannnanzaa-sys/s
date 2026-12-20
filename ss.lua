@@ -6770,6 +6770,20 @@ do
 			end
 		end);
 
+		-- Fix (lag): cache tombol "check" biar gak nyusurin seluruh PlayerGui tiap
+		-- trigger. Refresh cuma kalau referensinya udah invalid/ilang.
+		local CachedCheckBtn = nil;
+		local function getCheckButton()
+			if (CachedCheckBtn and CachedCheckBtn.Parent) then
+				return CachedCheckBtn;
+			end
+			local ok, btn = pcall(function() return PG:FindFirstChild("check", true); end);
+			if (ok and btn) then
+				CachedCheckBtn = btn;
+			end
+			return CachedCheckBtn;
+		end
+
 		local function TriggerAction()
 			local Now = os.clock();
 			if ((Now - LastTrigger) < TriggerDelay) then
@@ -6777,33 +6791,37 @@ do
 			end
 			LastTrigger = Now;
 			-- Fix: jalur HP. Tombol "check" ditekan pakai touch + firesignal, seperti logic trap.
-			pcall(function()
-				local btn = PG:FindFirstChild("check", true);
-				if btn and btn:IsA("GuiObject") and btn.Visible then
-					local p, sz = btn.AbsolutePosition, btn.AbsoluteSize;
-					local ins = game:GetService("GuiService"):GetGuiInset();
-					local x, y = p.X + sz.X / 2 + ins.X, p.Y + sz.Y / 2 + ins.Y;
-					if VirtualInputManager then
+			-- Fix (lag): bagian yang nunggu (task.wait) dipindah ke task.spawn sendiri biar
+			-- gak nge-block pemanggil (RenderStepped / loop 0.005s), jadi gak numpuk delay.
+			local btn = getCheckButton();
+			if (btn and btn:IsA("GuiObject") and btn.Visible) then
+				local p, sz = btn.AbsolutePosition, btn.AbsoluteSize;
+				local ins = game:GetService("GuiService"):GetGuiInset();
+				local x, y = p.X + sz.X / 2 + ins.X, p.Y + sz.Y / 2 + ins.Y;
+				if VirtualInputManager then
+					task.spawn(function()
 						pcall(function()
 							VirtualInputManager:SendTouchEvent(8822, Enum.UserInputState.Begin.Value, x, y);
 							task.wait(0.01);
 							VirtualInputManager:SendTouchEvent(8822, Enum.UserInputState.End.Value, x, y);
 						end);
-					end
-					if btn:IsA("GuiButton") then
-						pcall(function() btn:Activate(); end);
-						if (typeof(firesignal) == "function") then
-							pcall(function() firesignal(btn.MouseButton1Click); end);
-						end
+					end);
+				end
+				if btn:IsA("GuiButton") then
+					pcall(function() btn:Activate(); end);
+					if (typeof(firesignal) == "function") then
+						pcall(function() firesignal(btn.MouseButton1Click); end);
 					end
 				end
-			end);
+			end
 			-- Jalur PC: Space. Aman kalau VirtualInputManager tidak tersedia.
 			if VirtualInputManager then
-				pcall(function()
-					VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game);
-					task.wait(0.01);
-					VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game);
+				task.spawn(function()
+					pcall(function()
+						VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game);
+						task.wait(0.01);
+						VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game);
+					end);
 				end);
 			end
 			if Action then
