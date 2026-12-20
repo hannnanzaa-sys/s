@@ -6684,342 +6684,341 @@ end)()
 end)()
 
 -- ===== AUTO SKILL CHECK GENERATOR (HANX) =====
--- Zona sukses diukur dari rotasi Goal:
---   Normal  : 102..116 derajat
---   Perfect : 107..111 derajat
---   Instant : jarum dipaksa ke Goal + 109 lalu ditekan sekali (VIP)
--- Satu skill check hanya ditekan sekali. GUI game tidak disembunyikan dan tidak
--- ada tombol yang ditahan, jadi alur game tetap jalan dan karakter tidak nyangkut.
-local genState = {
-	speedChar = nil,
-	speedOrig = nil,
-	hookOn = false,
-	hookAt = 0,
-	armed = false, -- true dalam waktu singkat setelah kita menekan
-	armedUntil = 0,
-	pressed = false, -- check yang sedang tampil sudah ditekan
-	pressAt = 0,
-	tries = 0,
-	lastTrigger = 0,
-	check = nil,
-	line = nil,
-	goal = nil,
-	action = nil,
-	lastRefresh = 0,
-	appliedSpd = nil,
-	appliedChar = nil,
-}
+-- Logic asli: SUCCESS / PERFECT / INSTANT + KingScourge + hook remote.
+-- Mode: Normal (102..116), Perfect (107..111), Instant (jarum dipaksa ke Goal+109).
+do
+	local VIM = game:GetService("VirtualInputManager")
+	local PG = PlayerGui
+	local SUCCESS_MIN, SUCCESS_MAX = 102, 116
+	local PERFECT_MIN, PERFECT_MAX = 107, 111
+	local NEUTRAL_MIN, NEUTRAL_MAX = 116, 159
+	local TriggerDelay = 0.035
+	local LastTrigger = 0
+	local Busy, ScourgeActive, ScourgeRound, PreviousVisible = false, false, 0, false
+	local Check, Line, Goal, Action
+	local KingScourgeStart, KingScourgeEnd
+	local hooked = false
 
-local GEN_TRIGGER_DELAY = 0.12
-local GEN_SUCCESS_MIN, GEN_SUCCESS_MAX = 102, 116
-local GEN_PERFECT_MIN, GEN_PERFECT_MAX = 107, 111
-local GEN_ARM_TIME = 1.5
-local GEN_RETRY_AFTER = 0.7
-local GEN_MAX_TRIES = 4
-
-genState.refresh = function()
-	pcall(function()
-		local pg = (LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")) or PlayerGui
-		if not pg then return end
-		local gui = pg:FindFirstChild("SkillCheckPromptGui")
-		if not gui then
-			genState.check, genState.line, genState.goal = nil, nil, nil
-		else
-			local chk = gui:FindFirstChild("Check")
-			if chk then
-				genState.check = chk
-				genState.line = chk:FindFirstChild("Line")
-				genState.goal = chk:FindFirstChild("Goal")
-			end
-		end
-		local surv = pg:FindFirstChild("Survivor-mob")
-		if surv then
-			local ctl = surv:FindFirstChild("Controls")
-			if ctl then genState.action = ctl:FindFirstChild("action") end
-		end
-	end)
-end
-
--- Prompt trap punya frame sendiri. Generator tidak boleh menyentuhnya.
-genState.isTrapCheck = function(chk)
-	if not chk then return false end
-	local tp = chk:FindFirstChild("TrapPerfect", true)
-	local tg = chk:FindFirstChild("TrapGoal", true)
-	if tp and tp:IsA("GuiObject") and tp.Visible then return true end
-	if tg and tg:IsA("GuiObject") and tg.Visible then return true end
-	return false
-end
-
--- true kalau check yang tampil bisa diproses generator sekarang
-local function genReady()
-	local check, line, goal = genState.check, genState.line, genState.goal
-	if not (check and line and goal and check.Parent and check.Visible) then return false end
-	if genState.isTrapCheck(check) then return false end
-	local char = LocalPlayer.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not hum or hum.Health <= 0 then return false end
-	return true
-end
-
-local function isMobile()
-	local m = false
-	pcall(function()
-		local uis = game:GetService("UserInputService")
-		m = uis.TouchEnabled and not uis.KeyboardEnabled
-	end)
-	return m
-end
-
--- tombol sentuh skillcheck di HP
-local function findTouchBtn()
-	local btn = nil
-	pcall(function()
-		local pg = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-		if not pg then return end
-		for _, d in ipairs(pg:GetDescendants()) do
-			if string.lower(d.Name) == "check" and d:IsA("GuiObject") and d.Visible then
-				local s = d.AbsoluteSize
-				if s.X > 0 and s.Y > 0 then btn = d break end
-			end
-		end
-	end)
-	return btn
-end
-
--- lepas semua input yang mungkin masih tertahan (biar karakter tidak nyangkut)
-genState.releaseInputs = function()
-	pcall(function()
-		local vim = game:GetService("VirtualInputManager")
-		vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
-	end)
-	for _, id in ipairs(genState.touchIds or {}) do
-		pcall(function()
-			local vim = game:GetService("VirtualInputManager")
-			vim:SendTouchEvent(id, Enum.UserInputState.Cancel.Value, 0, 0)
-		end)
-	end
-	genState.touchIds = nil
-end
-
-local function pressOnce()
-	local now = os.clock()
-	if (now - genState.lastTrigger) < GEN_TRIGGER_DELAY then return false end
-	if not genReady() then return false end
-	genState.lastTrigger = now
-	genState.armed = true
-	genState.armedUntil = now + GEN_ARM_TIME
-	genState.pressed = true
-
-	if isMobile() then
-		-- HP: cukup tekan tombol skillcheck sendiri, jangan sentuh tombol action/gerak
-		local btn = findTouchBtn()
-		if btn then
-			pcall(function()
-				local gs = game:GetService("GuiService")
-				local vim = game:GetService("VirtualInputManager")
-				local ins = gs:GetGuiInset()
-				local p, s = btn.AbsolutePosition, btn.AbsoluteSize
-				local x, y = p.X + s.X / 2 + ins.X, p.Y + s.Y / 2 + ins.Y
-				genState.touchIds = { 8824 }
-				vim:SendTouchEvent(8824, Enum.UserInputState.Begin.Value, x, y)
-				task.delay(0.03, function()
-					pcall(function()
-						local vim2 = game:GetService("VirtualInputManager")
-						vim2:SendTouchEvent(8824, Enum.UserInputState.End.Value, x, y)
-					end)
-					if genState.touchIds then genState.touchIds = nil end
-				end)
-			end)
-			return true
-		end
+	local genState = {
+		check = nil,
+		speedChar = nil,
+		speedOrig = nil,
+		appliedSpd = nil,
+		appliedChar = nil,
+	}
+	genState.reset = function()
+		Busy = false
 	end
 
-	-- PC: Space ditambah tombol action (Activate saja, tanpa tahan)
-	pcall(function()
-		local vim = game:GetService("VirtualInputManager")
-		vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
-		task.delay(0.03, function()
-			pcall(function() vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game) end)
-		end)
-	end)
-	local action = genState.action
-	if action and action.Parent then
-		pcall(function()
-			if action:IsA("GuiButton") then action:Activate() end
-		end)
-	end
-	return true
-end
-
-genState.inZone = function(lr, gr, lo, hi)
-	local d = ((lr - gr) % 360 + 360) % 360
-	return d >= lo and d <= hi
-end
-
--- Instant: pindahkan jarum ke tengah zona, tunggu 1 frame, baru tekan.
-genState.forceLine = function()
-	local check, line, goal = genState.check, genState.line, genState.goal
-	if not (check and line and goal and check.Parent and check.Visible) then return false end
-	local ok = pcall(function()
-		line.Rotation = (tonumber(goal.Rotation) or 0) + 109
-	end)
-	return ok
-end
-
-genState.reset = function()
-	genState.pressed = false
-	genState.pressAt = 0
-	genState.tries = 0
-	genState.armed = false
-	genState.armedUntil = 0
-	if genState.releaseInputs then genState.releaseInputs() end
-end
-
-genState.applySpeed = function(on)
-	local char = LocalPlayer.Character
-	if on and char then
-		if genState.speedChar ~= char then
-			if genState.speedChar and genState.speedOrig then
-				pcall(function()
-					genState.speedChar:SetAttribute("skillcheckspeed", genState.speedOrig.lower)
-					genState.speedChar:SetAttribute("SkillCheckSpeed", genState.speedOrig.upper)
-				end)
-			end
-			genState.speedChar = char
-			genState.speedOrig = {
-				lower = char:GetAttribute("skillcheckspeed"),
-				upper = char:GetAttribute("SkillCheckSpeed"),
-			}
-		end
-		local spd = math.clamp(tonumber(FeatureState.GenSkillSpeed) or 1, 1, 3)
-		if genState.appliedSpd ~= spd or genState.appliedChar ~= char then
-			genState.appliedSpd, genState.appliedChar = spd, char
-			if spd <= 1 then
-				pcall(function()
-					char:SetAttribute("skillcheckspeed", genState.speedOrig and genState.speedOrig.lower)
-					char:SetAttribute("SkillCheckSpeed", genState.speedOrig and genState.speedOrig.upper)
-				end)
-			else
-				pcall(function() char:SetAttribute("skillcheckspeed", spd) end)
-				pcall(function() char:SetAttribute("SkillCheckSpeed", spd) end)
-			end
-		end
-	elseif genState.speedChar then
-		local oldChar, oldVals = genState.speedChar, genState.speedOrig
-		pcall(function()
-			oldChar:SetAttribute("skillcheckspeed", oldVals and oldVals.lower)
-			oldChar:SetAttribute("SkillCheckSpeed", oldVals and oldVals.upper)
-		end)
-		genState.speedChar, genState.speedOrig = nil, nil
-		genState.appliedSpd, genState.appliedChar = nil, nil
-	end
-end
-
--- Hook remote dimatikan total. Hook bisa memblokir balasan skillcheck dari game,
--- akibatnya karakter terkunci dan tidak bisa lari. Sekarang cukup tekan tombol asli.
-genState.installHook = function()
-	return
-end
-
-trackConn(RunService.RenderStepped:Connect(function()
-	local gsOn = FeatureState.GenSkill == true
-	if genState.lastApplySpeed ~= gsOn then
-		genState.lastApplySpeed = gsOn
-		genState.applySpeed(gsOn)
-	end
-	if unloaded or not FeatureState.GenSkill then
-		genState.reset()
-		return
-	end
-	genState.installHook()
-
-	local nowT = os.clock()
-	if not (genState.check and genState.check.Parent) or (nowT - (genState.lastRefresh or 0)) > 0.5 then
-		genState.lastRefresh = nowT
-		genState.refresh()
+	local function genOn()
+		return FeatureState.GenSkill == true and not unloaded
 	end
 
-	if not genReady() then
-		-- check hilang / ganti check baru: siapkan untuk check berikutnya
-		if genState.pressed then genState.releaseInputs() end
-		genState.pressed = false
-		genState.pressAt = 0
-		genState.tries = 0
-		if nowT > genState.armedUntil then genState.armed = false end
-		return
+	local function genMode()
+		return FeatureState.GenSkillMode or "Normal"
 	end
 
-	local check, line, goal = genState.check, genState.line, genState.goal
-	local lr = tonumber(line.Rotation) or 0
-	local gr = tonumber(goal.Rotation) or 0
-
-	-- tekan sebelumnya belum berhasil (check masih tampil): coba lagi, dibatasi
-	if genState.pressed then
-		if (nowT - genState.pressAt) < GEN_RETRY_AFTER then return end
-		if genState.tries >= GEN_MAX_TRIES then return end
-		genState.pressed = false
-	end
-
-	local mode = FeatureState.GenSkillMode or "Normal"
-	if mode == "Instant" and isVipUnlocked() then
-		if genState.tries >= GEN_MAX_TRIES then return end
-		genState.tries = genState.tries + 1
-		if genState.forceLine() and genState.inZone(tonumber(line.Rotation) or 0, gr, GEN_PERFECT_MIN, GEN_PERFECT_MAX) then
-			-- beri 1 frame supaya game membaca rotasi baru, lalu tekan
-			task.defer(function()
-				if nowT > 0 and genReady() and not genState.pressed then
-					pressOnce()
-					genState.pressAt = os.clock()
+	-- Hook remote skillcheck (sama seperti script asli)
+	local function installHook()
+		if hooked then return end
+		if not (hookmetamethod and getnamecallmethod and checkcaller) then return end
+		hooked = true
+		local ok = pcall(function()
+			local oldNamecall
+			oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+				local method = getnamecallmethod()
+				if method == "FireServer" and not checkcaller() and genOn() then
+					local okN, name = pcall(function() return self.Name end)
+					if okN and name then
+						if name == "SkillCheckFailEvent" then
+							local okP, parent = pcall(function() return self.Parent end)
+							local valid = okP and parent and (parent:FindFirstChild("Skillcheckvalidated") or parent:FindFirstChild("SkillCheckResultEvent"))
+							if valid then
+								return oldNamecall(valid, true)
+							end
+							return
+						elseif name == "SkillCheckResultEvent" or name == "Skillcheckvalidated" then
+							local args = { ... }
+							args[1] = true
+							return oldNamecall(self, table.unpack(args))
+						end
+					end
 				end
+				return oldNamecall(self, ...)
 			end)
-		end
-		return
+		end)
+		if not ok then hooked = false end
 	end
 
-	local lo, hi = GEN_SUCCESS_MIN, GEN_SUCCESS_MAX
-	if mode == "Perfect" then
-		lo, hi = GEN_PERFECT_MIN, GEN_PERFECT_MAX
+	-- KingScourge start/end
+	task.spawn(function()
+		pcall(function()
+			local KillerPerks = ReplicatedStorage:WaitForChild("Remotes", 3):WaitForChild("KillerPerks", 3)
+			local KingScourge = KillerPerks:WaitForChild("kingscourge", 3)
+			KingScourgeStart = KingScourge:WaitForChild("KingScourgeStart", 3)
+			KingScourgeEnd = KingScourge:WaitForChild("KingScourgeEnd", 3)
+			if KingScourgeStart then
+				trackConn(KingScourgeStart.OnClientEvent:Connect(function()
+					if not genOn() then return end
+					ScourgeActive = true
+					ScourgeRound = 0
+					Busy = false
+					task.defer(function()
+						if genOn() and genMode() == "Instant" then
+							genState.instantScourge()
+						end
+					end)
+				end))
+			end
+			if KingScourgeEnd then
+				trackConn(KingScourgeEnd.OnClientEvent:Connect(function()
+					ScourgeActive = false
+					Busy = false
+				end))
+			end
+		end)
+	end)
+
+	local function RefreshReferences()
+		pcall(function()
+			local SkillGui = PG:FindFirstChild("SkillCheckPromptGui")
+			if SkillGui then
+				Check = SkillGui:FindFirstChild("Check")
+				if Check then
+					Line = Check:FindFirstChild("Line")
+					Goal = Check:FindFirstChild("Goal")
+				end
+			end
+			local Survivor = PG:FindFirstChild("Survivor-mob")
+			if Survivor then
+				local Controls = Survivor:FindFirstChild("Controls")
+				if Controls then
+					Action = Controls:FindFirstChild("action")
+				end
+			end
+			genState.check = Check
+		end)
 	end
-	if genState.inZone(lr, gr, lo, hi) then
-		genState.tries = genState.tries + 1
-		if pressOnce() then
-			genState.pressAt = nowT
+
+	task.spawn(function()
+		while not unloaded do
+			RefreshReferences()
+			task.wait(1)
+		end
+	end)
+
+	local function TriggerAction()
+		local Now = os.clock()
+		if (Now - LastTrigger) < TriggerDelay then return false end
+		LastTrigger = Now
+		pcall(function()
+			VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+			task.wait(0.01)
+			VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+		end)
+		if Action then
+			pcall(function()
+				if Action:IsA("GuiButton") then Action:Activate() end
+			end)
+			if type(firesignal) == "function" then
+				pcall(function() firesignal(Action.MouseButton1Down) end)
+			end
+		end
+		return true
+	end
+
+	local function GetAngle()
+		if not Line or not Goal then return nil end
+		return tonumber(Line.Rotation) or 0, tonumber(Goal.Rotation) or 0
+	end
+
+	local function IsSuccess()
+		local LRot, GRot = GetAngle()
+		if not LRot then return false end
+		return (LRot >= (GRot + SUCCESS_MIN)) and (LRot <= (GRot + SUCCESS_MAX))
+	end
+
+	local function IsPerfect()
+		local LRot, GRot = GetAngle()
+		if not LRot then return false end
+		return (LRot >= (GRot + PERFECT_MIN)) and (LRot <= (GRot + PERFECT_MAX))
+	end
+
+	local function IsNeutral()
+		local LRot, GRot = GetAngle()
+		if not LRot then return false end
+		return (LRot > (GRot + NEUTRAL_MIN)) and (LRot <= NEUTRAL_MAX)
+	end
+
+	local function InstantNormal()
+		if not Check or not Line or not Goal or not Check.Visible then return end
+		Line.Rotation = (tonumber(Goal.Rotation) or 0) + 109
+		TriggerAction()
+		task.delay(0.05, function()
+			if Check then Check.Visible = false end
+		end)
+	end
+
+	genState.instantScourge = function()
+		if not genOn() or not ScourgeActive then return end
+		if not Line or not Goal then RefreshReferences() end
+		if not Line or not Goal then return end
+		Line.Rotation = (tonumber(Goal.Rotation) or 0) + 109
+		TriggerAction()
+		task.delay(0.05, function()
+			if Check then Check.Visible = false end
+		end)
+		ScourgeRound += 1
+	end
+
+	local function ShouldTrigger()
+		local m = genMode()
+		if m == "Normal" then return IsSuccess() end
+		if m == "Perfect" then return IsPerfect() end
+		return false
+	end
+
+	-- Kecepatan skillcheck (atribut karakter)
+	local function applySpeed(on)
+		local char = LocalPlayer.Character
+		if on and char then
+			if genState.speedChar ~= char then
+				genState.speedChar = char
+				genState.speedOrig = {
+					lower = char:GetAttribute("skillcheckspeed"),
+					upper = char:GetAttribute("SkillCheckSpeed"),
+				}
+			end
+			local spd = math.clamp(tonumber(FeatureState.GenSkillSpeed) or 1, 1, 3)
+			if genState.appliedSpd ~= spd or genState.appliedChar ~= char then
+				genState.appliedSpd, genState.appliedChar = spd, char
+				if spd <= 1 then
+					pcall(function()
+						char:SetAttribute("skillcheckspeed", genState.speedOrig and genState.speedOrig.lower)
+						char:SetAttribute("SkillCheckSpeed", genState.speedOrig and genState.speedOrig.upper)
+					end)
+				else
+					pcall(function() char:SetAttribute("skillcheckspeed", spd) end)
+					pcall(function() char:SetAttribute("SkillCheckSpeed", spd) end)
+				end
+			end
+		elseif genState.speedChar then
+			local oldChar, oldVals = genState.speedChar, genState.speedOrig
+			pcall(function()
+				oldChar:SetAttribute("skillcheckspeed", oldVals and oldVals.lower)
+				oldChar:SetAttribute("SkillCheckSpeed", oldVals and oldVals.upper)
+			end)
+			genState.speedChar, genState.speedOrig = nil, nil
+			genState.appliedSpd, genState.appliedChar = nil, nil
 		end
 	end
-end))
+	genState.applySpeed = applySpeed
 
-Callbacks["Survivor / GenSkill"] = function(v)
-	FeatureState.GenSkill = (v == true)
-	genState.reset()
-	if FeatureState.GenSkill then
-		pcall(genState.installHook)
+	local lastSpeedOn = nil
+	local renderConn = RunService.RenderStepped:Connect(function()
+		local gsOn = genOn()
+		if lastSpeedOn ~= gsOn then
+			lastSpeedOn = gsOn
+			applySpeed(gsOn)
+		end
+		if not gsOn then
+			PreviousVisible = false
+			Busy = false
+			return
+		end
+		installHook()
+		if not Check or not Check.Parent then
+			RefreshReferences()
+		end
+		if not Check then return end
+		local Visible = Check.Visible
+		if Visible and not PreviousVisible then
+			Busy = false
+			if not ScourgeActive and genMode() == "Instant" then
+				InstantNormal()
+			end
+		end
+		PreviousVisible = Visible
+		if Visible and not ScourgeActive then
+			if not Busy then
+				if ShouldTrigger() then
+					Busy = true
+					TriggerAction()
+					task.delay(0.07, function() Busy = false end)
+				end
+			end
+		end
+		if ScourgeActive and Visible then
+			local m = genMode()
+			if m == "Normal" or m == "Perfect" then
+				if not Busy and ShouldTrigger() then
+					Busy = true
+					TriggerAction()
+					task.delay(0.06, function() Busy = false end)
+				end
+			elseif m == "Instant" then
+				local CurrentGoal = Goal and (tonumber(Goal.Rotation) or 0) or 0
+				local CurrentLine = Line and (tonumber(Line.Rotation) or 0) or 0
+				if math.abs(CurrentLine - CurrentGoal) > 130 then
+					Busy = false
+				end
+			end
+		end
+	end)
+	trackConn(renderConn)
+
+	task.spawn(function()
+		local LastGoalRotation = nil
+		while not unloaded do
+			if genOn() and ScourgeActive and genMode() == "Instant" then
+				RefreshReferences()
+				if Check and Check.Visible and Goal and Line then
+					local CurrentGoal = tonumber(Goal.Rotation) or 0
+					if (LastGoalRotation == nil) or (math.abs(CurrentGoal - LastGoalRotation) > 1) then
+						LastGoalRotation = CurrentGoal
+						genState.instantScourge()
+					end
+				end
+			else
+				LastGoalRotation = nil
+			end
+			task.wait(0.005)
+		end
+	end)
+
+	Callbacks["Survivor / GenSkill"] = function(v)
+		FeatureState.GenSkill = (v == true)
+		genState.reset()
+		if FeatureState.GenSkill then
+			pcall(installHook)
+		end
 	end
-end
-Callbacks["Survivor / GenSkillSpeed"] = function(v)
-	FeatureState.GenSkillSpeed = math.clamp(tonumber(v) or 1, 1, 3)
-end
-genState.setMode = function(mode)
-	FeatureState.GenSkillMode = mode
-	genState.reset()
-	refreshToggleVisuals()
-end
-Callbacks["Survivor / GenNormal"] = function()
-	genState.setMode("Normal")
-end
-Callbacks["Survivor / GenPerfect"] = function(v)
-	if v == true then
-		genState.setMode("Perfect")
-	elseif FeatureState.GenSkillMode == "Perfect" then
-		genState.setMode("Normal")
+	Callbacks["Survivor / GenSkillSpeed"] = function(v)
+		FeatureState.GenSkillSpeed = math.clamp(tonumber(v) or 1, 1, 3)
 	end
-end
-Callbacks["Survivor / GenInstant"] = function(v)
-	if v == true and isVipUnlocked() then
-		genState.setMode("Instant")
-	elseif FeatureState.GenSkillMode == "Instant" then
-		genState.setMode("Normal")
-	else
+	genState.setMode = function(mode)
+		FeatureState.GenSkillMode = mode
+		genState.reset()
 		refreshToggleVisuals()
+	end
+	Callbacks["Survivor / GenNormal"] = function()
+		genState.setMode("Normal")
+	end
+	Callbacks["Survivor / GenPerfect"] = function(v)
+		if v == true then
+			genState.setMode("Perfect")
+		elseif FeatureState.GenSkillMode == "Perfect" then
+			genState.setMode("Normal")
+		end
+	end
+	Callbacks["Survivor / GenInstant"] = function(v)
+		if v == true and isVipUnlocked() then
+			genState.setMode("Instant")
+		elseif FeatureState.GenSkillMode == "Instant" then
+			genState.setMode("Normal")
+		else
+			refreshToggleVisuals()
+		end
 	end
 end
 
