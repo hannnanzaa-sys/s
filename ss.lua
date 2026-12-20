@@ -388,7 +388,8 @@ local FeatureState = {
 }
 
 local function isVipUnlocked()
-	return State.IsVip == true
+	-- Semua fitur VIP dibuka gratis.
+	return true
 end
 
 local function setPropSafe(obj, prop, value)
