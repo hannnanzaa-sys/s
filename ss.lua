@@ -7169,28 +7169,72 @@ genState.releaseTouch = function()
     end
 end
 
--- Lepas semua input tiruan supaya gene tidak pernah menahan pemain di repair.
+-- Lepas input tiruan milik gene saja (sentuhan check + Space).
+-- PENTING: jangan kirim MouseButton1Up / sentuhan ke tombol action game.
+-- Tombol action itu milik pemain; menembak sinyal ke situ bikin state kontrol
+-- game kacau (karakter tidak bisa gerak / repair terkunci).
 genState.releaseInputs = function()
     pcall(genState.releaseTouch)
     pcall(function()
         local vim = game:GetService("VirtualInputManager")
         vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
     end)
-    pcall(function()
-        local pg = (LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")) or PlayerGui
-        local mob = pg and (pg:FindFirstChild("Survivor-mob", true) or pg:FindFirstChild("Survivor", true))
-        local ctl = mob and mob:FindFirstChild("Controls", true)
-        local act = ctl and ctl:FindFirstChild("action", true)
-        if act and act:IsA("GuiButton") then
-            if type(firesignal) == "function" then
-                pcall(function() firesignal(act.MouseButton1Up) end)
+end
+
+-- Cari ProximityPrompt repair terdekat (dipakai untuk melepas repair dengan benar).
+genState.findRepairPrompt = function()
+    local char = LocalPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    if not root then return nil end
+    local best, bestD = nil, 16
+    local ok, descs = pcall(function() return workspace:GetDescendants() end)
+    if not ok or not descs then return nil end
+    for _, d in ipairs(descs) do
+        if d:IsA("ProximityPrompt") then
+            local par = d.Parent
+            if par and par:IsA("BasePart") then
+                local txt = string.lower(tostring(d.ActionText or "") .. " " .. tostring(d.ObjectText or "") .. " " .. tostring(par.Name))
+                local skip = string.find(txt, "trap", 1, true) or string.find(txt, "heal", 1, true)
+                    or string.find(txt, "unhook", 1, true) or string.find(txt, "escape", 1, true)
+                    or string.find(txt, "gate", 1, true) or string.find(txt, "gate", 1, true)
+                if not skip then
+                    local dist = (par.Position - root.Position).Magnitude
+                    if dist < bestD then bestD = dist; best = d end
+                end
             end
-            if UserInputService.TouchEnabled then
-                local vim = game:GetService("VirtualInputManager")
-                local p, s = act.AbsolutePosition, act.AbsoluteSize
-                local ins = game:GetService("GuiService"):GetGuiInset()
-                local x, y = p.X + s.X / 2 + ins.X, p.Y + s.Y / 2 + ins.Y
-                vim:SendTouchEvent(8823, Enum.UserInputState.End.Value, x, y)
+        end
+    end
+    return best
+end
+
+-- Batalkan repair dengan alur game sendiri: lepas hold ProximityPrompt +
+-- atribut isRepairing + RepairEvent(false). Dipakai saat pemain gerak atau
+-- saat gene dimatikan, supaya karakter langsung lepas dari generator.
+genState.cancelRepair = function()
+    pcall(genState.releaseInputs)
+    local ch = LocalPlayer.Character
+    if not ch then return end
+    local p = genState.repairPrompt
+    if not (p and p.Parent) then
+        p = genState.findRepairPrompt()
+        genState.repairPrompt = p
+    end
+    if p and p.Parent then
+        pcall(function() p:InputHoldEnd() end)
+    end
+    pcall(function()
+        local ms = ch:FindFirstChild("CheckInterractable")
+        if not ms then return end
+        local guid = ms:GetAttribute("RepairRequestId")
+        ms:SetAttribute("isRepairing", false)
+        if guid ~= nil then
+            local rs = game:GetService("ReplicatedStorage")
+            local rem = rs:FindFirstChild("Remotes")
+            rem = rem and rem:FindFirstChild("Generator")
+            rem = rem and rem:FindFirstChild("RepairEvent")
+            local part = (p and p.Parent and p.Parent:IsA("BasePart")) and p.Parent or nil
+            if rem and part then
+                pcall(function() rem:FireServer(part, false, nil, guid, ch) end)
             end
         end
     end)
@@ -7296,9 +7340,6 @@ genState.trigger = function()
     if btn then
         if btn:IsA("GuiButton") then
             pcall(function() btn:Activate() end)
-            if type(firesignal) == "function" then
-                pcall(function() firesignal(btn.MouseButton1Click) end)
-            end
         end
         if UserInputService.TouchEnabled then
             pcall(function()
@@ -7342,7 +7383,7 @@ genState.instant = function()
     if genState.isPlayerMoving() then
         if not genState.moveCancelled then
             genState.moveCancelled = true
-            genState.releaseInputs()
+            genState.cancelRepair()
         end
         return
     end
@@ -7360,6 +7401,7 @@ genState.reset = function()
     genState.prevVisible = false
     genState.instantBusy = false
     genState.moveCancelled = false
+    genState.repairPrompt = nil
     pcall(function() genState.releaseInputs() end)
 end
 
@@ -7460,10 +7502,12 @@ track(RunService.RenderStepped:Connect(function()
         genState.applySpeed(gsOn)
     end
     if not STATE.Enabled then
+        if genState.prevVisible then
+            pcall(genState.releaseInputs)
+        end
         genState.prevVisible = false
         genState.busy = false
         genState.moveCancelled = false
-        genState.releaseInputs()
         return
     end
     genState.installHook()
@@ -7475,22 +7519,30 @@ track(RunService.RenderStepped:Connect(function()
     end
     local check, line, goal = genState.check, genState.line, genState.goal
     if not (check and line and goal and check.Parent) then
+        if genState.prevVisible then
+            pcall(genState.releaseInputs)
+        end
         genState.prevVisible = false
         genState.moveCancelled = false
-        genState.releaseInputs()
+        genState.repairPrompt = nil
         return
     end
     if genState.isTrapCheck(check) then
+        if genState.prevVisible then
+            pcall(genState.releaseInputs)
+        end
         genState.prevVisible = false
         genState.moveCancelled = false
-        genState.releaseInputs()
         return
     end
     if not check.Visible then
+        if genState.prevVisible then
+            pcall(genState.releaseInputs)
+        end
         genState.prevVisible = false
         genState.moveCancelled = false
         genState.busy = false
-        genState.releaseInputs()
+        genState.repairPrompt = nil
         return
     end
     -- Pemain menggerakkan joystick / WASD: hub berhenti menekan untuk skill
@@ -7499,7 +7551,7 @@ track(RunService.RenderStepped:Connect(function()
     if genState.isPlayerMoving() then
         if not genState.moveCancelled then
             genState.moveCancelled = true
-            genState.releaseInputs()
+            genState.cancelRepair()
         end
         genState.busy = false
         genState.prevVisible = true
@@ -7507,6 +7559,9 @@ track(RunService.RenderStepped:Connect(function()
     end
     if not genState.prevVisible then
         genState.busy = false
+        if not (genState.repairPrompt and genState.repairPrompt.Parent) then
+            genState.repairPrompt = genState.findRepairPrompt()
+        end
     end
     genState.prevVisible = true
     if genState.moveCancelled then return end
@@ -7547,10 +7602,10 @@ local function setEnabled(state)
     if STATE.Enabled then
         pcall(genState.installHook)
     else
-        -- Matikan saat skill check masih tampil: tekan sekali supaya pemain
-        -- langsung lepas (tidak beku sampai skill check habis).
-        pcall(genState.finishNow)
+        -- Matikan kapan saja: lepas semua input tiruan dan batalkan repair
+        -- supaya karakter langsung bebas gerak.
         pcall(genState.releaseInputs)
+        pcall(genState.cancelRepair)
     end
 end
 
