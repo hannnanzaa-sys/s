@@ -12266,25 +12266,53 @@ HanxAutoRun = (function()
 		return sprint
 	end
 
+	-- [FIX FREEZE SAAT AUTO RUN DI-OFF] Dulu tombol sprint ditekan lewat
+	-- firesignal(MouseButton1Click + MouseButton1Down + MouseButton1Up). Menembak sinyal
+	-- tombol milik game seperti itu bisa membuat state kontrol/touch game kacau (karakter
+	-- tidak bisa gerak / layar tidak merespons sampai keluar aplikasi lalu join lagi).
+	-- Sekarang: kirim sentuhan sintetis asli (touch Begin lalu End) di posisi tombol,
+	-- sama seperti jari menyentuh tombol. Kalau tidak tersedia, pakai API resmi
+	-- btn:Activate(), dan firesignal hanya cadangan terakhir dengan SATU sinyal saja.
+	local TouchId = 9900
+	local pressMode = "vim" -- "vim" | "activate" | "signal"
+
+	local function tapVim(btn)
+		if not (VirtualInputManager and GuiService) then return false end
+		local ok = pcall(function()
+			local pos, size = btn.AbsolutePosition, btn.AbsoluteSize
+			local inset = GuiService:GetGuiInset()
+			local x = pos.X + size.X / 2 + inset.X
+			local y = pos.Y + size.Y / 2 + inset.Y
+			TouchId += 1
+			local id = TouchId
+			VirtualInputManager:SendTouchEvent(id, Enum.UserInputState.Begin.Value, x, y)
+			task.wait(0.05)
+			VirtualInputManager:SendTouchEvent(id, Enum.UserInputState.End.Value, x, y)
+		end)
+		return ok == true
+	end
+
 	local function pressSprint()
 		local btn = getMobileSprintButton()
 		if not btn then return false end
+		if pressMode == "vim" then
+			if tapVim(btn) then return true end
+			pressMode = "activate"
+		end
+		if pressMode == "activate" then
+			local ok = pcall(function() btn:Activate() end)
+			if ok then return true end
+			pressMode = "signal"
+		end
+		-- Cadangan terakhir: satu sinyal klik saja (tanpa Down/Up yang bisa nyangkut).
 		pcall(function()
 			if type(firesignal) == "function" then
 				firesignal(btn.MouseButton1Click)
-				firesignal(btn.MouseButton1Down)
-				task.wait(0.04)
-				firesignal(btn.MouseButton1Up)
-			elseif VirtualInputManager and GuiService then
-				local pos = btn.AbsolutePosition
-				local size = btn.AbsoluteSize
-				local inset = GuiService:GetGuiInset()
-				local x = pos.X + size.X / 2 + inset.X
-				local y = pos.Y + size.Y / 2 + inset.Y
-				local id = 9901
-				VirtualInputManager:SendTouchEvent(id, 0, x, y)
-				task.wait(0.04)
-				VirtualInputManager:SendTouchEvent(id, 2, x, y)
+			elseif type(getconnections) == "function" then
+				local cs = getconnections(btn.MouseButton1Click)
+				for _, c in ipairs(cs) do
+					if c.Fire then pcall(c.Fire, c) end
+				end
 			end
 		end)
 		return true
@@ -12327,18 +12355,37 @@ HanxAutoRun = (function()
 		if API.MobileThread then return end
 		local threadRef
 		threadRef = task.spawn(function()
+			local failCount = 0
 			while API.MobileOn do
 				local moving = isMoving()
 				local crouching = isCrouching()
 				local sprinting = isSprinting()
+				local need = false
 				if crouching then
-					if sprinting then pressSprint() end
+					need = sprinting
 				else
-					if moving and not sprinting then pressSprint()
-					elseif not moving and sprinting then pressSprint() end
+					need = (moving and not sprinting) or (not moving and sprinting)
+				end
+				if need then
+					pressSprint()
+					task.wait(0.06)
+					-- Kalau 3x tekan berturut-turut status sprint tidak berubah, ganti metode.
+					if isSprinting() == sprinting and pressMode ~= "signal" then
+						failCount += 1
+						if failCount >= 3 then
+							failCount = 0
+							if pressMode == "vim" then pressMode = "activate"
+							elseif pressMode == "activate" then pressMode = "signal" end
+						end
+					else
+						failCount = 0
+					end
 				end
 				task.wait(0.12)
 			end
+			-- Lepas sprint SEKALI setelah fitur mati, beri jeda supaya tidak bertabrakan
+			-- dengan sentuhan jari yang baru saja menekan toggle di GUI.
+			task.wait(0.2)
 			if isSprinting() then pcall(pressSprint) end
 			if API.MobileThread == threadRef then
 				API.MobileThread = nil
