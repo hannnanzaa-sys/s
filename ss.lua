@@ -332,11 +332,6 @@ local FeatureState = {
 	GenSkill           = false,
 	GenSkillMode       = "Normal",
 	GenSkillSpeed      = 1,
-	PalletDrop         = false,
-	PalletDropSurv     = true,
-	PalletDropSurvDist = 12,
-	PalletDropPallet   = true,
-	PalletDropPalletDist = 10,
 	VaultEnabled       = false,
 	VaultMode          = "Fast",
 	VaultUnlimited     = false,
@@ -953,11 +948,6 @@ do
 			GenSkill = FeatureState.GenSkill == true,
 			GenSkillMode = (FeatureState.GenSkillMode == "Perfect" or FeatureState.GenSkillMode == "Instant") and FeatureState.GenSkillMode or "Normal",
 			GenSkillSpeed = safeClamp(math.floor((tonumber(FeatureState.GenSkillSpeed) or 1) + 0.5), 1, 3),
-			PalletDrop = FeatureState.PalletDrop == true,
-			PalletDropSurv = FeatureState.PalletDropSurv ~= false,
-			PalletDropSurvDist = safeClamp(tonumber(FeatureState.PalletDropSurvDist) or 12, 3, 40),
-			PalletDropPallet = FeatureState.PalletDropPallet ~= false,
-			PalletDropPalletDist = safeClamp(tonumber(FeatureState.PalletDropPalletDist) or 10, 3, 30),
 			AutoParryFreeEnable = FeatureState.AutoParryFreeEnable == true,
 			AutoParryFreeRange = safeClamp(tonumber(FeatureState.AutoParryFreeRange) or 5, 1, 15),
 			AutoParryFreeTiming = safeClamp(tonumber(FeatureState.AutoParryFreeTiming) or 150, 0, 400),
@@ -1197,11 +1187,6 @@ do
 		end
 		FeatureState.GenSkill = (data.GenSkill == true)
 		FeatureState.GenSkillSpeed = safeClamp(math.floor((tonumber(data.GenSkillSpeed) or 1) + 0.5), 1, 3)
-		FeatureState.PalletDrop = (data.PalletDrop == true)
-		FeatureState.PalletDropSurv = (data.PalletDropSurv ~= false)
-		FeatureState.PalletDropSurvDist = safeClamp(tonumber(data.PalletDropSurvDist) or 12, 3, 40)
-		FeatureState.PalletDropPallet = (data.PalletDropPallet ~= false)
-		FeatureState.PalletDropPalletDist = safeClamp(tonumber(data.PalletDropPalletDist) or 10, 3, 30)
 		FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
 		FeatureState.AutoParryFreeRange = safeClamp(tonumber(data.AutoParryFreeRange) or 5, 1, 15)
 		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(data.AutoParryFreeTiming) or 150, 0, 400)
@@ -1302,11 +1287,6 @@ do
 			invokeCallback("Survivor / TrapLegit", true)
 		end
 		invokeCallback("Survivor / TrapSkill", FeatureState.TrapSkill)
-		invokeCallback("Survivor / PalletDropSurv", FeatureState.PalletDropSurv ~= false)
-		invokeCallback("Survivor / PalletDropSurvDist", FeatureState.PalletDropSurvDist)
-		invokeCallback("Survivor / PalletDropPallet", FeatureState.PalletDropPallet ~= false)
-		invokeCallback("Survivor / PalletDropPalletDist", FeatureState.PalletDropPalletDist)
-		invokeCallback("Survivor / PalletDrop", FeatureState.PalletDrop)
 		invokeCallback("Survivor / MW2_Float", data.MW_V2_Float == true)
 		invokeCallback("Survivor / MoonwalkV2", data.MW_V2 == true)
 		invokeCallback("Survivor / MW1_Float", data.MW_V1_Float == true)
@@ -2536,9 +2516,6 @@ local ID_DICT = {
 	["Normal • Perfect • Instant • Cancel saat gerak • FREE"] = "Normal • Perfect • Instant • Batal saat gerak • FREE",
 	["Mode Normal"] = "Mode Normal", ["Mode Perfect"] = "Mode Perfect", ["Check Speed"] = "Kecepatan Check",
 	["Auto escape bear trap skillchecks • FREE"] = "Otomatis lewati skillcheck bear trap • FREE",
-	["Auto Drop Pallet"] = "Auto Drop Pallet", ["Drop saat killer dekat • HP + PC • FREE"] = "Drop saat killer dekat • HP + PC • FREE",
-	["Survivor dekat killer"] = "Survivor dekat killer", ["Jarak survivor ke killer"] = "Jarak survivor ke killer",
-	["Killer dekat pallet"] = "Killer dekat pallet", ["Jarak killer ke pallet"] = "Jarak killer ke pallet",
 	["Low HP Priority"] = "Prioritas HP Rendah", ["DBD style shoulder camera • FREE"] = "Kamera bahu ala DBD • FREE",
 	["Side"] = "Samping", ["Height"] = "Tinggi", ["Lean"] = "Miring", ["Camera Delay"] = "Delay Kamera",
 	["Move Smooth"] = "Halus Jalan", ["Look Smooth"] = "Halus Lihat", ["Sensitivity"] = "Sensitivitas",
@@ -7599,306 +7576,6 @@ getgenv().HanxGenSkill_SetMode = setMode
 		SharedEnv.HanxGenSkillStop = nil
 	end
 	SharedEnv.HanxGenSkillStop = stopGenSkill
-end
-
--- ===== AUTO DROP PALLET (FREE, HP + PC) =====
--- Satu kartu di GUI hub, tanpa panel floating, tanpa print.
--- Fokus 1: survivor dekat killer (toggle + slider jarak).
--- Fokus 2: killer dekat pallet (toggle + slider jarak) -> baru pallet dijatuhkan.
--- Tiap pallet cuma dijatuhkan sekali, lalu lanjut ke pallet berikutnya saat
--- killer dekat lagi. Tidak ada drop berulang-ulang (tidak bikin lompat terus).
-do
-	local CONFIG = {
-		Enabled     = FeatureState.PalletDrop == true,
-		GateSurv    = FeatureState.PalletDropSurv ~= false,
-		SurvDist    = safeClamp(tonumber(FeatureState.PalletDropSurvDist) or 12, 3, 40),
-		GatePallet  = FeatureState.PalletDropPallet ~= false,
-		PalletDist  = safeClamp(tonumber(FeatureState.PalletDropPalletDist) or 10, 3, 30),
-		Reach       = 16,   -- jarak maksimal kamu ke titik pallet
-		Cooldown    = 0.35, -- jeda antar drop
-		MaxTries    = 2,
-		Lead        = 0.1,
-	}
-
-	local pallets = {}
-	local dropped = {}
-	local tries = {}
-	local prompts = {}
-	local lastDrop = 0
-	local killerCache = {}
-	local killerCacheAt = 0
-
-	local function findPalletRoot(point)
-		local anc = point.Parent
-		while anc and anc ~= workspace do
-			if anc:IsA("Model") or anc:IsA("Folder") then
-				return anc
-			end
-			anc = anc.Parent
-		end
-		return point.Parent
-	end
-
-	local function addPallet(obj)
-		if obj.Name == "PalletPoint" or obj.Name == "PalletPointSlide" then
-			local root = findPalletRoot(obj)
-			if root and not pallets[root] then
-				pallets[root] = true
-			end
-		elseif (obj.Name == "Pallet" or obj.Name == "Palletwrong")
-			and (obj:IsA("Model") or obj:IsA("Folder")) then
-			if not pallets[obj] then pallets[obj] = true end
-		end
-	end
-
-	local function scan()
-		local map = workspace:FindFirstChild("Map") or workspace
-		for _, obj in ipairs(map:GetDescendants()) do
-			if not CONFIG.Enabled then break end
-			addPallet(obj)
-		end
-	end
-
-	local function getPoint(pal)
-		return pal:FindFirstChild("PalletPoint", true)
-			or pal:FindFirstChild("PalletPointSlide", true)
-			or pal:FindFirstChildWhichIsA("BasePart", true)
-	end
-
-	local function getSlidePoint(pal)
-		return pal:FindFirstChild("PalletPointSlide", true)
-			or pal:FindFirstChild("PalletPoint", true)
-	end
-
-	local function getPrompt(pal)
-		if prompts[pal] and prompts[pal].Parent then
-			return prompts[pal]
-		end
-		for _, obj in ipairs(pal:GetDescendants()) do
-			if obj:IsA("ProximityPrompt") then
-				prompts[pal] = obj
-				return obj
-			end
-		end
-		return nil
-	end
-
-	local KILLER_NAME_HINTS = {
-		"zombie", "slasher", "monster", "killer", "veil", "stalker",
-		"masked", "abysswalker", "hunter", "butcher", "nina",
-	}
-
-	local function isKillerChar(char)
-		if not char then return false end
-		local hum = char:FindFirstChildOfClass("Humanoid")
-		if not hum or hum.Health <= 0 then return false end
-		local ok1, role = pcall(function() return char:GetAttribute("Role") end)
-		local ok2, isK = pcall(function() return char:GetAttribute("IsKiller") end)
-		if (ok1 and role == "Killer") or (ok2 and isK == true) then
-			return true
-		end
-		local okTag, tagged = pcall(CollectionService.HasTag, CollectionService, char, "Killer")
-		if okTag and tagged then return true end
-		local plr = Players:GetPlayerFromCharacter(char)
-		if plr and plr.Team then
-			local teamName = string.lower(plr.Team.Name)
-			if teamName:find("killer", 1, true) then return true end
-		end
-		local n = string.lower(char.Name)
-		for _, kw in ipairs(KILLER_NAME_HINTS) do
-			if n:find(kw, 1, true) then return true end
-		end
-		return false
-	end
-
-	local function getAllKillerRoots()
-		local now = os.clock()
-		if (now - killerCacheAt) < 0.25 then
-			return killerCache
-		end
-		killerCacheAt = now
-		local list = {}
-
-		local function pushHRP(model, hrp)
-			if not hrp then return end
-			for _, e in ipairs(list) do
-				if e.hrp == hrp then return end
-			end
-			list[#list + 1] = { hrp = hrp, name = model.Name }
-		end
-
-		for _, player in ipairs(Players:GetPlayers()) do
-			if player ~= LocalPlayer and player.Character and isKillerChar(player.Character) then
-				pushHRP(player.Character, player.Character:FindFirstChild("HumanoidRootPart"))
-			end
-		end
-
-		local K = workspace:FindFirstChild("Killers")
-		if K then
-			for _, d in ipairs(K:GetDescendants()) do
-				if d:IsA("Model") and isKillerChar(d) then
-					pushHRP(d, d:FindFirstChild("HumanoidRootPart"))
-				end
-			end
-		end
-
-		for _, c in ipairs(workspace:GetChildren()) do
-			if c:IsA("Model") and not Players:GetPlayerFromCharacter(c) and isKillerChar(c) then
-				pushHRP(c, c:FindFirstChild("HumanoidRootPart"))
-			end
-		end
-
-		killerCache = list
-		return list
-	end
-
-	-- Jarak killer terdekat ke sebuah titik (pakai prediksi gerak sedikit).
-	local function getKillerDist(pointPos)
-		local best = nil
-		for _, entry in ipairs(getAllKillerRoots()) do
-			local hrp = entry.hrp
-			if hrp and hrp.Parent then
-				local vel = hrp.AssemblyLinearVelocity or Vector3.zero
-				local pos = hrp.Position + vel * CONFIG.Lead
-				local d = (pos - pointPos).Magnitude
-				if (not best) or d < best then best = d end
-			end
-		end
-		return best
-	end
-
-	local function dropPallet(pal)
-		local fired = false
-		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-		local folder = remotes and remotes:FindFirstChild("Pallet")
-		local event = folder and folder:FindFirstChild("PalletDropEvent")
-		local target = getSlidePoint(pal)
-		if event and target then
-			local ok = pcall(function()
-				event:FireServer(target)
-			end)
-			fired = ok
-		end
-		if not fired then
-			local prompt = getPrompt(pal)
-			if prompt and typeof(fireproximityprompt) == "function" then
-				local ok = pcall(fireproximityprompt, prompt)
-				fired = ok
-			end
-		end
-		return fired
-	end
-
-	local function step()
-		if not CONFIG.Enabled then return end
-		if not CONFIG.GateSurv and not CONFIG.GatePallet then return end
-		local now = os.clock()
-		if (now - lastDrop) < CONFIG.Cooldown then return end
-
-		local char = LocalPlayer.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if not root or not hum or hum.Health <= 0 then return end
-		if #getAllKillerRoots() == 0 then return end
-
-		-- Fokus 1: survivor harus dekat killer dulu.
-		if CONFIG.GateSurv then
-			local kd = getKillerDist(root.Position)
-			if not kd or kd > CONFIG.SurvDist then return end
-		end
-
-		local best, bestDist = nil, CONFIG.Reach
-		for pal in pairs(pallets) do
-			if not pal.Parent then
-				pallets[pal] = nil
-				dropped[pal] = nil
-				tries[pal] = nil
-			elseif not dropped[pal] and (tries[pal] or 0) < CONFIG.MaxTries then
-				local point = getPoint(pal)
-				local destroyed = pal:GetAttribute("Destroyed") or pal:GetAttribute("Broken")
-				if point and not destroyed then
-					local pd = (root.Position - point.Position).Magnitude
-					if pd <= bestDist then
-						local ok = true
-						-- Fokus 2: killer harus dekat pallet ini baru boleh dijatuhkan.
-						if CONFIG.GatePallet then
-							local kdPal = getKillerDist(point.Position)
-							ok = kdPal ~= nil and kdPal <= CONFIG.PalletDist
-						end
-						if ok then
-							best = pal
-							bestDist = pd
-						end
-					end
-				end
-			end
-		end
-
-		if best then
-			lastDrop = now
-			local fired = dropPallet(best)
-			if fired then
-				dropped[best] = true
-			else
-				tries[best] = (tries[best] or 0) + 1
-			end
-		end
-	end
-
-	local conns = {}
-	local function track(conn)
-		conns[#conns + 1] = conn
-	end
-
-	track(workspace.DescendantAdded:Connect(function(obj)
-		if CONFIG.Enabled then addPallet(obj) end
-	end))
-	track(RunService.Heartbeat:Connect(step))
-	track(LocalPlayer.CharacterAdded:Connect(function()
-		dropped = {}
-		tries = {}
-		lastDrop = 0
-	end))
-
-	local API = { Config = CONFIG }
-	API.Scan = function()
-		if CONFIG.Enabled then scan() end
-	end
-	API.Stop = function()
-		CONFIG.Enabled = false
-		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
-		table.clear(conns)
-	end
-	SharedEnv.HanxPallet = API
-
-	Callbacks["Survivor / PalletDrop"] = function(v)
-		CONFIG.Enabled = (v == true)
-		FeatureState.PalletDrop = CONFIG.Enabled
-		dropped = {}
-		tries = {}
-		lastDrop = 0
-		if CONFIG.Enabled then
-			scan()
-		end
-	end
-	Callbacks["Survivor / PalletDropSurv"] = function(v)
-		CONFIG.GateSurv = (v == true)
-		FeatureState.PalletDropSurv = CONFIG.GateSurv
-		refreshToggleVisuals()
-	end
-	Callbacks["Survivor / PalletDropSurvDist"] = function(v)
-		CONFIG.SurvDist = safeClamp(tonumber(v) or 12, 3, 40)
-		FeatureState.PalletDropSurvDist = CONFIG.SurvDist
-	end
-	Callbacks["Survivor / PalletDropPallet"] = function(v)
-		CONFIG.GatePallet = (v == true)
-		FeatureState.PalletDropPallet = CONFIG.GatePallet
-		refreshToggleVisuals()
-	end
-	Callbacks["Survivor / PalletDropPalletDist"] = function(v)
-		CONFIG.PalletDist = safeClamp(tonumber(v) or 10, 3, 30)
-		FeatureState.PalletDropPalletDist = CONFIG.PalletDist
-	end
 end
 
 -- ===== REJOIN / SERVER HOP (FREE) =====
@@ -16503,23 +16180,6 @@ local function buildSurvivor()
 		},
 	})
 
-	local palletSec = sectionCard(GUIRefs.LeftColumn, "AUTO DROP PALLET")
-	addFeatureRow(palletSec, {
-		Title = "Auto Drop Pallet",
-		Subtitle = "Drop saat killer dekat • HP + PC • FREE",
-		Icon = "wrench",
-		Key = "Survivor / PalletDrop",
-		Vip = false,
-		SyncKey = "PalletDrop",
-		GetState = function() return FeatureState.PalletDrop == true end,
-		Controls = {
-			{ Type = "toggle", Label = "Survivor dekat killer", Default = true, Key = "Survivor / PalletDropSurv", GetState = function() return FeatureState.PalletDropSurv ~= false end },
-			{ Type = "slider", Label = "Jarak survivor ke killer", Min = 3, Max = 40, Default = 12, Suffix = " studs", Key = "Survivor / PalletDropSurvDist", GetState = function() return FeatureState.PalletDropSurvDist or 12 end },
-			{ Type = "toggle", Label = "Killer dekat pallet", Default = true, Key = "Survivor / PalletDropPallet", GetState = function() return FeatureState.PalletDropPallet ~= false end },
-			{ Type = "slider", Label = "Jarak killer ke pallet", Min = 3, Max = 30, Default = 10, Suffix = " studs", Key = "Survivor / PalletDropPalletDist", GetState = function() return FeatureState.PalletDropPalletDist or 10 end },
-		},
-	})
-
 	local trapSec = sectionCard(GUIRefs.RightColumn, "SKILL CHECK TRAPS")
 	addFeatureRow(trapSec, {
 		Title = "Auto Skill Check Trap",
@@ -17301,7 +16961,6 @@ trackConn(GUIRefs.YesCloseBtn.MouseButton1Click:Connect(function()
 	pcall(function()
 		if SharedEnv.HanxGenSkillStop then SharedEnv.HanxGenSkillStop() end
 		if SharedEnv.HanxTrap and SharedEnv.HanxTrap.Stop then SharedEnv.HanxTrap.Stop() end
-		if SharedEnv.HanxPallet and SharedEnv.HanxPallet.Stop then SharedEnv.HanxPallet.Stop() end
 	end)
 	GUIRefs.winDragging = false
 	GUIRefs.floatDragging = false
