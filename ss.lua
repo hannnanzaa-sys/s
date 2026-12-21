@@ -9336,7 +9336,7 @@ local function updateGeneratorESP(root, now)
 		return
 	end
 
-	if #HanxFullVisuals.CachedGenerators == 0 or (now - HanxFullVisuals.GenLastScan) >= (FeatureState.SlowMode and 16 or 8) then
+	if #HanxFullVisuals.CachedGenerators == 0 or (now - HanxFullVisuals.GenLastScan) >= (FeatureState.SlowMode and 40 or 20) then
 		HanxFullVisuals.GenLastScan = now
 		table.clear(HanxFullVisuals.CachedGenerators)
 		local scanRoot = Workspace:FindFirstChild("Map") or Workspace
@@ -9670,7 +9670,7 @@ local function updatePlayerESP(camPos)
 		-- [FIX LAG2] Workspace:GetDescendants() + cek Humanoid itu berat dan dulu jalan
 		-- tiap 0.75 dtk. Sekarang daftar model bot di-cache dan di-scan ulang berkala.
 		local nowB = os.clock()
-		local botScanEvery = FeatureState.SlowMode and 8 or 4
+		local botScanEvery = FeatureState.SlowMode and 20 or 10
 		if not HanxFullVisuals.BotCache or (nowB - (HanxFullVisuals.BotScanAt or 0)) >= botScanEvery then
 			HanxFullVisuals.BotScanAt = nowB
 			local bots = {}
@@ -9748,7 +9748,7 @@ end
 
 local function updateBearTrapPass(root, now)
 	if not HanxFullVisuals.BearTrap then return end
-	if (now - HanxFullVisuals.TrapLastScan) >= (FeatureState.SlowMode and 8 or 2.5) then
+	if (now - HanxFullVisuals.TrapLastScan) >= (FeatureState.SlowMode and 60 or 30) then
 		HanxFullVisuals.TrapLastScan = now
 		for _, obj in ipairs(Workspace:GetDescendants()) do
 			if isBearTrapObj(obj) then
@@ -9822,7 +9822,7 @@ local function ensureVisualRuntime()
 		if not anyObj then return end
 
 		ensureObjectCache()
-		if (now - HanxFullVisuals.LastScan) >= (FeatureState.SlowMode and 20 or 10) then
+		if (now - HanxFullVisuals.LastScan) >= (FeatureState.SlowMode and 45 or 25) then
 			HanxFullVisuals.LastScan = now
 			if HanxFullVisuals.Vault then
 				scanAllWindows()
@@ -11490,7 +11490,7 @@ HanxAutoParry = (function()
 		-- Lewati kalau tidak ada tool; saat dagger masuk, refresh(force) tetap jalan.
 		if not force and not hasAnyOwnedToolNow() then return end
 		local now = os.clock()
-		local interval = (#cachedParryControllers == 0) and 1.2 or 8
+		local interval = (#cachedParryControllers == 0) and 1.2 or (FeatureState.SlowMode and 20 or 10)
 		if not force and (now - lastScan) < interval then return end
 		lastScan = now
 
@@ -11993,9 +11993,9 @@ HanxAutoParry = (function()
 		local rootCF = CFrame.new(0, 0, 0)
 
 		if tier == "free" then
-			-- FREE: cincin polos tipis
-			local n = 28
-			local len = 2 * radius * math.sin(math.pi / n) * 1.05
+			-- [RING ENTENG] FREE: cincin polos tipis, 16 potong saja (dulu 28).
+			local n = 16
+			local len = 2 * radius * math.sin(math.pi / n) * 1.08
 			for i = 1, n do
 				local a = (i - 0.5) * (2 * math.pi / n)
 				addRingSeg(ringBaseSegs, rootCF, model, a, radius, 0.13, 0.07, len, Color3.fromRGB(185, 155, 255), 0.32, true)
@@ -12003,53 +12003,54 @@ HanxAutoParry = (function()
 			return
 		end
 
-		-- VIP: ring modern berlapis
-		local nBase = 36
-		local lenBase = 2 * radius * math.sin(math.pi / nBase) * 1.06
+		-- [RING ENTENG] VIP: ring berlapis + animasi berputar, tapi jumlah part
+		-- dipangkas jauh (dulu 92 part, sekarang 20 + 10 + 9 + 4 = 43 part).
+		-- Tampilan VIP tetap beda dari FREE: warna gradient jalan, glow berdenyut,
+		-- dua busur berputar berlawanan arah, dan titik cahaya mengorbit.
+		local nBase = 20
+		local lenBase = 2 * radius * math.sin(math.pi / nBase) * 1.07
 		for i = 1, nBase do
 			local a = (i - 0.5) * (2 * math.pi / nBase)
-			addRingSeg(ringBaseSegs, rootCF, model, a, radius, 0.20, 0.10, lenBase, ringColor(i / nBase), 0.05, true)
+			addRingSeg(ringBaseSegs, rootCF, model, a, radius, 0.22, 0.10, lenBase, ringColor(i / nBase), 0.05, true)
 		end
 
-		local rGlow = radius * 0.93
-		local nGlow = 26
-		local lenGlow = 2 * rGlow * math.sin(math.pi / nGlow) * 1.08
+		local rGlow = radius * 0.92
+		local nGlow = 10
+		local lenGlow = 2 * rGlow * math.sin(math.pi / nGlow) * 1.12
 		for i = 1, nGlow do
 			local a = (i - 0.5) * (2 * math.pi / nGlow)
-			addRingSeg(ringGlowSegs, rootCF, model, a, rGlow, 0.09, 0.07, lenGlow, Color3.fromRGB(220, 190, 255), 0.45, true)
+			addRingSeg(ringGlowSegs, rootCF, model, a, rGlow, 0.10, 0.07, lenGlow, Color3.fromRGB(220, 190, 255), 0.45, true)
 		end
 
-		-- dua lapis arc berputar (anchored, di-update per frame)
+		-- dua busur berputar (anchored, di-update per frame; tiap busur 4-5 potong)
 		local arcDefs = {
-			{ arcs = 2, segs = 7, radius = radius * 1.08, span = 0.62, width = 0.24, len = radius * 0.115, speed = 1.6, color = Color3.fromRGB(150, 240, 255), transparency = 0.05 },
-			{ arcs = 2, segs = 5, radius = radius * 1.17, span = 0.45, width = 0.15, len = radius * 0.105, speed = -1.1, color = Color3.fromRGB(255, 140, 220), transparency = 0.15 },
+			{ arcs = 1, segs = 5, radius = radius * 1.09, span = 1.05, width = 0.26, len = radius * 0.20, speed = 1.6, color = Color3.fromRGB(150, 240, 255), transparency = 0.05 },
+			{ arcs = 1, segs = 4, radius = radius * 1.18, span = 0.85, width = 0.16, len = radius * 0.18, speed = -1.1, color = Color3.fromRGB(255, 140, 220), transparency = 0.15 },
 		}
-		for _, ad in ipairs(arcDefs) do
-			for k = 1, ad.arcs do
-				local arcStart = (k - 1) * (2 * math.pi / ad.arcs)
-				for j = 1, ad.segs do
-					local pt = newRingPart(true, model)
-					pt.Color = ad.color
-					pt.Transparency = ad.transparency
-					pt.Size = Vector3.new(ad.width, 0.09, ad.len)
-					ringSpinArcs[#ringSpinArcs + 1] = {
-						part = pt,
-						base = arcStart + (j - 1) * ad.span / ad.segs,
-						radius = ad.radius,
-						speed = ad.speed,
-					}
-				end
+		for adIdx, ad in ipairs(arcDefs) do
+			local arcStart = (adIdx - 1) * math.pi
+			for j = 1, ad.segs do
+				local pt = newRingPart(true, model)
+				pt.Color = ad.color
+				pt.Transparency = ad.transparency
+				pt.Size = Vector3.new(ad.width, 0.09, ad.len)
+				ringSpinArcs[#ringSpinArcs + 1] = {
+					part = pt,
+					base = arcStart + (j - 1) * ad.span / ad.segs,
+					radius = ad.radius,
+					speed = ad.speed,
+				}
 			end
 		end
 
-		-- titik cahaya berputar arah berlawanan
+		-- titik cahaya berputar arah berlawanan (4 titik)
 		local rDot = radius * 0.86
-		for k = 1, 6 do
+		for k = 1, 4 do
 			local pt = newRingPart(true, model)
 			pt.Color = Color3.fromRGB(255, 255, 255)
 			pt.Transparency = 0.1
-			pt.Size = Vector3.new(0.16, 0.16, 0.16)
-			ringSpinDots[#ringSpinDots + 1] = { part = pt, base = (k - 1) * (2 * math.pi / 6), radius = rDot, speed = 2.2 }
+			pt.Size = Vector3.new(0.18, 0.18, 0.18)
+			ringSpinDots[#ringSpinDots + 1] = { part = pt, base = (k - 1) * (2 * math.pi / 4), radius = rDot, speed = 2.2 }
 		end
 	end
 
@@ -12079,7 +12080,7 @@ HanxAutoParry = (function()
 		if tier == "vip" then
 			ringT = ringT + dt
 			-- warna gradient berjalan
-			if os.clock() - ringColorAt > 0.07 then
+			if os.clock() - ringColorAt > 0.12 then
 				ringColorAt = os.clock()
 				local n = #ringBaseSegs
 				for i = 1, n do
@@ -13431,7 +13432,7 @@ HanxAutoParryV2 = (function()
 				end
 			end)
 		end
-		if type(getgc) == "function" and (tick() - (st.LastGcScan or 0) > (FeatureState.SlowMode and 12 or 4)) then
+		if type(getgc) == "function" and (tick() - (st.LastGcScan or 0) > (FeatureState.SlowMode and 20 or 8)) then
 			st.LastGcScan = tick()
 			local ok, gc = pcall(getgc, true)
 			if ok and type(gc) == "table" then
@@ -14013,7 +14014,8 @@ HanxAutoParryV2 = (function()
 		elseif self.State.AlertGui then
 			self.State.AlertGui.Enabled = false
 		end
-		local count = 16
+		-- [RING ENTENG] V2: 12 potong (dulu 16) + update hanya kalau posisi/warna berubah.
+		local count = 12
 		if #self.State.RingSegments ~= count or not self.State.RingFolder or not self.State.RingFolder.Parent then
 			for i = 1, #self.State.RingSegments do
 				if self.State.RingSegments[i] then pcall(function() self.State.RingSegments[i]:Destroy() end) end
@@ -14028,14 +14030,29 @@ HanxAutoParryV2 = (function()
 				part.Material = Enum.Material.Neon; part.Color = ringCol; part.Transparency = 0.25; part.Size = Vector3.new(0.24, 0.08, 1); part.Parent = folder
 				self.State.RingSegments[i] = part
 			end
+			self.State._ringC, self.State._ringR, self.State._ringColor = nil, nil, nil
 		end
 		local center = myHRP.Position + Vector3.new(0, -2.8, 0)
-		local segLen = (2 * math.pi * r / count) * 1.05
-		for i = 1, count do
-			local part = self.State.RingSegments[i]
-			local theta = ((i - 1) / count) * math.pi * 2
-			part.Color = ringCol; part.Size = Vector3.new(0.24, 0.08, segLen)
-			part.CFrame = CFrame.new(center) * CFrame.Angles(0, theta, 0) * CFrame.new(r, 0, 0)
+		local st2 = self.State
+		local moved = st2._ringR ~= r or not st2._ringC or (st2._ringC - center).Magnitude > 0.08
+		local recol = st2._ringColor ~= ringCol
+		if moved or recol then
+			local segLen = (2 * math.pi * r / count) * 1.05
+			local baseCF = CFrame.new(center)
+			for i = 1, count do
+				local part = st2.RingSegments[i]
+				if part then
+					if recol then part.Color = ringCol end
+					if moved then
+						local theta = ((i - 1) / count) * math.pi * 2
+						part.Size = Vector3.new(0.24, 0.08, segLen)
+						part.CFrame = baseCF * CFrame.Angles(0, theta, 0) * CFrame.new(r, 0, 0)
+					end
+				end
+			end
+			st2._ringColor = ringCol
+			st2._ringC = center
+			st2._ringR = r
 		end
 	end
 
@@ -14271,7 +14288,7 @@ HanxAutoParryV2 = (function()
 						end
 					end
 
-					if hasParryTool() and (now - (self.State.LastGcScan or 0)) >= (FeatureState.SlowMode and 1.2 or 0.45) then
+					if hasParryTool() and (now - (self.State.LastGcScan or 0)) >= (FeatureState.SlowMode and 2.0 or 0.8) then
 						pcall(function() self:ResolveClient(false) end)
 					end
 				elseif self.State.HadActiveMatch or isMatchEnded() then
