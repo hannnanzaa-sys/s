@@ -327,6 +327,8 @@ local FeatureState = {
 	CamDBDV2FOV        = 70,
 	HDMode             = false,
 	TofFreeEnable      = false,
+	GenSkill           = false,
+	GenSkillMode       = "SUCCESS",
 	TrapSkill          = false,
 	TrapSkillMode      = "Legit",
 	VaultEnabled       = false,
@@ -411,8 +413,6 @@ local FeatureState = {
 	ActiveSlotName     = "default",
 	AutoLoadEnabled    = false,
 	AutoLoadSlotName   = "default",
-	AutoGenEnable      = false,
-	AutoGenMode        = "SUCCESS",
 }
 
 local function isVipUnlocked()
@@ -942,10 +942,10 @@ do
 			CamDBDV2PitchMax = safeClamp(tonumber(FeatureState.CamDBDV2PitchMax) or 0.45, 0, 1.2),
 			CamDBDV2FOV = safeClamp(tonumber(FeatureState.CamDBDV2FOV) or 70, 50, 100),
 			SkipLoading = FeatureState.SkipLoading == true,
+			GenSkill = FeatureState.GenSkill == true,
+			GenSkillMode = FeatureState.GenSkillMode or "SUCCESS",
 			TrapSkill = FeatureState.TrapSkill == true,
 			TrapSkillMode = (FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
-			AutoGenEnable = FeatureState.AutoGenEnable == true,
-			AutoGenMode = (FeatureState.AutoGenMode == "NEUTRAL" and "NEUTRAL") or (FeatureState.AutoGenMode == "INSTANT" and "INSTANT") or "SUCCESS",
 			AutoParryFreeEnable = FeatureState.AutoParryFreeEnable == true,
 			AutoParryFreeRange = safeClamp(tonumber(FeatureState.AutoParryFreeRange) or 5, 1, 15),
 			AutoParryFreeTiming = safeClamp(tonumber(FeatureState.AutoParryFreeTiming) or 150, 0, 400),
@@ -1172,10 +1172,10 @@ do
 		FeatureState.CamDBDV2FOV = safeClamp(tonumber(data.CamDBDV2FOV) or 70, 50, 100)
 		if FeatureState.CamDBDV2 then FeatureState.CamDBD = false end
 		FeatureState.SkipLoading = (data.SkipLoading == true)
+		FeatureState.GenSkill = (data.GenSkill == true)
+		FeatureState.GenSkillMode = (data.GenSkillMode == "NEUTRAL" or data.GenSkillMode == "INSTANT") and data.GenSkillMode or "SUCCESS"
 		FeatureState.TrapSkill = (data.TrapSkill == true)
 		FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
-		FeatureState.AutoGenEnable = (data.AutoGenEnable == true)
-		FeatureState.AutoGenMode = (data.AutoGenMode == "NEUTRAL" and "NEUTRAL") or (data.AutoGenMode == "INSTANT" and "INSTANT") or "SUCCESS"
 		FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
 		FeatureState.AutoParryFreeRange = safeClamp(tonumber(data.AutoParryFreeRange) or 5, 1, 15)
 		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(data.AutoParryFreeTiming) or 150, 0, 400)
@@ -1261,20 +1261,20 @@ do
 		invokeCallback("Misc / CamDBDV2FOV", FeatureState.CamDBDV2FOV)
 		invokeCallback("Misc / CamDBDV2", FeatureState.CamDBDV2)
 		invokeCallback("Misc / SkipLoading", FeatureState.SkipLoading)
+		if FeatureState.GenSkillMode == "INSTANT" then
+			invokeCallback("Survivor / GenInstant", true)
+		elseif FeatureState.GenSkillMode == "NEUTRAL" then
+			invokeCallback("Survivor / GenNeutral", true)
+		else
+			invokeCallback("Survivor / GenSuccess", true)
+		end
+		invokeCallback("Survivor / GenSkill", FeatureState.GenSkill)
 		if FeatureState.TrapSkillMode == "Instant" then
 			invokeCallback("Survivor / TrapInstant", true)
 		else
 			invokeCallback("Survivor / TrapLegit", true)
 		end
 		invokeCallback("Survivor / TrapSkill", FeatureState.TrapSkill)
-		if FeatureState.AutoGenMode == "NEUTRAL" then
-			invokeCallback("Survivor / AutoGenNeutral", true)
-		elseif FeatureState.AutoGenMode == "INSTANT" then
-			invokeCallback("Survivor / AutoGenInstant", true)
-		else
-			invokeCallback("Survivor / AutoGenSuccess", true)
-		end
-		invokeCallback("Survivor / AutoGen", FeatureState.AutoGenEnable)
 		invokeCallback("Survivor / MW2_Float", data.MW_V2_Float == true)
 		invokeCallback("Survivor / MoonwalkV2", data.MW_V2 == true)
 		invokeCallback("Survivor / MW1_Float", data.MW_V1_Float == true)
@@ -2499,11 +2499,10 @@ local ID_DICT = {
 	["Longer range • hitbox detect • extra ping offset"] = "Range lebih jauh • deteksi hitbox • offset ping",
 	["Strict anti fake hit • close range • no miss dagger"] = "Anti fake hit ketat • jarak dekat • no miss dagger",
 	["Server settings, FPS booster & anti AFK"] = "Setting server, FPS booster & anti AFK",
+	["SKILL CHECK GENERATOR"] = "GENERATOR SKILL CHECK", ["Auto Generator"] = "Generator Otomatis",
+	["Mode Success"] = "Mode Sukses", ["Mode Neutral"] = "Mode Netral",
 	["SKILL CHECK TRAPS"] = "SKILL CHECK TRAPS", ["Auto Skill Check Trap"] = "Auto Skill Check Trap",
 	["Auto escape bear trap skillchecks • FREE"] = "Otomatis lewati skillcheck bear trap • FREE",
-	["AUTO GENERATOR"] = "AUTO GENERATOR", ["Auto Generator / Skill Check"] = "Auto Generator / Skill Check",
-	["Auto repair/heal skill check • includes King's Scourge • FREE"] = "Skill check repair/heal otomatis • termasuk King's Scourge • FREE",
-	["Mode Success"] = "Mode Success", ["Mode Neutral"] = "Mode Neutral",
 	["Low HP Priority"] = "Prioritas HP Rendah", ["DBD style shoulder camera • FREE"] = "Kamera bahu ala DBD • FREE",
 	["Side"] = "Samping", ["Height"] = "Tinggi", ["Lean"] = "Miring", ["Camera Delay"] = "Delay Kamera",
 	["Move Smooth"] = "Halus Jalan", ["Look Smooth"] = "Halus Lihat", ["Sensitivity"] = "Sensitivitas",
@@ -6701,8 +6700,381 @@ end)()
 	end
 end)()
 
--- ORIGINAL AUTO GENERATOR SYSTEM
+-- ===== AUTO SKILL CHECK TRAP (FREE) — Legit / Instant =====
+-- Deteksi skillcheck trap (TrapPerfect / TrapGoal) lalu tekan tombol skillcheck
+-- (AS_PressSkill / tombol "check" HP / Space PC). Mode Legit ikut jarum,
+-- Instant langsung pas di target. Tidak bentrok dengan Auto Generator karena
+-- generator mengabaikan skillcheck trap.
 do
+	local PG = PlayerGui
+	local VIM = nil
+	pcall(function() VIM = game:GetService("VirtualInputManager") end)
+
+	local TrapSkill = {
+		Enabled   = FeatureState.TrapSkill == true,
+		Mode      = (FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
+		Busy      = false,
+		LastLine  = nil,
+		LastPress = 0,
+		ForceLine = nil,
+		ForceTarget = nil,
+		InstantLock = nil,
+	}
+	local trapLoopConn = nil
+
+	local function getPlayerGuiSafe()
+		local lp = LocalPlayer
+		if not lp then return nil end
+		return lp:FindFirstChildOfClass("PlayerGui") or lp:FindFirstChild("PlayerGui") or PG
+	end
+
+	local function syncToggleUI()
+		if type(SharedEnv.HanxRefreshToggleVisuals) == "function" then pcall(SharedEnv.HanxRefreshToggleVisuals) end
+	end
+
+	local function selectTrapMode(mode)
+		TrapSkill.Mode = (mode == "Instant") and "Instant" or "Legit"
+		FeatureState.TrapSkillMode = TrapSkill.Mode
+		TrapSkill.LastLine = nil
+		TrapSkill.ForceLine, TrapSkill.ForceTarget = nil, nil
+		TrapSkill.InstantLock = nil
+	end
+
+	-- Paksa jarum tetap di posisi target (dipakai mode Instant).
+	local function angleInSpan(ang, sAng, eAng)
+		ang = ang % 360
+		sAng = sAng % 360
+		eAng = eAng % 360
+		if sAng <= eAng then
+			return ang >= sAng and ang <= eAng
+		end
+		return ang >= sAng or ang <= eAng
+	end
+
+	local function applyInstantLock()
+		local lk = TrapSkill.InstantLock
+		if not lk then return false end
+		local line, target = lk.line, lk.target
+		if not line.Parent or not target.Parent or not target.Visible then
+			TrapSkill.InstantLock = nil
+			return false
+		end
+		pcall(function()
+			line.Rotation = ((tonumber(target.Rotation) or 0) + 109) % 360
+		end)
+		return true
+	end
+
+	local function forceLineToTarget()
+		local line, target = TrapSkill.ForceLine, TrapSkill.ForceTarget
+		if not (line and target) then return false end
+		if not line.Parent or not target.Parent or not target.Visible then
+			TrapSkill.ForceLine, TrapSkill.ForceTarget = nil, nil
+			return false
+		end
+		local tr = (tonumber(target.Rotation) or 0) % 360
+		pcall(function()
+			line.Rotation = (tr + 109) % 360
+		end)
+		return true
+	end
+
+	local function hasCrossedAngle(prevAngle, currAngle, startAngle, endAngle)
+		if type(AS_Crossed) == "function" then
+			local ok, res = pcall(AS_Crossed, prevAngle, currAngle, startAngle, endAngle)
+			if ok and type(res) == "boolean" then
+				return res
+			end
+		end
+		if prevAngle == nil then return false end
+		local a0 = prevAngle % 360
+		local a1 = currAngle % 360
+		local sAng = startAngle % 360
+		local eAng = endAngle % 360
+
+		local function inSpan(ang)
+			if sAng <= eAng then
+				return ang >= sAng and ang <= eAng
+			end
+			return ang >= sAng or ang <= eAng
+		end
+
+		if inSpan(a1) then
+			return true
+		end
+
+		local diff = (a1 - a0) % 360
+		if diff > 0 and diff < 180 then
+			for i = 1, 8 do
+				local sample = (a0 + (diff * (i / 8))) % 360
+				if inSpan(sample) then
+					return true
+				end
+			end
+		end
+		return false
+	end
+
+	local function pressTrapKey(delayAfter)
+		if TrapSkill.Busy then return false end
+		local now = os.clock()
+		local cooldown = math.min(delayAfter or 0.14, 0.12)
+		if now - TrapSkill.LastPress < cooldown then return false end
+
+		TrapSkill.Busy = true
+		TrapSkill.LastPress = now
+
+		task.spawn(function()
+			if type(AS_PressSkill) == "function" then
+				pcall(AS_PressSkill)
+			else
+				-- HP: tekan tombol "check" yang muncul di layar.
+				local pgNow = getPlayerGuiSafe()
+				local okBtn, btn = false, nil
+				if pgNow then okBtn, btn = pcall(function() return pgNow:FindFirstChild("check", true) end) end
+				if okBtn and btn and btn:IsA("GuiButton") and btn.Visible then
+					local p, sz = btn.AbsolutePosition, btn.AbsoluteSize
+					pcall(function()
+						btn:Activate()
+						if typeof(firesignal) == "function" then firesignal(btn.MouseButton1Click) end
+					end)
+					if VIM then
+						pcall(function()
+							local ins = game:GetService("GuiService"):GetGuiInset()
+							local x, y = p.X + sz.X / 2 + ins.X, p.Y + sz.Y / 2 + ins.Y
+							VIM:SendTouchEvent(8822, Enum.UserInputState.Begin.Value, x, y)
+							task.wait(0.01)
+							VIM:SendTouchEvent(8822, Enum.UserInputState.End.Value, x, y)
+						end)
+					end
+				end
+				-- PC: Space.
+				if VIM then
+					pcall(function()
+						VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+						task.wait(0.01)
+						VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+					end)
+				end
+			end
+			task.wait(delayAfter or 0.08)
+			TrapSkill.Busy = false
+			TrapSkill.LastLine = nil
+		end)
+		return true
+	end
+
+	local function findTrapPrompt(pg)
+		for _, guiName in ipairs({ "SkillCheckPromptGui", "SkillCheckPromptGui-con" }) do
+			local prompt = pg:FindFirstChild(guiName, true)
+			if prompt and prompt.Enabled ~= false then
+				local check = prompt:FindFirstChild("Check", true)
+				if check and check.Visible then
+					local line = check:FindFirstChild("Line", true)
+					local target = check:FindFirstChild("TrapPerfect", true)
+					if not (target and target.Visible) then
+						target = check:FindFirstChild("TrapGoal", true)
+					end
+					if line and target and target.Visible then
+						return line, target
+					end
+				end
+			end
+		end
+		return nil
+	end
+
+	local function runTrapInstant(pg)
+		local line, target = findTrapPrompt(pg)
+		if line and target then
+			-- Mode Instant: versi dipercepat dari Legit. Game memvalidasi posisi
+			-- jarum asli, jadi jangan diubah. Begitu jarum asli menyentuh area
+			-- sukses trap, langsung tekan (tanpa nunggu lewat tengah).
+			if not TrapSkill.InstantSeen or TrapSkill.InstantLine ~= line then
+				TrapSkill.InstantSeen = true
+				TrapSkill.InstantLine = line
+				TrapSkill.LastLine = nil
+				TrapSkill.LastTime = nil
+			end
+			local now = os.clock()
+			local lr = (tonumber(line.Rotation) or 0) % 360
+			local tr = (tonumber(target.Rotation) or 0) % 360
+			local startA = (tr + 102) % 360
+			local endA = (tr + 116) % 360
+			local crossed = hasCrossedAngle(TrapSkill.LastLine, lr, startA, endA)
+			local inside = (TrapSkill.LastLine ~= nil) and angleInSpan(lr, startA, endA)
+
+			-- Perkiraan posisi jarum sedikit ke depan (kompensasi waktu kirim tombol),
+			-- jadi tombol sudah ditekan pas jarum masuk area sukses.
+			local predicted = false
+			if not crossed and not inside and TrapSkill.LastLine ~= nil and TrapSkill.LastTime ~= nil then
+				local dt = math.max(now - TrapSkill.LastTime, 0.001)
+				if dt <= 0.2 then
+					local d = lr - TrapSkill.LastLine
+					if d > 180 then d -= 360 elseif d < -180 then d += 360 end
+					local speed = d / dt
+					-- batas aman: hanya untuk jarum yang bergerak wajar
+					if math.abs(speed) > 1 and math.abs(speed) < 3000 then
+						local ahead = (lr + speed * 0.02) % 360
+						predicted = hasCrossedAngle(lr, ahead, startA, endA)
+					end
+				end
+			end
+
+			TrapSkill.LastLine = lr
+			TrapSkill.LastTime = now
+			if crossed or inside or predicted then
+				pressTrapKey(0.10)
+			end
+			return true
+		end
+		TrapSkill.InstantSeen = false
+		TrapSkill.InstantLine = nil
+		TrapSkill.LastLine = nil
+		TrapSkill.LastTime = nil
+
+		for _, gui in ipairs(pg:GetChildren()) do
+			if gui:IsA("ScreenGui") and gui.Enabled then
+				local lowName = string.lower(gui.Name)
+				if lowName:find("trap", 1, true) or lowName:find("skill", 1, true) then
+					local needle = gui:FindFirstChild("Needle", true)
+					local zone = gui:FindFirstChild("SuccessZone", true)
+					if needle and zone then
+						pcall(function()
+							if needle:IsA("GuiObject") and zone:IsA("GuiObject") then
+								needle.Position = zone.Position
+							end
+						end)
+						pressTrapKey(0.35)
+						return true
+					end
+				end
+			end
+		end
+
+		return false
+	end
+
+	local function runTrapLegit(pg)
+		local line, target = findTrapPrompt(pg)
+		if line and target then
+			local lr = (tonumber(line.Rotation) or 0) % 360
+			local tr = (tonumber(target.Rotation) or 0) % 360
+			local startAngle = (tr + 102) % 360
+			local endAngle = (tr + 116) % 360
+			local crossed = hasCrossedAngle(TrapSkill.LastLine, lr, startAngle, endAngle)
+			TrapSkill.LastLine = lr
+			if crossed then
+				pressTrapKey(0.14)
+			end
+			return true
+		end
+
+		for _, gui in ipairs(pg:GetChildren()) do
+			if gui:IsA("ScreenGui") and gui.Enabled then
+				local lowName = string.lower(gui.Name)
+				if lowName:find("trap", 1, true) or lowName:find("skill", 1, true) then
+					local needle = gui:FindFirstChild("Needle", true)
+					local zone = gui:FindFirstChild("SuccessZone", true)
+					if needle and zone then
+						local okDist, d = pcall(function()
+							return (needle.AbsolutePosition - zone.AbsolutePosition).Magnitude
+						end)
+						if okDist and type(d) == "number" and d <= 18 then
+							pressTrapKey(0.14)
+						end
+						return true
+					end
+				end
+			end
+		end
+
+		TrapSkill.LastLine = nil
+		return false
+	end
+
+	local function stopTrapLoop()
+		if trapLoopConn then
+			pcall(function() trapLoopConn:Disconnect() end)
+			trapLoopConn = nil
+		end
+		TrapSkill.InstantLock = nil
+	end
+
+	local function startTrapLoop()
+		stopTrapLoop()
+		trapLoopConn = RunService.RenderStepped:Connect(function()
+			if not TrapSkill.Enabled or TrapSkill.Busy then return end
+			local pg = getPlayerGuiSafe()
+			if not pg then
+				TrapSkill.LastLine = nil
+				return
+			end
+			if TrapSkill.Mode == "Instant" then
+				runTrapInstant(pg)
+			else
+				runTrapLegit(pg)
+			end
+		end)
+	end
+
+	local API = { Enabled = TrapSkill.Enabled, Mode = TrapSkill.Mode }
+	API.Stop = function()
+		stopTrapLoop()
+		TrapSkill.Enabled = false
+	end
+	SharedEnv.HanxTrap = API
+
+	Callbacks["Survivor / TrapSkill"] = function(v)
+		TrapSkill.Enabled = (v == true)
+		FeatureState.TrapSkill = TrapSkill.Enabled
+		TrapSkill.Busy = false
+		TrapSkill.LastLine = nil
+		TrapSkill.ForceLine, TrapSkill.ForceTarget = nil, nil
+		TrapSkill.InstantLock = nil
+		API.Enabled = TrapSkill.Enabled
+
+		if not TrapSkill.Enabled then
+			stopTrapLoop()
+			return
+		end
+		startTrapLoop()
+	end
+
+	Callbacks["Survivor / TrapLegit"] = function(v)
+		if v == true then
+			selectTrapMode("Legit")
+			syncToggleUI()
+		elseif FeatureState.TrapSkillMode == "Legit" then
+			selectTrapMode("Instant")
+			syncToggleUI()
+		end
+	end
+
+	Callbacks["Survivor / TrapInstant"] = function(v)
+		if v == true then
+			selectTrapMode("Instant")
+			syncToggleUI()
+		elseif FeatureState.TrapSkillMode == "Instant" then
+			selectTrapMode("Legit")
+			syncToggleUI()
+		end
+	end
+end
+
+-- ===== AUTO SKILL CHECK GENERATOR (HANX) =====
+-- Diambil dari 2satu(1).lua: Auto Generator / SkillCheck section. Logic tidak diubah.
+-- Semua mode FREE: SUCCESS / NEUTRAL / INSTANT.
+do
+	local PG = PlayerGui
+	local VirtualInputManager = nil
+	pcall(function() VirtualInputManager = game:GetService("VirtualInputManager") end)
+	getgenv().VD_ScriptRunning = true
+	getgenv().MasterConnections = getgenv().MasterConnections or {}
+	getgenv().AutoGenON = FeatureState.GenSkill == true
+	getgenv().AutoGenMode = FeatureState.GenSkillMode or "SUCCESS"
+	local genFinishNow = nil
+
 	-- Auto Generator System
 	do
 		local KingScourgeStart, KingScourgeEnd;
@@ -6746,26 +7118,127 @@ do
 		local Busy, ScourgeActive, ScourgeRound, PreviousVisible = false, false, 0, false;
 		local Check, Line, Goal, Action;
 
-		-- FIX: nandain kapan tombol mobile beneran lagi "ketekan", biar bisa
-		-- dipaksa lepas kalau kepaksa putus (lari / skillcheck ilang) sebelum
-		-- sempet ngelepas sendiri -- ini yang bikin nyangkut sampe gen kelar.
-		local MobileHeld = false
+		-- [MOBILE CANCEL] Generator batal otomatis kalau pemain lari/gerak.
+		-- Skillcheck yang sedang tampil dibiarkan gagal/hangus sendiri, tidak ditekan
+		-- lagi, jadi pemain tidak tertahan sampai generator selesai.
+		local MoveCancelled = false;
+		local MoveKeys = {
+			[Enum.KeyCode.W] = true, [Enum.KeyCode.A] = true, [Enum.KeyCode.S] = true, [Enum.KeyCode.D] = true,
+			[Enum.KeyCode.Up] = true, [Enum.KeyCode.Down] = true, [Enum.KeyCode.Left] = true, [Enum.KeyCode.Right] = true,
+			[Enum.KeyCode.LeftShift] = true, [Enum.KeyCode.RightShift] = true,
+		};
+		-- HP: joystick mobile. GetMoveVector dari PlayerModule + deteksi geser jari
+		-- di area joystick (kiri bawah), jadi tidak butuh WASD sama sekali.
+		local MobileControls = nil;
+		local LastControlsTry = 0;
+		local TouchStart = {};
+		local TouchMovedUntil = 0;
+		local function isMobileStickMoving()
+			local now = os.clock();
+			if now < TouchMovedUntil then return true end
+			if not MobileControls then
+				if (now - LastControlsTry) < 2 then return false end
+				LastControlsTry = now;
+				pcall(function()
+					local ps = LocalPlayer and LocalPlayer:FindFirstChild("PlayerScripts");
+					local pm = ps and ps:FindFirstChild("PlayerModule");
+					if pm then
+						local mod = require(pm);
+						if mod and mod.GetControls then
+							MobileControls = mod:GetControls();
+						end
+					end
+				end);
+			end
+			if MobileControls then
+				local ok, mv = pcall(function() return MobileControls:GetMoveVector() end);
+				if ok and mv and (mv.X * mv.X + mv.Z * mv.Z) > 0.01 then return true end
+			end
+			return false;
+		end
+		table.insert(getgenv().MasterConnections, UserInputService.InputBegan:Connect(function(input)
+			if not getgenv().AutoGenON then return end
+			if input.UserInputType ~= Enum.UserInputType.Touch then return end
+			local cam = workspace.CurrentCamera;
+			local vp = cam and cam.ViewportSize or Vector2.new(1000, 600);
+			local pos = input.Position;
+			if (pos.X < vp.X * 0.5) and (pos.Y > vp.Y * 0.35) then
+				TouchStart[input] = pos;
+			end
+		end));
+		table.insert(getgenv().MasterConnections, UserInputService.InputChanged:Connect(function(input)
+			if not getgenv().AutoGenON then return end
+			if input.UserInputType ~= Enum.UserInputType.Touch then return end
+			local st = TouchStart[input];
+			if not st then return end
+			local pos = input.Position;
+			local dx, dy = pos.X - st.X, pos.Y - st.Y;
+			if (dx * dx + dy * dy) > 36 then
+				TouchMovedUntil = os.clock() + 0.35;
+				TouchStart[input] = pos;
+			end
+		end));
+		table.insert(getgenv().MasterConnections, UserInputService.InputEnded:Connect(function(input)
+			TouchStart[input] = nil;
+		end));
+		local function isPlayerMoving()
+			if isMobileStickMoving() then return true end
+			local char = LocalPlayer and LocalPlayer.Character;
+			if not char then return false end
+			local hum = char:FindFirstChildOfClass("Humanoid");
+			if hum then
+				local md = hum.MoveDirection;
+				if md and md.Magnitude > 0.05 then return true end
+			end
+			local root = char:FindFirstChild("HumanoidRootPart");
+			if root then
+				local v = root.AssemblyLinearVelocity;
+				if (v.X * v.X + v.Z * v.Z) > 9 then return true end
+			end
+			-- PC: WASD / panah / Shift.
+			local ok, keys = pcall(function() return UserInputService:GetKeysPressed() end);
+			if ok and keys then
+				for _, k in ipairs(keys) do
+					if MoveKeys[k.KeyCode] then return true end
+				end
+			end
+			return false;
+		end
 
+		-- Fix: cari GUI skillcheck secara rekursif (nama bisa "SkillCheckPromptGui" atau
+		-- "SkillCheckPromptGui-con", dan Check/Line/Goal bisa bertingkat). Sebelumnya
+		-- pencarian cuma 1 level, jadi Check/Line/Goal = nil dan generator tidak pernah menekan.
 		local function RefreshReferences()
 			pcall(function()
-				local SkillGui = PG:FindFirstChild("SkillCheckPromptGui");
-				if SkillGui then
-					Check = SkillGui:FindFirstChild("Check");
-					if Check then
-						Line = Check:FindFirstChild("Line");
-						Goal = Check:FindFirstChild("Goal");
+				local SkillGui
+				for _, gn in ipairs({ "SkillCheckPromptGui", "SkillCheckPromptGui-con" }) do
+					local r = PG:FindFirstChild(gn, true);
+					if r and r.Enabled ~= false then
+						local c = r:FindFirstChild("Check", true);
+						if c and c.Visible then
+							SkillGui = r;
+							Check = c;
+							break;
+						end
 					end
 				end
-				local Survivor = PG:FindFirstChild("Survivor-mob");
+				if SkillGui and Check then
+					Line = Check:FindFirstChild("Line", true);
+					Goal = Check:FindFirstChild("Goal", true);
+					-- Skill check trap diurus fitur Trap; generator jangan ikut campur.
+					local trapTarget = Check:FindFirstChild("TrapPerfect", true);
+					if not (trapTarget and trapTarget.Visible) then trapTarget = Check:FindFirstChild("TrapGoal", true); end
+					if trapTarget and trapTarget.Visible then
+						Check, Line, Goal = nil, nil, nil;
+					end
+				else
+					Check, Line, Goal = nil, nil, nil;
+				end
+				local Survivor = PG:FindFirstChild("Survivor-mob", true);
 				if Survivor then
-					local Controls = Survivor:FindFirstChild("Controls");
+					local Controls = Survivor:FindFirstChild("Controls", true);
 					if Controls then
-						Action = Controls:FindFirstChild("action");
+						Action = Controls:FindFirstChild("action", true);
 					end
 				end
 			end);
@@ -6778,17 +7251,18 @@ do
 			end
 		end);
 
-		-- Paksa lepas tombol mobile kalau lagi nyangkut ketekan. Dipanggil pas
-		-- skillcheck ilang duluan (misal lo lari ninggalin gen) biar gak numpuk
-		-- "ditekan" terus sampe gen lain kelar.
-		local function ReleaseMobileAction()
-			if not MobileHeld then return end
-			MobileHeld = false
-			if Action and (typeof(firesignal) == "function") then
-				pcall(function()
-					firesignal(Action.MouseButton1Up);
-				end);
+		-- Fix (lag): cache tombol "check" biar gak nyusurin seluruh PlayerGui tiap
+		-- trigger. Refresh cuma kalau referensinya udah invalid/ilang.
+		local CachedCheckBtn = nil;
+		local function getCheckButton()
+			if (CachedCheckBtn and CachedCheckBtn.Parent) then
+				return CachedCheckBtn;
 			end
+			local ok, btn = pcall(function() return PG:FindFirstChild("check", true); end);
+			if (ok and btn) then
+				CachedCheckBtn = btn;
+			end
+			return CachedCheckBtn;
 		end
 
 		local function TriggerAction()
@@ -6797,33 +7271,56 @@ do
 				return false;
 			end
 			LastTrigger = Now;
-			pcall(function()
-				VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game);
-				task.wait(0.01);
-				VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game);
-			end);
-			if Action then
-				pcall(function()
-					if Action:IsA("GuiButton") then
-						Action:Activate();
-					end
-				end);
-				if (typeof(firesignal) == "function") then
-					MobileHeld = true
-					pcall(function()
-						firesignal(Action.MouseButton1Down);
-					end);
-					-- FIX: ini yang kemarin ilang -- tanpa Up, tombol numpuk
-					-- "ketekan" terus tiap kena skillcheck, gak pernah lepas.
-					task.defer(function()
+			-- Fix: jalur HP. Tombol "check" ditekan pakai touch + firesignal.
+			-- Fix (lag): bagian yang nunggu (task.wait) dipindah ke task.spawn sendiri biar
+			-- gak nge-block pemanggil (RenderStepped / loop 0.005s), jadi gak numpuk delay.
+			local btn = getCheckButton();
+			if (btn and btn:IsA("GuiObject") and btn.Visible) then
+				local p, sz = btn.AbsolutePosition, btn.AbsoluteSize;
+				local ins = game:GetService("GuiService"):GetGuiInset();
+				local x, y = p.X + sz.X / 2 + ins.X, p.Y + sz.Y / 2 + ins.Y;
+				if VirtualInputManager then
+					task.spawn(function()
 						pcall(function()
-							firesignal(Action.MouseButton1Up);
+							VirtualInputManager:SendTouchEvent(8822, Enum.UserInputState.Begin.Value, x, y);
+							task.wait(0.01);
+							VirtualInputManager:SendTouchEvent(8822, Enum.UserInputState.End.Value, x, y);
 						end);
-						MobileHeld = false
-					end)
+					end);
+				end
+				if btn:IsA("GuiButton") then
+					pcall(function() btn:Activate(); end);
+					if (typeof(firesignal) == "function") then
+						pcall(function() firesignal(btn.MouseButton1Click); end);
+					end
 				end
 			end
+			-- Jalur PC: Space. Aman kalau VirtualInputManager tidak tersedia.
+			if VirtualInputManager then
+				task.spawn(function()
+					pcall(function()
+						VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game);
+						task.wait(0.01);
+						VirtualInputManager:SendKeyEvent(false, Enum.KeyCode.Space, false, game);
+					end);
+				end);
+			end
+			-- Fix (nyangkut gak bisa lari): `Action` = tombol HOLD-TO-REPAIR yang sama
+			-- dipakai buat mulai/nerusin repair (Survivor-mob.Controls.action), BUKAN
+			-- tombol skillcheck. Nembak Activate/MouseButton1Down-Up ke tombol ini tiap
+			-- skillcheck sukses bikin game nganggep tombol itu "ditekan ulang", jadi
+			-- state hold-repair ke-refresh terus dan karakter kekunci sampe gen kelar
+			-- walau jari/real-input lu udah lepas. Cukup "check" + Space buat lewatin
+			-- skillcheck-nya; tombol Action dibiarin ngikutin input asli lu aja.
 			return true;
+		end
+
+		-- Fix: kalau generator dimatikan saat skillcheck masih tampil, tekan sekali biar
+		-- pemain langsung lepas (tidak beku sampai skillcheck habis).
+		genFinishNow = function()
+			if Check and Check.Visible and not isPlayerMoving() then
+				TriggerAction();
+			end
 		end
 
 		local function GetAngle()
@@ -6853,6 +7350,10 @@ do
 			if (not Check or not Line or not Goal or not Check.Visible) then
 				return;
 			end
+			if isPlayerMoving() then
+				MoveCancelled = true;
+				return;
+			end
 			Line.Rotation = (tonumber(Goal.Rotation) or 0) + 109;
 			TriggerAction();
 			task.delay(0.05, function()
@@ -6863,7 +7364,7 @@ do
 		end
 
 		local function InstantScourge()
-			if (not getgenv().AutoGenON or not ScourgeActive) then
+			if (not getgenv().AutoGenON or not ScourgeActive or isPlayerMoving()) then
 				return;
 			end
 			if (not Line or not Goal) then
@@ -6906,8 +7407,8 @@ do
 
 		local renderConn = RunService.RenderStepped:Connect(function()
 			if not getgenv().AutoGenON then
-				if PreviousVisible then ReleaseMobileAction() end
 				PreviousVisible = false;
+				MoveCancelled = false;
 				return;
 			end
 			if not Check then
@@ -6916,19 +7417,35 @@ do
 			if not Check then
 				return;
 			end
+			-- Jangan trigger saat yang tampil adalah skill check trap.
+			local trapNow = Check:FindFirstChild("TrapPerfect", true);
+			if not (trapNow and trapNow.Visible) then trapNow = Check:FindFirstChild("TrapGoal", true); end
+			if trapNow and trapNow.Visible then
+				PreviousVisible = false;
+				return;
+			end
 			local Visible = Check.Visible;
+			if not Visible then
+				MoveCancelled = false;
+			end
+			if (Visible and isPlayerMoving()) then
+				if not MoveCancelled then
+					MoveCancelled = true;
+					Busy = false;
+				end
+				PreviousVisible = Visible;
+				return;
+			end
 			if (Visible and not PreviousVisible) then
 				Busy = false;
-				if (not ScourgeActive and (getgenv().AutoGenMode == "INSTANT")) then
+				if (not ScourgeActive and not MoveCancelled and (getgenv().AutoGenMode == "INSTANT")) then
 					InstantNormal();
 				end
 			end
-			if ((not Visible) and PreviousVisible) then
-				-- skillcheck ilang duluan (lari/kena interrupt) -- paksa lepas
-				-- tombol mobile, jangan sampe nyangkut nunggu gen lain kelar.
-				ReleaseMobileAction();
-			end
 			PreviousVisible = Visible;
+			if MoveCancelled then
+				return;
+			end
 			if (Visible and not ScourgeActive) then
 				if not Busy then
 					local ShouldTrigger = false;
@@ -6977,7 +7494,7 @@ do
 		task.spawn(function()
 			local LastGoalRotation = nil;
 			while getgenv().VD_ScriptRunning do
-				if (getgenv().AutoGenON and ScourgeActive and (getgenv().AutoGenMode == "INSTANT")) then
+				if (getgenv().AutoGenON and ScourgeActive and (getgenv().AutoGenMode == "INSTANT") and not isPlayerMoving()) then
 					RefreshReferences();
 					if (Check and Check.Visible and Goal and Line) then
 						local CurrentGoal = tonumber(Goal.Rotation) or 0;
@@ -6994,6 +7511,40 @@ do
 		end);
 	end
 
+	-- Bridge toggle hub ke logic generator (semua mode gratis).
+	Callbacks["Survivor / GenSkill"] = function(v)
+		FeatureState.GenSkill = (v == true)
+		getgenv().AutoGenON = FeatureState.GenSkill
+		if not FeatureState.GenSkill and genFinishNow then
+			pcall(genFinishNow)
+		end
+	end
+	local function setGenMode(mode)
+		FeatureState.GenSkillMode = mode
+		getgenv().AutoGenMode = mode
+		refreshToggleVisuals()
+	end
+	Callbacks["Survivor / GenSuccess"] = function()
+		setGenMode("SUCCESS")
+	end
+	Callbacks["Survivor / GenNeutral"] = function(v)
+		if v == true then
+			setGenMode("NEUTRAL")
+		elseif FeatureState.GenSkillMode == "NEUTRAL" then
+			setGenMode("SUCCESS")
+		else
+			refreshToggleVisuals()
+		end
+	end
+	Callbacks["Survivor / GenInstant"] = function(v)
+		if v == true then
+			setGenMode("INSTANT")
+		elseif FeatureState.GenSkillMode == "INSTANT" then
+			setGenMode("SUCCESS")
+		else
+			refreshToggleVisuals()
+		end
+	end
 end
 
 -- ===== REJOIN / SERVER HOP (FREE) =====
@@ -15554,6 +16105,40 @@ local function buildSurvivor()
 		},
 	})
 
+	local genFreeSec = sectionCard(GUIRefs.LeftColumn, "SKILL CHECK GENERATOR")
+	addFeatureRow(genFreeSec, {
+		Title = "Auto Generator",
+		Subtitle = "Success • Neutral • Instant • Cancel saat gerak • FREE",
+		Icon = "wrench",
+		Key = "Survivor / GenSkill",
+		Vip = false,
+		SyncKey = "GenSkill",
+		GetState = function() return FeatureState.GenSkill == true end,
+		Controls = {
+			{
+				Type = "toggle",
+				Label = "Mode Success",
+				Default = true,
+				Key = "Survivor / GenSuccess",
+				GetState = function() return (FeatureState.GenSkillMode or "SUCCESS") == "SUCCESS" end,
+			},
+			{
+				Type = "toggle",
+				Label = "Mode Neutral",
+				Default = false,
+				Key = "Survivor / GenNeutral",
+				GetState = function() return FeatureState.GenSkillMode == "NEUTRAL" end,
+			},
+			{
+				Type = "toggle",
+				Label = "Mode Instant",
+				Default = false,
+				Key = "Survivor / GenInstant",
+				GetState = function() return FeatureState.GenSkillMode == "INSTANT" end,
+			},
+		},
+	})
+
 	local trapSec = sectionCard(GUIRefs.RightColumn, "SKILL CHECK TRAPS")
 	addFeatureRow(trapSec, {
 		Title = "Auto Skill Check Trap",
@@ -15577,40 +16162,6 @@ local function buildSurvivor()
 				Default = false,
 				Key = "Survivor / TrapInstant",
 				GetState = function() return FeatureState.TrapSkillMode == "Instant" end,
-			},
-		},
-	})
-
-	local autoGenSec = sectionCard(GUIRefs.RightColumn, "AUTO GENERATOR")
-	addFeatureRow(autoGenSec, {
-		Title = "Auto Generator / Skill Check",
-		Subtitle = "Auto repair/heal skill check • includes King's Scourge • FREE",
-		Icon = "wrench",
-		Key = "Survivor / AutoGen",
-		Vip = false,
-		SyncKey = "AutoGenEnable",
-		GetState = function() return FeatureState.AutoGenEnable == true end,
-		Controls = {
-			{
-				Type = "toggle",
-				Label = "Mode Success",
-				Default = true,
-				Key = "Survivor / AutoGenSuccess",
-				GetState = function() return (FeatureState.AutoGenMode or "SUCCESS") == "SUCCESS" end,
-			},
-			{
-				Type = "toggle",
-				Label = "Mode Neutral",
-				Default = false,
-				Key = "Survivor / AutoGenNeutral",
-				GetState = function() return FeatureState.AutoGenMode == "NEUTRAL" end,
-			},
-			{
-				Type = "toggle",
-				Label = "Mode Instant",
-				Default = false,
-				Key = "Survivor / AutoGenInstant",
-				GetState = function() return FeatureState.AutoGenMode == "INSTANT" end,
 			},
 		},
 	})
@@ -16367,7 +16918,13 @@ trackConn(GUIRefs.YesCloseBtn.MouseButton1Click:Connect(function()
 	if unloaded then return end
 	unloaded = true
 	pcall(function()
+		getgenv().AutoGenON = false
+		getgenv().VD_ScriptRunning = false
 		if SharedEnv.HanxTrap and SharedEnv.HanxTrap.Stop then SharedEnv.HanxTrap.Stop() end
+		if getgenv().MasterConnections then
+			for _, c in ipairs(getgenv().MasterConnections) do pcall(function() c:Disconnect() end) end
+			table.clear(getgenv().MasterConnections)
+		end
 	end)
 	GUIRefs.winDragging = false
 	GUIRefs.floatDragging = false
