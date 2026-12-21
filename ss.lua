@@ -7207,36 +7207,100 @@ genState.findRepairPrompt = function()
     return best
 end
 
+-- Cek apakah karakter sedang dalam state repair (di-anchor game).
+genState.isRepairingNow = function()
+    local ok, res = pcall(function()
+        local ch = LocalPlayer.Character
+        if not ch then return false end
+        local ms = ch:FindFirstChild("CheckInterractable")
+        if ms and ms:GetAttribute("isRepairing") == true then return true end
+        local root = ch:FindFirstChild("HumanoidRootPart")
+        if root then
+            if root:GetAttribute("AC_ServerAnchor") == true then return true end
+            if root:GetAttribute("ActionState") == "repair" then return true end
+            if root.Anchored == true and ch:GetAttribute("ActionState") == "repair" then return true end
+        end
+        if ch:GetAttribute("ActionState") == "repair" then return true end
+        return false
+    end)
+    return ok and res == true
+end
+
 -- Batalkan repair dengan alur game sendiri: lepas hold ProximityPrompt +
 -- atribut isRepairing + RepairEvent(false). Dipakai saat pemain gerak atau
 -- saat gene dimatikan, supaya karakter langsung lepas dari generator.
 genState.cancelRepair = function()
-    pcall(genState.releaseInputs)
-    local ch = LocalPlayer.Character
-    if not ch then return end
-    local p = genState.repairPrompt
-    if not (p and p.Parent) then
-        p = genState.findRepairPrompt()
-        genState.repairPrompt = p
-    end
-    if p and p.Parent then
-        pcall(function() p:InputHoldEnd() end)
-    end
+    pcall(function() genState.releaseInputs() end)
     pcall(function()
-        local ms = ch:FindFirstChild("CheckInterractable")
-        if not ms then return end
-        local guid = ms:GetAttribute("RepairRequestId")
-        ms:SetAttribute("isRepairing", false)
-        if guid ~= nil then
-            local rs = game:GetService("ReplicatedStorage")
-            local rem = rs:FindFirstChild("Remotes")
-            rem = rem and rem:FindFirstChild("Generator")
-            rem = rem and rem:FindFirstChild("RepairEvent")
-            local part = (p and p.Parent and p.Parent:IsA("BasePart")) and p.Parent or nil
-            if rem and part then
-                pcall(function() rem:FireServer(part, false, nil, guid, ch) end)
+        local ch = LocalPlayer.Character
+        if not ch then return end
+        local okP, p = pcall(function()
+            local cur = genState.repairPrompt
+            if not (cur and cur.Parent) then
+                cur = genState.findRepairPrompt()
+                genState.repairPrompt = cur
             end
+            return cur
+        end)
+        p = okP and p or nil
+        -- 1) Lepas tahanan ProximityPrompt repair (sinyal stop dari game).
+        if p and p.Parent then
+            pcall(function() p:InputHoldEnd() end)
         end
+        pcall(function()
+            local ms = ch:FindFirstChild("CheckInterractable")
+            if not ms then return end
+            local guid = nil
+            pcall(function() guid = ms:GetAttribute("RepairRequestId") end)
+            pcall(function() ms:SetAttribute("isRepairing", false) end)
+            local rs = game:GetService("ReplicatedStorage")
+            local rem = nil
+            pcall(function()
+                local r = rs and rs:FindFirstChild("Remotes")
+                local g = r and r:FindFirstChild("Generator")
+                rem = g and g:FindFirstChild("RepairEvent")
+            end)
+            if rem then
+                local parts = {}
+                local addPart = function(obj)
+                    if obj and obj:IsA("BasePart") then parts[#parts + 1] = obj end
+                end
+                if p and p.Parent then
+                    addPart(p.Parent)
+                    pcall(function()
+                        local an = p.Parent
+                        for _ = 1, 5 do
+                            if not an or an == workspace then break end
+                            an = an.Parent
+                        end
+                    end)
+                    pcall(function()
+                        local par = p.Parent
+                        for _ = 1, 4 do
+                            if not par or par == workspace then break end
+                            local gp = par:FindFirstChild("GeneratorPoint", true)
+                            if gp then addPart(gp); break end
+                            par = par.Parent
+                        end
+                    end)
+                end
+                local root = ch:FindFirstChild("HumanoidRootPart")
+                if root then addPart(root) end
+                -- 2) Kirim stop ke server. Coba guid asli, guid kosong, dan guid baru.
+                local guids = {}
+                if guid ~= nil then guids[#guids + 1] = guid end
+                guids[#guids + 1] = nil
+                pcall(function()
+                    local hs = game:GetService("HttpService")
+                    if hs then guids[#guids + 1] = hs:GenerateGUID(false) end
+                end)
+                for _, part in ipairs(parts) do
+                    for _, g in ipairs(guids) do
+                        pcall(function() rem:FireServer(part, false, nil, g, ch) end)
+                    end
+                end
+            end
+        end)
     end)
 end
 
@@ -7496,6 +7560,7 @@ genState.installHook = function()
 end
 
 track(RunService.RenderStepped:Connect(function()
+    pcall(function()
     local gsOn = STATE.Enabled == true
     if genState.lastApplySpeed ~= gsOn then
         genState.lastApplySpeed = gsOn
@@ -7508,9 +7573,22 @@ track(RunService.RenderStepped:Connect(function()
         genState.prevVisible = false
         genState.busy = false
         genState.moveCancelled = false
+        genState.prevMoving = false
         return
     end
     genState.installHook()
+    -- Pemain mulai gerak (HP joystick / PC WASD) kapan saja, termasuk saat
+    -- skill check tidak tampil: langsung batalkan repair supaya karakter bebas.
+    local movingNow = false
+    pcall(function() movingNow = genState.isPlayerMoving() == true end)
+    if movingNow and not genState.prevMoving then
+        pcall(function()
+            if genState.isRepairingNow() or genState.prevVisible then
+                genState.cancelRepair()
+            end
+        end)
+    end
+    genState.prevMoving = movingNow
     -- refresh berkala: prompt bisa dibuat ulang tiap skill check
     local nowT = os.clock()
     if not (genState.check and genState.check.Parent) or (nowT - (genState.refreshAt or 0)) > 0.5 then
@@ -7587,6 +7665,7 @@ track(RunService.RenderStepped:Connect(function()
         genState.trigger()
         task.delay(0.07, function() genState.busy = false end)
     end
+    end)
 end))
 
 genState.finishNow = function()
