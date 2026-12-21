@@ -2818,7 +2818,7 @@ trackConn(RunService.Heartbeat:Connect(function()
 
 	-- [FIX LAG] Nama + jarak survivor terdekat cukup diperbarui 5x/dtk.
 	local nowTracker = os.clock()
-	if (nowTracker - trackerLastAt) < 0.2 then return end
+	if (nowTracker - trackerLastAt) < (FeatureState.SlowMode and 0.4 or 0.2) then return end
 	trackerLastAt = nowTracker
 
 	if isVipUnlocked() and FeatureState.Tracker then
@@ -5135,10 +5135,14 @@ end)()
 		local okHook = pcall(function()
 			local original
 			original = hookmetamethod(game, "__namecall", (newcclosure or function(f) return f end)(function(self, ...)
+				-- [FIX LAG] Jalur cepat: kalau fitur mati, langsung teruskan tanpa pcall lambat.
+				if not (alive and not unloaded and (Cfg.FreeEnabled == true or (Cfg.Enabled and isVipUnlocked()))) then
+					return original(self, ...)
+				end
 				local mOk, method = pcall(getnamecallmethod)
 				if not mOk then return original(self, ...) end
 				local vipOn = Cfg.Enabled and isVipUnlocked()
-				if alive and not unloaded and (vipOn or Cfg.FreeEnabled) and method == "FireServer" then
+				if (vipOn or Cfg.FreeEnabled) and method == "FireServer" then
 					local okC, cls, nm = pcall(function() return self.ClassName, self.Name end)
 					if okC and cls == "RemoteEvent" and nm == "ChainThrow" then
 						local args = table.pack(...)
@@ -5149,7 +5153,7 @@ end)()
 						end
 					end
 				end
-				if setnamecallmethod then setnamecallmethod(method) end
+				if (alive and not unloaded and (vipOn or Cfg.FreeEnabled)) and setnamecallmethod then setnamecallmethod(method) end
 				return original(self, ...)
 			end))
 		end)
@@ -5897,10 +5901,14 @@ end)()
 		local okHook = pcall(function()
 			local original
 			original = hookmetamethod(game, "__namecall", wrap(function(self, ...)
+				-- [FIX LAG] Jalur cepat: kalau fitur mati, langsung teruskan tanpa pcall lambat.
+				if not (alive and not unloaded and (Cfg.FreeEnabled == true or (Cfg.Enabled and isVipUnlocked()))) then
+					return original(self, ...)
+				end
 				local mOk, method = pcall(getnamecallmethod)
 				if not mOk then return original(self, ...) end
 				local vipOn = Cfg.Enabled and isVipUnlocked()
-				if alive and not unloaded and (vipOn or Cfg.FreeEnabled) and method == "FireServer" then
+				if (vipOn or Cfg.FreeEnabled) and method == "FireServer" then
 					local okC, nm = pcall(function() return self.Name end)
 					if okC and type(nm) == "string" and string.lower(nm) == "spearthrow" then
 						local notCaller = true
@@ -6563,11 +6571,13 @@ end)()
 	Callbacks["Killer / VeilFree"] = function(v)
 		Cfg.FreeEnabled = (v == true)
 		FeatureState.VeilFreeEnabled = Cfg.FreeEnabled
+		if Cfg.FreeEnabled then installHook() end
 	end
 	Callbacks["Killer / VeilVip"] = function(v)
 		local on = (v == true) and isVipUnlocked()
 		Cfg.Enabled = on
 		FeatureState.VeilVipEnabled = on
+		if on then installHook() end
 		if not on then
 			Cfg.LockedUserId, Cfg.LockedChar, lockState.lockedName = nil, nil, nil
 			panel.Visible = false
@@ -6608,7 +6618,9 @@ end)()
 		FeatureState.VeilVipLine = Cfg.ShowLine
 	end
 
-	installHook()
+	-- [FIX LAG] installHook() dulu dipanggil di sini saat script dimuat, jadi SEMUA
+	-- namecall game lewat hook Lua padahal fitur Veil belum tentu dipakai. Sekarang
+	-- hook baru dipasang saat Veil Free/VIP dinyalakan (lihat callback di atas).
 	updateLockUI()
 	setPanelsVisible()
 
@@ -7060,29 +7072,38 @@ do
 			end);
 		end);
 
-		if (not getgenv().AutoGenHooked and hookmetamethod and getnamecallmethod) then
+		-- [FIX LAG BESAR] Hook __namecall Auto Generator dulu dipasang saat script dimuat,
+		-- jadi semua namecall game lewat Lua (pcall getnamecallmethod + tabel {...} tiap
+		-- panggilan) walau fitur generator mati. Sekarang hook baru dipasang saat fitur
+		-- Auto Skill Check Generator dinyalakan, dan jalur cepatnya tanpa pcall saat mati.
+		local function installAutoGenHook()
+			if getgenv().AutoGenHooked or not (hookmetamethod and getnamecallmethod) then return end
 			getgenv().AutoGenHooked = true;
 			local oldNamecall;
 			oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
-				local method = getnamecallmethod();
-				local args = {...};
-				if (not checkcaller() and (method == "FireServer")) then
-					if getgenv().AutoGenON then
-						if (self.Name == "SkillCheckFailEvent") then
-							local valid = self.Parent:FindFirstChild("Skillcheckvalidated") or self.Parent:FindFirstChild("SkillCheckResultEvent");
-							if valid then
-								return oldNamecall(valid, true);
+				if getgenv().AutoGenON then
+					local mOk, method = pcall(getnamecallmethod)
+					if mOk and method == "FireServer" and not checkcaller() then
+						local okC, nm = pcall(function() return self.Name end)
+						if okC then
+							if (nm == "SkillCheckFailEvent") then
+								local valid = self.Parent:FindFirstChild("Skillcheckvalidated") or self.Parent:FindFirstChild("SkillCheckResultEvent");
+								if valid then
+									return oldNamecall(valid, true);
+								end
+								return;
+							elseif ((nm == "SkillCheckResultEvent") or (nm == "Skillcheckvalidated")) then
+								local args = {...};
+								args[1] = true;
+								return oldNamecall(self, unpack(args));
 							end
-							return;
-						elseif ((self.Name == "SkillCheckResultEvent") or (self.Name == "Skillcheckvalidated")) then
-							args[1] = true;
-							return oldNamecall(self, unpack(args));
 						end
 					end
 				end
 				return oldNamecall(self, ...);
 			end);
 		end
+		if getgenv().AutoGenON then installAutoGenHook() end
 
 		local SUCCESS_MIN, SUCCESS_MAX = 102, 116;
 		local NEUTRAL_MIN, NEUTRAL_MAX = 116, 159;
@@ -7383,6 +7404,7 @@ do
 	Callbacks["Survivor / GenSkill"] = function(v)
 		FeatureState.GenSkill = (v == true)
 		getgenv().AutoGenON = FeatureState.GenSkill
+		if FeatureState.GenSkill then installAutoGenHook() end
 		if not FeatureState.GenSkill and genFinishNow then
 			pcall(genFinishNow)
 		end
@@ -9654,7 +9676,7 @@ end
 
 local function updateBearTrapPass(root, now)
 	if not HanxFullVisuals.BearTrap then return end
-	if (now - HanxFullVisuals.TrapLastScan) >= (FeatureState.SlowMode and 6 or 2.5) then
+	if (now - HanxFullVisuals.TrapLastScan) >= (FeatureState.SlowMode and 8 or 2.5) then
 		HanxFullVisuals.TrapLastScan = now
 		for _, obj in ipairs(Workspace:GetDescendants()) do
 			if isBearTrapObj(obj) then
@@ -9712,7 +9734,7 @@ local function ensureVisualRuntime()
 	trackVisualConn(RunService.Heartbeat:Connect(function(dt)
 		if isVisualStale() then return end
 		HanxFullVisuals.Elapsed += dt
-		if HanxFullVisuals.Elapsed < (FeatureState.SlowMode and 1.15 or 0.75) then return end
+		if HanxFullVisuals.Elapsed < (FeatureState.SlowMode and 1.3 or 0.75) then return end
 		HanxFullVisuals.Elapsed = 0
 
 		local now = os.clock()
@@ -12027,7 +12049,7 @@ HanxAutoParry = (function()
 		-- [FIX LAG] Visual ring cukup 30 fps (15 fps saat SlowMode), gerak tetap mulus.
 		local nowVis = os.clock()
 		ringVisAcc += (dt or 0.016)
-		local minVisStep = FeatureState.SlowMode and 0.066 or 0.033
+		local minVisStep = FeatureState.SlowMode and 0.09 or 0.033
 		if (nowVis - ringVisAt) < minVisStep then return end
 		ringVisAt = nowVis
 		local stepDt = math.min(ringVisAcc, 0.1)
@@ -12877,7 +12899,7 @@ HanxAutoParryV2 = (function()
 	local _lobbyCacheAt, _lobbyCacheVal = 0, false
 	local function kf_is_in_lobby()
 		local nowC = tick()
-		if (nowC - _lobbyCacheAt) < 0.2 then return _lobbyCacheVal end
+		if (nowC - _lobbyCacheAt) < (FeatureState.SlowMode and 0.45 or 0.2) then return _lobbyCacheVal end
 		local inLobby = false
 		pcall(function()
 			if workspace:GetAttribute("InLobby") == true or (LocalPlayer and LocalPlayer:GetAttribute("InLobby") == true) then
@@ -12897,7 +12919,7 @@ HanxAutoParryV2 = (function()
 	local _matchEndCacheAt, _matchEndCacheVal = 0, false
 	local function isMatchEnded()
 		local nowC = tick()
-		if (nowC - _matchEndCacheAt) < 0.2 then return _matchEndCacheVal end
+		if (nowC - _matchEndCacheAt) < (FeatureState.SlowMode and 0.45 or 0.2) then return _matchEndCacheVal end
 		local ended = false
 		pcall(function()
 			if workspace:GetAttribute("MatchEnded") == true or workspace:GetAttribute("RoundEnded") == true or workspace:GetAttribute("Intermission") == true then
@@ -13337,7 +13359,7 @@ HanxAutoParryV2 = (function()
 				end
 			end)
 		end
-		if type(getgc) == "function" and (tick() - (st.LastGcScan or 0) > (FeatureState.SlowMode and 6 or 2.5)) then
+		if type(getgc) == "function" and (tick() - (st.LastGcScan or 0) > (FeatureState.SlowMode and 12 or 4)) then
 			st.LastGcScan = tick()
 			local ok, gc = pcall(getgc, true)
 			if ok and type(gc) == "table" then
@@ -14122,7 +14144,7 @@ HanxAutoParryV2 = (function()
 				if not self.Enabled then return end
 				local now = tick()
 				-- [FIX LAG] EnforceAutoAntiBug (AutoRotate/PlatformStand + cek lobi) cukup 10x/dtk.
-				if (now - (self.State.LastSlowWork or 0)) >= 0.1 then
+				if (now - (self.State.LastSlowWork or 0)) >= (FeatureState.SlowMode and 0.25 or 0.1) then
 					self.State.LastSlowWork = now
 					self:EnforceAutoAntiBug()
 				end
@@ -14148,7 +14170,7 @@ HanxAutoParryV2 = (function()
 					end
 				end
 				if not lobbyNow then
-					if (now - (self.State.LastKillerScan or 0)) >= 0.07 then
+					if (now - (self.State.LastKillerScan or 0)) >= (FeatureState.SlowMode and 0.25 or 0.07) then
 						self.State.LastKillerScan = now
 						cachedKillers = self:ScanKillers()
 						if #cachedKillers > 0 then
@@ -14177,7 +14199,7 @@ HanxAutoParryV2 = (function()
 						end
 					end
 
-					if hasParryTool() and (now - (self.State.LastGcScan or 0)) >= 0.45 then
+					if hasParryTool() and (now - (self.State.LastGcScan or 0)) >= (FeatureState.SlowMode and 1.2 or 0.45) then
 						pcall(function() self:ResolveClient(false) end)
 					end
 				elseif self.State.HadActiveMatch or isMatchEnded() then
@@ -14185,7 +14207,7 @@ HanxAutoParryV2 = (function()
 					self:ClearMatchKillerIds()
 					self:ResetCache()
 				end
-				if (now - (self.State.LastRingUpdate or 0)) >= (FeatureState.SlowMode and 0.2 or 0.12) then
+				if (now - (self.State.LastRingUpdate or 0)) >= (FeatureState.SlowMode and 0.3 or 0.12) then
 					self.State.LastRingUpdate = now
 					self:UpdateRing()
 				end
@@ -14380,7 +14402,7 @@ HanxAutoParryV2 = (function()
 	end
 	bindLoop("v2_manager", RunService.Heartbeat, function()
 		local t = tick()
-		if (t - (API._last or 0)) >= 0.4 then
+		if (t - (API._last or 0)) >= (FeatureState.SlowMode and 0.8 or 0.4) then
 			API._last = t
 			pcall(applyTier)
 		end
@@ -15542,7 +15564,7 @@ local function buildSurvivor()
 		if unloaded then return end
 		if not (isVipActive() or isFreeActive()) then return end
 		local now = os.clock()
-		if (now - lastTrackSample) < (FeatureState.SlowMode and 0.05 or 0.03) then return end
+		if (now - lastTrackSample) < (FeatureState.SlowMode and 0.09 or 0.03) then return end
 		lastTrackSample = now
 		for _, p in ipairs(Players:GetPlayers()) do
 			local pc = p ~= LP and p.Character
@@ -16238,7 +16260,7 @@ local function buildSurvivor()
 		-- [FIX LAG2] Gambar kotak target/laser TOF cukup 30 fps (20 fps saat SlowMode).
 		-- Arah bidikan tetap dihitung ulang saat menembak lewat hook remote.
 		local nowTof = os.clock()
-		if (nowTof - tofVisAt) < (FeatureState.SlowMode and 0.05 or 0.033) then return end
+		if (nowTof - tofVisAt) < (FeatureState.SlowMode and 0.08 or 0.033) then return end
 		tofVisAt = nowTof
 
 		local vipOn = isVipActive()
@@ -17572,10 +17594,10 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		GUIRefs.frameCount = 0
 		GUIRefs.fpsAccumulator = 0
 		-- [SLOW MODE OTOMATIS] HP berat / script terobfuscate (LuaProtect, dll):
-		-- FPS di bawah 24 -> loop berat diperlambat supaya tidak makin lag.
-		if GUIRefs.currentFps > 0 and GUIRefs.currentFps < 24 then
+		-- FPS di bawah 30 -> semua loop scan diperlambat supaya FPS naik lagi ke 30+.
+		if GUIRefs.currentFps > 0 and GUIRefs.currentFps < 30 then
 			FeatureState.SlowMode = true
-		elseif GUIRefs.currentFps >= 32 then
+		elseif GUIRefs.currentFps >= 36 then
 			FeatureState.SlowMode = false
 		end
 	end
@@ -17595,7 +17617,7 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		if GUIRefs.TitleGradient then GUIRefs.TitleGradient.Offset = Vector2.new(shine, 0) end
 		if GUIRefs.HeroTitleGradient then GUIRefs.HeroTitleGradient.Offset = Vector2.new(shine, 0) end
 	end
-	if now - GUIRefs.lastStatsUpdate >= (FeatureState.SlowMode and 0.9 or 0.45) then
+	if now - GUIRefs.lastStatsUpdate >= (FeatureState.SlowMode and 1.3 or 0.45) then
 		GUIRefs.lastStatsUpdate = now
 		GUIRefs.FpsLabel.Text = "FPS: " .. tostring(GUIRefs.currentFps)
 
