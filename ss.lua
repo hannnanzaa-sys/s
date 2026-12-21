@@ -7449,6 +7449,8 @@ end
 	local pallets = {}
 	local used = {}
 	local tries = {}
+	local lastTryAt = {}
+	local dropping = false
 	local prompts = {}
 	local lastFire = 0
 	local connections = {}
@@ -7554,9 +7556,23 @@ end
 		if ok and v then return true end
 		ok, v = pcall(function() return pal:GetAttribute("Broken") end)
 		if ok and v then return true end
+		-- [FIX PALLET] penanda state pallet yang umum dipakai map
+		ok, v = pcall(function()
+			return pal:GetAttribute("Dropped") or pal:GetAttribute("IsDropped")
+				or pal:GetAttribute("IsBroken") or pal:GetAttribute("Down") or pal:GetAttribute("Downed")
+		end)
+		if ok and v then return true end
+		ok, v = pcall(function() return pal:GetAttribute("State") end)
+		if ok and type(v) == "string" then
+			local lv = string.lower(v)
+			if string.find(lv, "broken", 1, true) or string.find(lv, "drop", 1, true)
+				or string.find(lv, "down", 1, true) then return true end
+		end
+		-- [FIX PALLET] Cukup lihat model Intact. Dulu model Broken yang punya part
+		-- kelihatan ikut dianggap "pallet habis", padahal pallet masih utuh,
+		-- jadi pallet tidak pernah dicoba di-drop.
 		local intact = pal:FindFirstChild("Intact")
-		local broken = pal:FindFirstChild("Broken")
-		if intact and broken then
+		if intact then
 			local function visible(o)
 				if o:IsA("BasePart") then return o.Transparency < 1 end
 				for _, d in ipairs(o:GetDescendants()) do
@@ -7564,7 +7580,6 @@ end
 				end
 				return false
 			end
-			if visible(broken) then return true end
 			if not visible(intact) then return true end
 		end
 		return false
@@ -7582,18 +7597,32 @@ end
 		if not char then return false end
 		if not (char:FindFirstChildOfClass("Humanoid")) then return false end
 
+		-- [FIX PALLET] Sinyal killer disamakan dengan modul lain di hub ini
+		-- (Role/IsKiller/IsMonster, tag, Lookscriptkiller, folder Killers, nama team).
 		local ok1, role = pcall(function() return char:GetAttribute("Role") end)
 		local ok2, isK = pcall(function() return char:GetAttribute("IsKiller") end)
-		if (ok1 and role == "Killer") or (ok2 and isK == true) then
+		local ok3, isM = pcall(function() return char:GetAttribute("IsMonster") end)
+		if (ok1 and type(role) == "string" and string.lower(role) == "killer")
+			or (ok2 and isK == true) or (ok3 and isM == true) then
 			return true
 		end
 		local okTag, tagged = pcall(CollectionService.HasTag, CollectionService, char, "Killer")
 		if okTag and tagged then return true end
+		okTag, tagged = pcall(CollectionService.HasTag, CollectionService, char, "KillerBot")
+		if okTag and tagged then return true end
+		okTag, tagged = pcall(CollectionService.HasTag, CollectionService, char, "Monster")
+		if okTag and tagged then return true end
+		if char:FindFirstChild("Lookscriptkiller", true) ~= nil then return true end
+		local killersFolder = workspace:FindFirstChild("Killers")
+		if killersFolder and char:IsDescendantOf(killersFolder) then return true end
 
 		local plr = Players:GetPlayerFromCharacter(char)
 		if plr and plr.Team then
 			local teamName = string.lower(plr.Team.Name)
-			if teamName:find("killer", 1, true) then return true end
+			if teamName:find("killer", 1, true) or teamName:find("slasher", 1, true)
+				or teamName:find("hunter", 1, true) or teamName:find("monster", 1, true) then
+				return true
+			end
 		end
 
 		-- nama-based match cuma dipake sebagai fallback TERAKHIR, dan tetap wajib
@@ -7692,6 +7721,73 @@ end
 		return best
 	end
 
+	-- [FIX PALLET] Jarak ke BADAN pallet (kotak batas semua part yang kelihatan),
+	-- bukan ke satu titik. Killer yang sudah masuk pallet = jarak 0.
+	local boxCache = {}
+
+	local function getPalletBox(pal)
+		local nowB = os.clock()
+		local root = pal:FindFirstChild("Intact") or pal
+		local c = boxCache[pal]
+		if c and c.root == root and (nowB - c.at) < 0.6 then return c end
+		local minX, minY, minZ = math.huge, math.huge, math.huge
+		local maxX, maxY, maxZ = -math.huge, -math.huge, -math.huge
+		local any = false
+		for _, d in ipairs(root:GetDescendants()) do
+			if d:IsA("BasePart") and d.Transparency < 1 then
+				local p, s = d.Position, d.Size
+				local hx = math.max(s.X, s.Z) * 0.5
+				local hy = s.Y * 0.5
+				if p.X - hx < minX then minX = p.X - hx end
+				if p.X + hx > maxX then maxX = p.X + hx end
+				if p.Y - hy < minY then minY = p.Y - hy end
+				if p.Y + hy > maxY then maxY = p.Y + hy end
+				if p.Z - hx < minZ then minZ = p.Z - hx end
+				if p.Z + hx > maxZ then maxZ = p.Z + hx end
+				any = true
+			end
+		end
+		if not any then
+			local pt = getPoint(pal)
+			if not (pt and pt.Parent) then
+				boxCache[pal] = nil
+				return nil
+			end
+			local p = pt.Position
+			minX, maxX = p.X, p.X
+			minY, maxY = p.Y, p.Y
+			minZ, maxZ = p.Z, p.Z
+		end
+		local box = {
+			at = nowB, root = root,
+			minX = minX, minY = minY, minZ = minZ,
+			maxX = maxX, maxY = maxY, maxZ = maxZ,
+		}
+		boxCache[pal] = box
+		return box
+	end
+
+	local function distToBox(box, pos)
+		local dx = math.max(box.minX - pos.X, 0, pos.X - box.maxX)
+		local dy = math.max(box.minY - pos.Y, 0, pos.Y - box.maxY)
+		local dz = math.max(box.minZ - pos.Z, 0, pos.Z - box.maxZ)
+		return math.sqrt(dx * dx + dy * dy + dz * dz)
+	end
+
+	local function killerDistToBox(box)
+		local best = nil
+		for _, entry in ipairs(getAllKillerRoots()) do
+			local hrp = entry.hrp
+			if hrp and hrp.Parent then
+				local vel = hrp.AssemblyLinearVelocity or Vector3.zero
+				local pos = hrp.Position + vel * CONFIG.Lead
+				local d = distToBox(box, pos)
+				if (not best) or d < best then best = d end
+			end
+		end
+		return best
+	end
+
 	-- ===== input HP: touch + firesignal / getconnections =====
 	local TouchId = 5500
 	local function pressGuiButton(btn)
@@ -7780,55 +7876,61 @@ end
 		local fired = false
 		local usedPath = nil
 
-		-- Remote selalu dipakai (tanpa toggle)
-		if true then
-			local remotes = RS:FindFirstChild("Remotes")
-			local folder = remotes and remotes:FindFirstChild("Pallet")
-			local event = folder and folder:FindFirstChild("PalletDropEvent")
-			local target = getSlidePoint(pal)
+		local function fellAfter(waitSec)
+			if waitSec and waitSec > 0 then task.wait(waitSec) end
+			return isGone(pal)
+		end
 
-			if event and target then
-				local ok = pcall(function()
-					event:FireServer(target)
-				end)
-				if ok then
-					fired = true
-					usedPath = "remote"
-				end
+		-- 1) Remote resmi game
+		local remotes = RS:FindFirstChild("Remotes")
+		local folder = remotes and remotes:FindFirstChild("Pallet")
+		local event = folder and folder:FindFirstChild("PalletDropEvent")
+		local target = getSlidePoint(pal) or getPoint(pal)
+		if event and target then
+			local ok = pcall(function()
+				event:FireServer(target)
+			end)
+			-- [FIX PALLET] Remote "terkirim" belum tentu diterima server (mis. ditolak
+			-- karena jarak). Cek pallet benar-benar jatuh; kalau tidak, lanjut cara cadangan.
+			if ok and fellAfter(0.15) then
+				fired = true
+				usedPath = "remote"
+			elseif ok then
+				usedPath = "remote(ditolak)"
 			end
 		end
 
-		-- Prompt cuma cadangan kalau remote tidak jalan
+		-- 2) ProximityPrompt milik pallet
 		if not fired then
 			local prompt = getPrompt(pal)
 			if prompt and typeof(fireproximityprompt) == "function" then
 				local ok = pcall(fireproximityprompt, prompt)
-				if ok then
+				if ok and fellAfter(0.12) then
 					fired = true
 					usedPath = usedPath and (usedPath .. "+prompt") or "prompt"
 				end
 			end
 		end
 
-		-- Jalur touch (HP): tombol layar / tombol action
+		-- 3) Jalur touch (HP): tombol layar / tombol action
 		if not fired and (UIS.TouchEnabled or not UIS.KeyboardEnabled) then
 			for _, btn in ipairs(findScreenButtons()) do
-				if pressGuiButton(btn) then
+				if pressGuiButton(btn) and fellAfter(0.12) then
 					fired = true
-					usedPath = "touch:" .. tostring(btn.Name)
+					usedPath = (usedPath and (usedPath .. "+") or "") .. "touch:" .. tostring(btn.Name)
 					break
 				end
 			end
 		end
 
-		-- Jalur keyboard (PC): keybind prompt atau E
+		-- 4) Jalur keyboard (PC): keybind prompt atau E
 		if not fired and (UIS.KeyboardEnabled or not UIS.TouchEnabled) then
 			local prompt = getPrompt(pal)
 			local key = (prompt and prompt.KeyboardKeyCode) or Enum.KeyCode.E
 			if not key or key == Enum.KeyCode.Unknown then key = Enum.KeyCode.E end
-			if sendKey(key) then
+			if sendKey(key) and fellAfter(0.12) then
 				fired = true
-				usedPath = "key:" .. tostring(key.Name)
+				usedPath = (usedPath and (usedPath .. "+") or "") .. "key:" .. tostring(key.Name)
 				if key ~= Enum.KeyCode.E then sendKey(Enum.KeyCode.E) end
 			end
 		end
@@ -7840,7 +7942,7 @@ end
 	end
 
 	local function step()
-		if not active or not enabled or (os.clock() - lastFire < CONFIG.Cooldown) then
+		if not active or not enabled or dropping or (os.clock() - lastFire < CONFIG.Cooldown) then
 			return
 		end
 
@@ -7854,41 +7956,44 @@ end
 		local killerRoots = getAllKillerRoots()
 		if #killerRoots == 0 then return end
 
-		-- Mode "Player": killer cuma perlu deket LO (sekali cek per frame, bukan per pallet)
-		-- Mode "Pallet": killer harus deket titik yang mau di-drop (default, lebih presisi)
-		local playerGateOk = true
+		-- Mode "Player": killer cukup dekat ke kita. Mode "Pallet": killer harus
+		-- sudah dekat / masuk ke badan pallet yang mau di-drop (diukur per pallet).
 		if CONFIG.DistanceMode == "Player" then
 			local kdPlayer = killerDistToPlayer(root)
-			playerGateOk = kdPlayer ~= nil and kdPlayer <= CONFIG.Distance
+			if kdPlayer == nil or kdPlayer > CONFIG.Distance then return end
 		end
 
-		if not playerGateOk then return end
-
+		local now = os.clock()
 		local best, bestDist = nil, CONFIG.Reach
 
 		for pal in pairs(pallets) do
 			if not pal.Parent then
 				pallets[pal] = nil
-			elseif not used[pal]
-				or os.clock() - used[pal] >= CONFIG.PerPallet then
-
-				local point = getPoint(pal)
-
-				if point and not isGone(pal)
-					and (tries[pal] or 0) < CONFIG.MaxTries then
-
-					local playerDist = (root.Position - point.Position).Magnitude
-					if playerDist < bestDist then
-						if CONFIG.DistanceMode == "Player" then
-							-- gate killer-ke-player udah dicek di atas, tinggal ambil pallet terdekat
-							best = pal
-							bestDist = playerDist
+				boxCache[pal] = nil
+			elseif (not used[pal]) or (now - used[pal] >= CONFIG.PerPallet) then
+				if not isGone(pal) then
+					local box = getPalletBox(pal)
+					if box then
+						local kd = killerDistToBox(box)
+						if CONFIG.DistanceMode == "Pallet" and (kd == nil or kd > CONFIG.Distance) then
+							-- killer jauh dari pallet ini: izinkan pallet dicoba lagi nanti
+							tries[pal] = nil
 						else
-							-- killer harus udah masuk radius titik PALLET ini (bukan radius player)
-							local kd = killerDistToPoint(point)
-							if kd and kd <= CONFIG.Distance then
-								best = pal
-								bestDist = playerDist
+							local tryCount = tries[pal] or 0
+							if tryCount >= CONFIG.MaxTries then
+								-- [FIX PALLET] Jangan kunci pallet selamanya kalau percobaan awal
+								-- gagal (mis. remote ditolak sebelum killer benar-benar masuk).
+								if (now - (lastTryAt[pal] or 0)) >= 1.5 then
+									tries[pal] = nil
+									tryCount = 0
+								end
+							end
+							if tryCount < CONFIG.MaxTries then
+								local playerDist = distToBox(box, root.Position)
+								if playerDist < bestDist then
+									best = pal
+									bestDist = playerDist
+								end
 							end
 						end
 					end
@@ -7897,10 +8002,18 @@ end
 		end
 
 		if best then
-			lastFire = os.clock()
-			used[best] = lastFire
+			lastFire = now
+			lastTryAt[best] = now
+			used[best] = now
 			tries[best] = (tries[best] or 0) + 1
-			dropPallet(best)
+			dropping = true
+			local okDrop, errDrop = pcall(dropPallet, best)
+			dropping = false
+			if not okDrop then
+				lastAction = "error"
+				S.LastAction = "error"
+				if S.Debug then print("[AutoDropPallet] error:", errDrop) end
+			end
 		end
 	end
 
@@ -7994,6 +8107,7 @@ end
 	connections[#connections + 1] = LP.CharacterAdded:Connect(function()
 		used = {}
 		tries = {}
+		lastTryAt = {}
 		lastFire = 0
 	end)
 
@@ -12084,47 +12198,33 @@ HanxAutoRun = (function()
 		PcThread = nil,
 		MobileThread = nil,
 		RespawnConn = nil,
+		LastSet = nil,
 	}
 
 	local VirtualInputManager = nil
 	pcall(function() VirtualInputManager = game:GetService("VirtualInputManager") end)
 
-	-- ===== PC: tahan LeftShift dengan beberapa cara, urut dari paling andal =====
+	-- ===== PC: tahan LeftShift lewat input keyboard asli / sintetis =====
+	-- [FIX MACET SAAT AUTO RUN DI-OFF] Dulu di sini ada firesignal(UserInputService.InputBegan/
+	-- InputEnded, input palsu). Sinyal itu juga dipakai kontrol inti Roblox + game; menembak
+	-- sinyal itu dengan input palsu (apalagi InputEnded tepat saat fitur dimatikan) bisa
+	-- membuat kontrol game macet total sampai keluar aplikasi lalu join lagi.
+	-- Sekarang hanya pakai keypress/keyrelease atau VirtualInputManager. Kalau dua-duanya
+	-- tidak tersedia, jalur PC tidak melakukan apa-apa (lebih baik daripada macet).
 	local function pressShift(down)
-		-- Cara 1: keypress / keyrelease (kalau tersedia di perangkat)
-		if down then
+		if type(keypress) == "function" and type(keyrelease) == "function" then
 			local ok1 = pcall(function()
-				if type(keypress) == "function" then keypress(0x10) end
+				if down then keypress(0x10) else keyrelease(0x10) end
 			end)
-			if ok1 and type(keypress) == "function" then return end
-		else
-			pcall(function()
-				if type(keyrelease) == "function" then keyrelease(0x10) end
-			end)
+			if ok1 then return true end
 		end
-
-		-- Cara 2: tembak sinyal input keyboard langsung
-		local ok2 = pcall(function()
-			if type(firesignal) ~= "function" then error("no firesignal") end
-			local fakeInput = {
-				KeyCode = Enum.KeyCode.LeftShift,
-				UserInputType = Enum.UserInputType.Keyboard,
-				UserInputState = down and Enum.UserInputState.Begin or Enum.UserInputState.End,
-			}
-			if down then
-				firesignal(UIS.InputBegan, fakeInput, false)
-			else
-				firesignal(UIS.InputEnded, fakeInput, false)
-			end
-		end)
-		if ok2 then return end
-
-		-- Cara 3 (cadangan terakhir): VirtualInputManager
-		pcall(function()
-			if VirtualInputManager then
-				VirtualInputManager:SendKeyEvent(down, Enum.KeyCode.LeftShift, false, LocalPlayer:GetMouse())
-			end
-		end)
+		if VirtualInputManager then
+			local ok2 = pcall(function()
+				VirtualInputManager:SendKeyEvent(down, Enum.KeyCode.LeftShift, false, game)
+			end)
+			if ok2 then return true end
+		end
+		return false
 	end
 
 	local function startPc()
@@ -12142,9 +12242,10 @@ HanxAutoRun = (function()
 	end
 
 	local function stopPc()
+		local wasOn = API.PcOn == true
 		API.PcOn = false
 		if API.PcThread then pcall(task.cancel, API.PcThread); API.PcThread = nil end
-		pressShift(false)
+		if wasOn then pcall(pressShift, false) end
 	end
 
 	-- ===== Mobile: cari tombol sprint di layar, lalu tekan otomatis =====
@@ -12274,14 +12375,18 @@ HanxAutoRun = (function()
 
 	function API.Set(v)
 		v = (v == true)
-		-- [FIX LAG / FORCE CLOSE DI HP] Dulu jalur PC selalu ikut jalan di HP:
-		-- firesignal(UserInputService.InputBegan/InputEnded, ...) dikirim ke semua
-		-- handler game 10x/detik padahal HP tidak punya tombol Shift. Itu berat dan
-		-- bisa memicu crash. Sekarang: HP sentuh saja = jalur mobile saja.
-		local touch = UIS.TouchEnabled == true
-		local hasKeyboard = UIS.KeyboardEnabled == true
-		if touch then API.SetMobile(v) end
-		if hasKeyboard or not touch then API.SetPC(v) end
+		-- [FIX MACET SAAT AUTO RUN DI-OFF] OnToggle dan Callbacks["Survivor / AutoRun"]
+		-- sama-sama memanggil Set dengan nilai yang sama. Tanpa dedupe, start/stop
+		-- bisa jalan dua kali berturut-turut. Sekarang panggilan kedua diabaikan.
+		if API.LastSet == v then return end
+		API.LastSet = v
+		-- HP layar sentuh = jalur tombol sprint saja (tidak ada Shift / sinyal keyboard
+		-- palsu di HP). Jalur Shift hanya untuk perangkat tanpa layar sentuh (PC).
+		if UIS.TouchEnabled == true then
+			API.SetMobile(v)
+		else
+			API.SetPC(v)
+		end
 	end
 
 	SharedEnv.HanxAutoRun = API
