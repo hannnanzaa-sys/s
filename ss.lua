@@ -12132,7 +12132,9 @@ HanxAutoRun = (function()
 		API.PcThread = task.spawn(function()
 			while API.PcOn do
 				pressShift(true)
-				task.wait(0.1)
+				-- [FIX LAG] Tombol Shift cuma perlu ditahan sekali; tidak perlu dikirim
+				-- 10x/detik (tiap kirim = firesignal ke semua handler InputBegan game).
+				task.wait(1)
 			end
 			pressShift(false)
 			API.PcThread = nil
@@ -12212,9 +12214,18 @@ HanxAutoRun = (function()
 		return char:GetAttribute("Sprinting") == true or char:GetAttribute("IsRunning") == true
 	end
 
-	local function startMobile()
+	local startMobile
+	local function stopMobile()
+		-- [FIX FORCE CLOSE] Cukup matikan flag. Thread berhenti sendiri dengan aman
+		-- dan melepas sprint sekali. task.cancel dihapus karena membatalkan thread
+		-- saat sedang menekan tombol bisa membuat game error / sprint nyangkut.
+		API.MobileOn = false
+	end
+
+	startMobile = function()
 		if API.MobileThread then return end
-		API.MobileThread = task.spawn(function()
+		local threadRef
+		threadRef = task.spawn(function()
 			while API.MobileOn do
 				local moving = isMoving()
 				local crouching = isCrouching()
@@ -12227,18 +12238,14 @@ HanxAutoRun = (function()
 				end
 				task.wait(0.12)
 			end
-			if isSprinting() then pressSprint() end
-			API.MobileThread = nil
+			if isSprinting() then pcall(pressSprint) end
+			if API.MobileThread == threadRef then
+				API.MobileThread = nil
+				-- Kalau fitur sempat dinyalakan lagi saat thread sedang berhenti, mulai thread baru.
+				if API.MobileOn then startMobile() end
+			end
 		end)
-	end
-
-	local function stopMobile()
-		API.MobileOn = false
-		-- [FIX STUCK] Hentikan thread lama dan lepas sprint SEKALI di sini.
-		-- Sebelumnya thread lama masih menekan sprint setelah fitur dimatikan dan
-		-- memblokir startMobile berikutnya (MobileThread masih terisi).
-		if API.MobileThread then pcall(task.cancel, API.MobileThread); API.MobileThread = nil end
-		if isSprinting() then pcall(pressSprint) end
+		API.MobileThread = threadRef
 	end
 
 	local function ensureRespawn()
@@ -12246,7 +12253,7 @@ HanxAutoRun = (function()
 			API.RespawnConn = LocalPlayer.CharacterAdded:Connect(function()
 				task.wait(1)
 				if API.PcOn then startPc() end
-				if API.MobileOn then API.MobileThread = nil; startMobile() end
+				if API.MobileOn then startMobile() end
 			end)
 		end
 	end
@@ -12267,8 +12274,14 @@ HanxAutoRun = (function()
 
 	function API.Set(v)
 		v = (v == true)
-		API.SetPC(v)
-		API.SetMobile(v)
+		-- [FIX LAG / FORCE CLOSE DI HP] Dulu jalur PC selalu ikut jalan di HP:
+		-- firesignal(UserInputService.InputBegan/InputEnded, ...) dikirim ke semua
+		-- handler game 10x/detik padahal HP tidak punya tombol Shift. Itu berat dan
+		-- bisa memicu crash. Sekarang: HP sentuh saja = jalur mobile saja.
+		local touch = UIS.TouchEnabled == true
+		local hasKeyboard = UIS.KeyboardEnabled == true
+		if touch then API.SetMobile(v) end
+		if hasKeyboard or not touch then API.SetPC(v) end
 	end
 
 	SharedEnv.HanxAutoRun = API
