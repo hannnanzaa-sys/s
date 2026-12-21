@@ -3891,6 +3891,17 @@ local function fpsClean(inst)
 		end
 		return
 	end
+	-- [ANTI LAG KUAT] Efek partikel, trail, beam, api, asap disembunyikan lewat properti
+	-- Enabled = false. Objeknya TIDAK dihapus dan semua propertinya dikembalikan saat
+	-- Boost FPS dimatikan.
+	if className == "ParticleEmitter" or className == "Trail" or className == "Beam"
+		or className == "Smoke" or className == "Fire" or className == "Sparkles" or className == "Explosion" then
+		fpsDone[inst] = true
+		pcall(function()
+			if inst.Enabled ~= false then fpsRemember(inst, "Enabled", false) end
+		end)
+		return
+	end
 	if className ~= "Part" and className ~= "MeshPart" and className ~= "WedgePart"
 		and className ~= "CornerWedgePart" and className ~= "TrussPart" and className ~= "UnionOperation" then
 		return
@@ -3940,6 +3951,21 @@ local function fpsClean(inst)
 	pcall(function()
 		if inst.Reflectance ~= 0 then fpsRemember(inst, "Reflectance", 0) end
 	end)
+	-- [ANTI LAG KUAT] Material PBR (ForceField, Glass, Neon, dll) diganti plastik polos:
+	-- jauh lebih murah dirender di HP. Dikembalikan saat Boost FPS dimatikan.
+	pcall(function()
+		if inst.Material ~= Enum.Material.SmoothPlastic then
+			fpsRemember(inst, "Material", Enum.Material.SmoothPlastic)
+		end
+	end)
+	-- Mesh berpoligon tinggi dirender versi performa (bentuk tetap sama).
+	if className == "MeshPart" then
+		pcall(function()
+			if inst.RenderFidelity ~= Enum.RenderFidelity.Performance then
+				fpsRemember(inst, "RenderFidelity", Enum.RenderFidelity.Performance)
+			end
+		end)
+	end
 end
 
 local function fpsDrain()
@@ -3947,6 +3973,7 @@ local function fpsDrain()
 	local processed = 0
 	while fpsOn and i <= #fpsQueue do
 		fpsClean(fpsQueue[i])
+		fpsEffectClean(fpsQueue[i])
 		i += 1
 		processed += 1
 		if processed % 150 == 0 then
@@ -3976,6 +4003,39 @@ local function fpsLightingOn()
 		lighting.GlobalShadows = false
 		lighting.EnvironmentDiffuseScale = 0
 		lighting.EnvironmentSpecularScale = 0
+	end)
+end
+
+-- [ANTI LAG KUAT] Efek pasca-render (bloom, blur, DOF, sun rays, color correction, clouds)
+-- dan kabut atmosfer dimatikan lewat properti. Objek tetap ada, nilai lama disimpan
+-- di fpsRemember dan dikembalikan saat Boost FPS dimatikan.
+local function fpsEffectClean(inst)
+	if not inst or fpsDone[inst] then return end
+	local ok, cn = pcall(function() return inst.ClassName end)
+	if not ok or type(cn) ~= "string" then return end
+	if cn == "BloomEffect" or cn == "BlurEffect" or cn == "DepthOfFieldEffect"
+		or cn == "SunRaysEffect" or cn == "ColorCorrectionEffect" or cn == "Clouds" then
+		fpsDone[inst] = true
+		pcall(function()
+			if inst.Enabled ~= false then fpsRemember(inst, "Enabled", false) end
+		end)
+	elseif cn == "Atmosphere" then
+		fpsDone[inst] = true
+		pcall(function()
+			if inst.Density ~= 0 then fpsRemember(inst, "Density", 0) end
+			if inst.Glare ~= 0 then fpsRemember(inst, "Glare", 0) end
+			if inst.Haze ~= 0 then fpsRemember(inst, "Haze", 0) end
+		end)
+	end
+end
+
+local function fpsTerrainOn()
+	pcall(function()
+		local t = workspace.Terrain
+		if t then
+			if t.WaterWaveSize ~= 0 then fpsRemember(t, "WaterWaveSize", 0) end
+			if t.WaterReflectance ~= 0 then fpsRemember(t, "WaterReflectance", 0) end
+		end
 	end)
 end
 
@@ -4026,7 +4086,19 @@ local function fpsOnRun()
 	end)
 	setGraphicsQuality(Enum.QualityLevel.Level01)
 	fpsLightingOn()
+	fpsTerrainOn()
 	fpsScan(workspace)
+	-- Efek di Lighting + efek baru yang muncul (streaming) ikut dibersihkan otomatis.
+	pcall(function()
+		local lighting = game:GetService("Lighting")
+		if lighting then
+			local kids = lighting:GetChildren()
+			for i = 1, #kids do fpsEffectClean(kids[i]) end
+			table.insert(fpsConns, lighting.DescendantAdded:Connect(function(inst)
+				if fpsOn then fpsQueue[#fpsQueue + 1] = inst end
+			end))
+		end
+	end)
 	table.insert(fpsConns, workspace.DescendantAdded:Connect(function(inst)
 		if fpsOn then fpsQueue[#fpsQueue + 1] = inst end
 	end))
@@ -4070,7 +4142,7 @@ Callbacks["Misc / PingBooster"] = function(v)
 					local ok, cur = pcall(function() return workspace.StreamingTargetRadius end)
 					if ok and type(cur) == "number" then pingSavedRadius = cur end
 				end
-				workspace.StreamingTargetRadius = 256
+				workspace.StreamingTargetRadius = 192
 			end
 		end)
 		-- GC dikurangi frekuensinya supaya tidak ada jeda mendadak.
@@ -4092,8 +4164,8 @@ Callbacks["Misc / PingBooster"] = function(v)
 			pingBoosterTask = task.spawn(function()
 				while pingBoosterOn and not unloaded do
 					pcall(function()
-						if workspace.StreamingEnabled and workspace.StreamingTargetRadius > 256 then
-							workspace.StreamingTargetRadius = 256
+						if workspace.StreamingEnabled and workspace.StreamingTargetRadius > 192 then
+							workspace.StreamingTargetRadius = 192
 						end
 					end)
 					pcall(function() collectgarbage("setpause", 400) end)
