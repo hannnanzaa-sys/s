@@ -6795,15 +6795,36 @@ do
 				TrapSkill.InstantSeen = true
 				TrapSkill.InstantLine = line
 				TrapSkill.LastLine = nil
+				TrapSkill.LastTime = nil
 			end
+			local now = os.clock()
 			local lr = (tonumber(line.Rotation) or 0) % 360
 			local tr = (tonumber(target.Rotation) or 0) % 360
 			local startA = (tr + 102) % 360
 			local endA = (tr + 116) % 360
 			local crossed = hasCrossedAngle(TrapSkill.LastLine, lr, startA, endA)
 			local inside = (TrapSkill.LastLine ~= nil) and angleInSpan(lr, startA, endA)
+
+			-- Perkiraan posisi jarum sedikit ke depan (kompensasi waktu kirim tombol),
+			-- jadi tombol sudah ditekan pas jarum masuk area sukses.
+			local predicted = false
+			if not crossed and not inside and TrapSkill.LastLine ~= nil and TrapSkill.LastTime ~= nil then
+				local dt = math.max(now - TrapSkill.LastTime, 0.001)
+				if dt <= 0.2 then
+					local d = lr - TrapSkill.LastLine
+					if d > 180 then d -= 360 elseif d < -180 then d += 360 end
+					local speed = d / dt
+					-- batas aman: hanya untuk jarum yang bergerak wajar
+					if math.abs(speed) > 1 and math.abs(speed) < 3000 then
+						local ahead = (lr + speed * 0.02) % 360
+						predicted = hasCrossedAngle(lr, ahead, startA, endA)
+					end
+				end
+			end
+
 			TrapSkill.LastLine = lr
-			if crossed or inside then
+			TrapSkill.LastTime = now
+			if crossed or inside or predicted then
 				pressTrapKey(0.10)
 			end
 			return true
@@ -6811,6 +6832,7 @@ do
 		TrapSkill.InstantSeen = false
 		TrapSkill.InstantLine = nil
 		TrapSkill.LastLine = nil
+		TrapSkill.LastTime = nil
 
 		for _, gui in ipairs(pg:GetChildren()) do
 			if gui:IsA("ScreenGui") and gui.Enabled then
