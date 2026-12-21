@@ -7983,7 +7983,9 @@ end
 
 	task.spawn(function() pcall(scan) end)
 	connections[#connections + 1] = workspace.DescendantAdded:Connect(function(obj)
-		pcall(addPallet, obj)
+		-- [FIX LAG] Jangan proses objek baru saat Auto Drop Pallet mati.
+		-- Saat fitur dinyalakan, scan() memindai ulang seluruh Map.
+		if enabled then pcall(addPallet, obj) end
 	end)
 	connections[#connections + 1] = RunService.Heartbeat:Connect(function()
 		-- [FIX LAG2] step() sendiri sudah cek enabled; lewati pcall saat fitur mati.
@@ -12232,6 +12234,11 @@ HanxAutoRun = (function()
 
 	local function stopMobile()
 		API.MobileOn = false
+		-- [FIX STUCK] Hentikan thread lama dan lepas sprint SEKALI di sini.
+		-- Sebelumnya thread lama masih menekan sprint setelah fitur dimatikan dan
+		-- memblokir startMobile berikutnya (MobileThread masih terisi).
+		if API.MobileThread then pcall(task.cancel, API.MobileThread); API.MobileThread = nil end
+		if isSprinting() then pcall(pressSprint) end
 	end
 
 	local function ensureRespawn()
@@ -15850,11 +15857,16 @@ local function buildSurvivor()
 
 		local busy = false
 		local callOld
+		-- [FIX LAG BESAR] Hook __namecall dipasang HANYA saat TOF VIP aktif, lalu dilepas lagi.
+		-- Sebelumnya hook ini menempel di semua namecall game (ribuan/detik) walau fitur mati.
+		local hookActive = false
+		local hookRemovalFailed = false
+		local origNamecall, namecallViaHookMethod, namecallMt = nil, false, nil
 
 		-- [ARCEUS FIX] badan hook dipakai untuk dua jalur pemasangan di bawah.
 		local function ncHook(self, ...)
-				-- Jalur cepat: saat VIP mati, jangan panggil pcall tiap namecall (ini dipanggil ribuan kali per detik).
-				if busy or unloaded or not isVipActive() then
+				-- Jalur cepat: saat hook tidak aktif / VIP mati, langsung teruskan tanpa pcall.
+				if not hookActive or busy or unloaded or not isVipActive() then
 					return callOld(self, getnamecallmethod(), ...)
 				end
 				local mOk, method = pcall(getnamecallmethod) -- [FIX] ditangkap paling awal
@@ -15972,6 +15984,8 @@ local function buildSurvivor()
 				local fnOld = hookmetamethod(game, "__namecall", ncHook)
 				if type(fnOld) == "function" then
 					callOld = makeCallOld(fnOld)
+					origNamecall, namecallViaHookMethod = fnOld, true
+					hookActive = true
 					markHooked()
 					return
 				end
@@ -15980,14 +15994,45 @@ local function buildSurvivor()
 			if type(getrawmetatable) ~= "function" then return end
 			local mt = getrawmetatable(game)
 			if not mt or type(mt.__namecall) ~= "function" then return end
-			callOld = makeCallOld(mt.__namecall)
+			origNamecall, namecallViaHookMethod, namecallMt = mt.__namecall, false, mt
+			callOld = makeCallOld(origNamecall)
 			if type(setreadonly) == "function" then pcall(setreadonly, mt, false) end
 			pcall(function() mt.__namecall = ncHook end)
 			if type(setreadonly) == "function" then pcall(setreadonly, mt, true) end
+			hookActive = true
 			markHooked()
 		end)
 
-		if not ok then busy = false end
+		if not ok then busy = false; hookActive = false end
+	end
+
+	-- [FIX LAG BESAR] Lepas hook __namecall saat TOF VIP dimatikan supaya game kembali normal.
+	local function uninstallVipRemoteHook()
+		if not remoteHooked or hookRemovalFailed then return end
+		hookActive = false
+		busy = false
+		local restored = false
+		if origNamecall then
+			if namecallViaHookMethod and type(hookmetamethod) == "function" then
+				restored = pcall(function() hookmetamethod(game, "__namecall", origNamecall) end)
+			end
+			if not restored and namecallMt then
+				local okR = pcall(function()
+					if type(setreadonly) == "function" then pcall(setreadonly, namecallMt, false) end
+					namecallMt.__namecall = origNamecall
+					if type(setreadonly) == "function" then pcall(setreadonly, namecallMt, true) end
+				end)
+				if okR and namecallMt.__namecall == origNamecall then restored = true end
+			end
+		end
+		if restored then
+			remoteHooked = false
+			SharedEnv.HanxHubV4_TofVipRemoteHook = nil
+			callOld = nil
+		else
+			-- Executor menolak melepas hook: jangan coba lagi tiap tick, biarkan jalur cepat yang murah.
+			hookRemovalFailed = true
+		end
 	end
 
 	local function cleanupVisuals()
@@ -16010,13 +16055,14 @@ local function buildSurvivor()
 		task.wait(1.5)
 		if unloaded then return end
 		pcall(installTofHook)
-		pcall(installVipRemoteHook)
+		-- [FIX LAG BESAR] installVipRemoteHook tidak dipanggil di sini; dipasang saat TOF VIP dinyalakan.
 		pcall(wrapTofFireRemote)
 		pcall(installVipChargeBypass)
 		pcall(refreshTofRemoteSet)
 	end)
 
 	local tofVisAt = 0
+	local tofVisHidden = false
 	trackConn(RunService.RenderStepped:Connect(function()
 		if unloaded or not isTokenValid() then return end
 		-- [FIX LAG2] Gambar kotak target/laser TOF cukup 30 fps (20 fps saat SlowMode).
@@ -16028,12 +16074,23 @@ local function buildSurvivor()
 		local vipOn = isVipActive()
 		local freeOn = isFreeActive()
 
+		-- [FIX LAG BESAR] Hook remote VIP dipasang saat TOF VIP nyala, dilepas saat mati.
+		if vipOn then
+			if not remoteHooked then pcall(installVipRemoteHook) end
+		elseif remoteHooked then
+			pcall(uninstallVipRemoteHook)
+		end
+
 		if not vipOn and not freeOn then
-			hideLaser()
-			hideBoxGui()
-			hideFovGui()
+			if not tofVisHidden then
+				tofVisHidden = true
+				hideLaser()
+				hideBoxGui()
+				hideFovGui()
+			end
 			return
 		end
+		tofVisHidden = false
 
 		local ch = LP.Character
 		if not ch or not ch.Parent then
