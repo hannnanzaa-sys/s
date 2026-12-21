@@ -411,6 +411,8 @@ local FeatureState = {
 	ActiveSlotName     = "default",
 	AutoLoadEnabled    = false,
 	AutoLoadSlotName   = "default",
+	AutoGenEnable      = false,
+	AutoGenMode        = "SUCCESS",
 }
 
 local function isVipUnlocked()
@@ -942,6 +944,8 @@ do
 			SkipLoading = FeatureState.SkipLoading == true,
 			TrapSkill = FeatureState.TrapSkill == true,
 			TrapSkillMode = (FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
+			AutoGenEnable = FeatureState.AutoGenEnable == true,
+			AutoGenMode = (FeatureState.AutoGenMode == "NEUTRAL" and "NEUTRAL") or (FeatureState.AutoGenMode == "INSTANT" and "INSTANT") or "SUCCESS",
 			AutoParryFreeEnable = FeatureState.AutoParryFreeEnable == true,
 			AutoParryFreeRange = safeClamp(tonumber(FeatureState.AutoParryFreeRange) or 5, 1, 15),
 			AutoParryFreeTiming = safeClamp(tonumber(FeatureState.AutoParryFreeTiming) or 150, 0, 400),
@@ -1170,6 +1174,8 @@ do
 		FeatureState.SkipLoading = (data.SkipLoading == true)
 		FeatureState.TrapSkill = (data.TrapSkill == true)
 		FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
+		FeatureState.AutoGenEnable = (data.AutoGenEnable == true)
+		FeatureState.AutoGenMode = (data.AutoGenMode == "NEUTRAL" and "NEUTRAL") or (data.AutoGenMode == "INSTANT" and "INSTANT") or "SUCCESS"
 		FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
 		FeatureState.AutoParryFreeRange = safeClamp(tonumber(data.AutoParryFreeRange) or 5, 1, 15)
 		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(data.AutoParryFreeTiming) or 150, 0, 400)
@@ -1261,6 +1267,14 @@ do
 			invokeCallback("Survivor / TrapLegit", true)
 		end
 		invokeCallback("Survivor / TrapSkill", FeatureState.TrapSkill)
+		if FeatureState.AutoGenMode == "NEUTRAL" then
+			invokeCallback("Survivor / AutoGenNeutral", true)
+		elseif FeatureState.AutoGenMode == "INSTANT" then
+			invokeCallback("Survivor / AutoGenInstant", true)
+		else
+			invokeCallback("Survivor / AutoGenSuccess", true)
+		end
+		invokeCallback("Survivor / AutoGen", FeatureState.AutoGenEnable)
 		invokeCallback("Survivor / MW2_Float", data.MW_V2_Float == true)
 		invokeCallback("Survivor / MoonwalkV2", data.MW_V2 == true)
 		invokeCallback("Survivor / MW1_Float", data.MW_V1_Float == true)
@@ -2487,6 +2501,9 @@ local ID_DICT = {
 	["Server settings, FPS booster & anti AFK"] = "Setting server, FPS booster & anti AFK",
 	["SKILL CHECK TRAPS"] = "SKILL CHECK TRAPS", ["Auto Skill Check Trap"] = "Auto Skill Check Trap",
 	["Auto escape bear trap skillchecks • FREE"] = "Otomatis lewati skillcheck bear trap • FREE",
+	["AUTO GENERATOR"] = "AUTO GENERATOR", ["Auto Generator / Skill Check"] = "Auto Generator / Skill Check",
+	["Auto repair/heal skill check • includes King's Scourge • FREE"] = "Skill check repair/heal otomatis • termasuk King's Scourge • FREE",
+	["Mode Success"] = "Mode Success", ["Mode Neutral"] = "Mode Neutral",
 	["Low HP Priority"] = "Prioritas HP Rendah", ["DBD style shoulder camera • FREE"] = "Kamera bahu ala DBD • FREE",
 	["Side"] = "Samping", ["Height"] = "Tinggi", ["Lean"] = "Miring", ["Camera Delay"] = "Delay Kamera",
 	["Move Smooth"] = "Halus Jalan", ["Look Smooth"] = "Halus Lihat", ["Sensitivity"] = "Sensitivitas",
@@ -7041,6 +7058,327 @@ do
 			syncToggleUI()
 		elseif FeatureState.TrapSkillMode == "Instant" then
 			selectTrapMode("Legit")
+			syncToggleUI()
+		end
+	end
+end
+
+-- ===== AUTO GENERATOR / SKILL CHECK (FREE) — SUCCESS / NEUTRAL / INSTANT =====
+-- Deteksi skillcheck umum (repair/heal/sabotage/dll, termasuk King's Scourge)
+-- lewat PlayerGui.SkillCheckPromptGui.Check.Line/Goal, lalu tekan tombol aksi
+-- (Space PC / tombol action mobile) sesuai mode. Tidak bentrok dengan Auto
+-- Skill Check Trap: trap baca target TrapPerfect/TrapGoal di dalam Check,
+-- generator baca Goal langsung, jadi dua-duanya bisa nyala bareng.
+do
+	local PG = PlayerGui
+	local VIM = nil
+	pcall(function() VIM = game:GetService("VirtualInputManager") end)
+
+	local SUCCESS_MIN, SUCCESS_MAX = 102, 116
+	local NEUTRAL_MIN, NEUTRAL_MAX = 116, 159
+	local TRIGGER_DELAY = 0.035
+
+	local AutoGen = {
+		Enabled = FeatureState.AutoGenEnable == true,
+		Mode = (FeatureState.AutoGenMode == "NEUTRAL" and "NEUTRAL") or (FeatureState.AutoGenMode == "INSTANT" and "INSTANT") or "SUCCESS",
+		LastTrigger = 0,
+		Busy = false,
+		ScourgeActive = false,
+		ScourgeRound = 0,
+		PreviousVisible = false,
+	}
+	local Check, Line, Goal, Action
+	local genLoopConn, genScourgeStartConn, genScourgeEndConn
+
+	local function getPlayerGuiSafe()
+		local lp = LocalPlayer
+		if not lp then return nil end
+		return lp:FindFirstChildOfClass("PlayerGui") or lp:FindFirstChild("PlayerGui") or PG
+	end
+
+	local function syncToggleUI()
+		if type(SharedEnv.HanxRefreshToggleVisuals) == "function" then pcall(SharedEnv.HanxRefreshToggleVisuals) end
+	end
+
+	local function selectGenMode(mode)
+		if mode ~= "SUCCESS" and mode ~= "NEUTRAL" and mode ~= "INSTANT" then mode = "SUCCESS" end
+		AutoGen.Mode = mode
+		FeatureState.AutoGenMode = mode
+	end
+
+	local function RefreshReferences()
+		local pg = getPlayerGuiSafe()
+		if not pg then return end
+		pcall(function()
+			local SkillGui = pg:FindFirstChild("SkillCheckPromptGui")
+			if SkillGui then
+				Check = SkillGui:FindFirstChild("Check")
+				if Check then
+					Line = Check:FindFirstChild("Line")
+					Goal = Check:FindFirstChild("Goal")
+				end
+			end
+			local mob = pg:FindFirstChild("Survivor-mob") or pg:FindFirstChild("Survivor")
+			if mob then
+				local ctrl = mob:FindFirstChild("Controls")
+				if ctrl then
+					Action = ctrl:FindFirstChild("Gui-mob") or ctrl:FindFirstChild("action")
+				end
+			end
+		end)
+	end
+
+	local function TriggerAction()
+		local now = os.clock()
+		if (now - AutoGen.LastTrigger) < TRIGGER_DELAY then
+			return false
+		end
+		AutoGen.LastTrigger = now
+		if VIM then
+			pcall(function()
+				VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+				task.wait(0.01)
+				VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+			end)
+		end
+		if Action then
+			pcall(function()
+				if Action:IsA("GuiButton") then
+					Action:Activate()
+				end
+			end)
+			if type(firesignal) == "function" then
+				pcall(function() firesignal(Action.MouseButton1Down) end)
+				task.defer(function() pcall(function() firesignal(Action.MouseButton1Up) end) end)
+			end
+		end
+		return true
+	end
+
+	local function GetAngle()
+		if not Line or not Goal then return nil end
+		return tonumber(Line.Rotation) or 0, tonumber(Goal.Rotation) or 0
+	end
+
+	local function IsSuccess()
+		local lr, gr = GetAngle()
+		if not lr then return false end
+		return (lr >= (gr + SUCCESS_MIN)) and (lr <= (gr + SUCCESS_MAX))
+	end
+
+	local function IsNeutral()
+		local lr, gr = GetAngle()
+		if not lr then return false end
+		return (lr > (gr + NEUTRAL_MIN)) and (lr <= NEUTRAL_MAX)
+	end
+
+	local function InstantNormal()
+		if not Check or not Line or not Goal or not Check.Visible then return end
+		pcall(function() Line.Rotation = (tonumber(Goal.Rotation) or 0) + 109 end)
+		TriggerAction()
+		task.delay(0.05, function()
+			if Check then pcall(function() Check.Visible = false end) end
+		end)
+	end
+
+	local function InstantScourge()
+		if not AutoGen.Enabled or not AutoGen.ScourgeActive then return end
+		if not Line or not Goal then RefreshReferences() end
+		if not Line or not Goal then return end
+		pcall(function() Line.Rotation = (tonumber(Goal.Rotation) or 0) + 109 end)
+		TriggerAction()
+		task.delay(0.05, function()
+			if Check then pcall(function() Check.Visible = false end) end
+		end)
+		AutoGen.ScourgeRound += 1
+	end
+
+	local function stopGenLoop()
+		if genLoopConn then pcall(function() genLoopConn:Disconnect() end) genLoopConn = nil end
+		if genScourgeStartConn then pcall(function() genScourgeStartConn:Disconnect() end) genScourgeStartConn = nil end
+		if genScourgeEndConn then pcall(function() genScourgeEndConn:Disconnect() end) genScourgeEndConn = nil end
+		AutoGen.ScourgeActive = false
+		AutoGen.ScourgeRound = 0
+		AutoGen.Busy = false
+		AutoGen.PreviousVisible = false
+	end
+
+	local function startGenLoop()
+		stopGenLoop()
+		RefreshReferences()
+
+		-- King's Scourge perk: ambil event start/end biar mode INSTANT ikut aktif selama perk jalan.
+		task.spawn(function()
+			pcall(function()
+				local KillerPerks = ReplicatedStorage:WaitForChild("Remotes", 3):WaitForChild("KillerPerks", 3)
+				local KingScourge = KillerPerks and KillerPerks:WaitForChild("kingscourge", 3)
+				local KingScourgeStart = KingScourge and KingScourge:WaitForChild("KingScourgeStart", 3)
+				local KingScourgeEnd = KingScourge and KingScourge:WaitForChild("KingScourgeEnd", 3)
+				if KingScourgeStart then
+					genScourgeStartConn = KingScourgeStart.OnClientEvent:Connect(function()
+						if not AutoGen.Enabled then return end
+						AutoGen.ScourgeActive = true
+						AutoGen.ScourgeRound = 0
+						AutoGen.Busy = false
+						task.defer(function()
+							if AutoGen.Enabled and AutoGen.Mode == "INSTANT" then InstantScourge() end
+						end)
+					end)
+				end
+				if KingScourgeEnd then
+					genScourgeEndConn = KingScourgeEnd.OnClientEvent:Connect(function()
+						AutoGen.ScourgeActive = false
+						AutoGen.Busy = false
+					end)
+				end
+			end)
+		end)
+
+		genLoopConn = RunService.RenderStepped:Connect(function()
+			if not AutoGen.Enabled then
+				AutoGen.PreviousVisible = false
+				return
+			end
+			if not Check or not Check.Parent then RefreshReferences() end
+			if not Check then return end
+
+			local visible = Check.Visible
+			if visible and not AutoGen.PreviousVisible then
+				AutoGen.Busy = false
+				if not AutoGen.ScourgeActive and AutoGen.Mode == "INSTANT" then InstantNormal() end
+			end
+			AutoGen.PreviousVisible = visible
+
+			if visible and not AutoGen.ScourgeActive then
+				if not AutoGen.Busy then
+					local shouldTrigger = false
+					if AutoGen.Mode == "SUCCESS" then
+						shouldTrigger = IsSuccess()
+					elseif AutoGen.Mode == "NEUTRAL" then
+						shouldTrigger = IsNeutral()
+					end
+					if shouldTrigger then
+						AutoGen.Busy = true
+						TriggerAction()
+						task.delay(0.07, function() AutoGen.Busy = false end)
+					end
+				end
+			end
+
+			if AutoGen.ScourgeActive and visible then
+				if AutoGen.Mode == "SUCCESS" then
+					if not AutoGen.Busy and IsSuccess() then
+						AutoGen.Busy = true
+						TriggerAction()
+						task.delay(0.06, function() AutoGen.Busy = false end)
+					end
+				elseif AutoGen.Mode == "NEUTRAL" then
+					if not AutoGen.Busy and IsNeutral() then
+						AutoGen.Busy = true
+						TriggerAction()
+						task.delay(0.06, function() AutoGen.Busy = false end)
+					end
+				elseif AutoGen.Mode == "INSTANT" then
+					local gr = Goal and (tonumber(Goal.Rotation) or 0) or 0
+					local lr = Line and (tonumber(Line.Rotation) or 0) or 0
+					if math.abs(lr - gr) > 130 then
+						AutoGen.Busy = false
+					end
+				end
+			end
+		end)
+
+		task.spawn(function()
+			local lastGoalRotation = nil
+			while AutoGen.Enabled and not unloaded do
+				if AutoGen.ScourgeActive and AutoGen.Mode == "INSTANT" then
+					RefreshReferences()
+					if Check and Check.Visible and Goal and Line then
+						local currentGoal = tonumber(Goal.Rotation) or 0
+						if (lastGoalRotation == nil) or (math.abs(currentGoal - lastGoalRotation) > 1) then
+							lastGoalRotation = currentGoal
+							InstantScourge()
+						end
+					end
+				else
+					lastGoalRotation = nil
+				end
+				task.wait(0.005)
+			end
+		end)
+	end
+
+	-- Hook khusus SkillCheckFailEvent/SkillCheckResultEvent/Skillcheckvalidated:
+	-- cuma aktif saat Auto Generator ON, dan cuma untuk remote ini — remote lain
+	-- (parry, TOF, dll) lewat tanpa disentuh.
+	if not getgenv().HanxAutoGenHooked and hookmetamethod and getnamecallmethod then
+		getgenv().HanxAutoGenHooked = true
+		local oldNamecall
+		oldNamecall = hookmetamethod(game, "__namecall", (newcclosure or function(f) return f end)(function(self, ...)
+			local method = getnamecallmethod()
+			local args = { ... }
+			if not checkcaller() and method == "FireServer" and AutoGen.Enabled then
+				if self.Name == "SkillCheckFailEvent" then
+					local valid = self.Parent and (self.Parent:FindFirstChild("Skillcheckvalidated") or self.Parent:FindFirstChild("SkillCheckResultEvent"))
+					if valid then
+						return oldNamecall(valid, true)
+					end
+					return
+				elseif self.Name == "SkillCheckResultEvent" or self.Name == "Skillcheckvalidated" then
+					args[1] = true
+					return oldNamecall(self, unpack(args))
+				end
+			end
+			return oldNamecall(self, ...)
+		end))
+	end
+
+	local API = { Enabled = AutoGen.Enabled, Mode = AutoGen.Mode }
+	API.Stop = function()
+		stopGenLoop()
+		AutoGen.Enabled = false
+		API.Enabled = false
+	end
+	SharedEnv.HanxAutoGen = API
+
+	Callbacks["Survivor / AutoGen"] = function(v)
+		AutoGen.Enabled = (v == true)
+		FeatureState.AutoGenEnable = AutoGen.Enabled
+		AutoGen.Busy = false
+		API.Enabled = AutoGen.Enabled
+		if not AutoGen.Enabled then
+			stopGenLoop()
+			return
+		end
+		startGenLoop()
+	end
+
+	Callbacks["Survivor / AutoGenSuccess"] = function(v)
+		if v == true then
+			selectGenMode("SUCCESS")
+			syncToggleUI()
+		elseif AutoGen.Mode == "SUCCESS" then
+			selectGenMode("NEUTRAL")
+			syncToggleUI()
+		end
+	end
+
+	Callbacks["Survivor / AutoGenNeutral"] = function(v)
+		if v == true then
+			selectGenMode("NEUTRAL")
+			syncToggleUI()
+		elseif AutoGen.Mode == "NEUTRAL" then
+			selectGenMode("SUCCESS")
+			syncToggleUI()
+		end
+	end
+
+	Callbacks["Survivor / AutoGenInstant"] = function(v)
+		if v == true then
+			selectGenMode("INSTANT")
+			syncToggleUI()
+		elseif AutoGen.Mode == "INSTANT" then
+			selectGenMode("SUCCESS")
 			syncToggleUI()
 		end
 	end
@@ -15627,6 +15965,40 @@ local function buildSurvivor()
 				Default = false,
 				Key = "Survivor / TrapInstant",
 				GetState = function() return FeatureState.TrapSkillMode == "Instant" end,
+			},
+		},
+	})
+
+	local autoGenSec = sectionCard(GUIRefs.RightColumn, "AUTO GENERATOR")
+	addFeatureRow(autoGenSec, {
+		Title = "Auto Generator / Skill Check",
+		Subtitle = "Auto repair/heal skill check • includes King's Scourge • FREE",
+		Icon = "wrench",
+		Key = "Survivor / AutoGen",
+		Vip = false,
+		SyncKey = "AutoGenEnable",
+		GetState = function() return FeatureState.AutoGenEnable == true end,
+		Controls = {
+			{
+				Type = "toggle",
+				Label = "Mode Success",
+				Default = true,
+				Key = "Survivor / AutoGenSuccess",
+				GetState = function() return (FeatureState.AutoGenMode or "SUCCESS") == "SUCCESS" end,
+			},
+			{
+				Type = "toggle",
+				Label = "Mode Neutral",
+				Default = false,
+				Key = "Survivor / AutoGenNeutral",
+				GetState = function() return FeatureState.AutoGenMode == "NEUTRAL" end,
+			},
+			{
+				Type = "toggle",
+				Label = "Mode Instant",
+				Default = false,
+				Key = "Survivor / AutoGenInstant",
+				GetState = function() return FeatureState.AutoGenMode == "INSTANT" end,
 			},
 		},
 	})
