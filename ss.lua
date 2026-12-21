@@ -12275,6 +12275,7 @@ HanxAutoRun = (function()
 	-- btn:Activate(), dan firesignal hanya cadangan terakhir dengan SATU sinyal saja.
 	local TouchId = 9900
 	local pressMode = "vim" -- "vim" | "activate" | "signal"
+	local sprintAttrKnown = false
 
 	local function tapVim(btn)
 		if not (VirtualInputManager and GuiService) then return false end
@@ -12355,38 +12356,40 @@ HanxAutoRun = (function()
 		if API.MobileThread then return end
 		local threadRef
 		threadRef = task.spawn(function()
-			local failCount = 0
-			while API.MobileOn do
-				local moving = isMoving()
-				local crouching = isCrouching()
-				local sprinting = isSprinting()
-				local need = false
-				if crouching then
-					need = sprinting
-				else
-					need = (moving and not sprinting) or (not moving and sprinting)
+			-- [FIX AUTO RUN TIDAK BERFUNGSI] Di game ini tombol sprint/auto run cukup
+			-- di-tap 1x: game sendiri yang mengaktifkan lari otomatis. Dulu script
+			-- mengecek atribut Sprinting lalu tap berulang tiap 0.12s; kalau atribut itu
+			-- tidak berubah, tap jadi on/off terus dan auto run tidak pernah aktif.
+			-- Sekarang: tap 1x saat fitur dinyalakan, tanpa tap berulang.
+			if API.MobileOn then
+				task.wait(0.25)
+				local waited = 0
+				while API.MobileOn and waited < 2 and not getMobileSprintButton() do
+					task.wait(0.2)
+					waited += 0.2
 				end
-				if need then
-					pressSprint()
-					task.wait(0.06)
-					-- Kalau 3x tekan berturut-turut status sprint tidak berubah, ganti metode.
-					if isSprinting() == sprinting and pressMode ~= "signal" then
-						failCount += 1
-						if failCount >= 3 then
-							failCount = 0
-							if pressMode == "vim" then pressMode = "activate"
-							elseif pressMode == "activate" then pressMode = "signal" end
-						end
-					else
-						failCount = 0
-					end
+				-- Kalau status sprint tidak terbaca berubah, coba metode tap berikutnya.
+				-- Jumlah tap selalu ganjil, jadi kalau tombolnya toggle hasil akhirnya tetap ON.
+				for _ = 1, 3 do
+					if not API.MobileOn then break end
+					if not getMobileSprintButton() then break end
+					pcall(pressSprint)
+					task.wait(0.2)
+					if isSprinting() then sprintAttrKnown = true; break end
+					if pressMode == "vim" then pressMode = "activate"
+					elseif pressMode == "activate" then pressMode = "signal" end
 				end
-				task.wait(0.12)
 			end
-			-- Lepas sprint SEKALI setelah fitur mati, beri jeda supaya tidak bertabrakan
-			-- dengan sentuhan jari yang baru saja menekan toggle di GUI.
+			-- Tunggu sampai fitur dimatikan. Tidak ada tap ulang dan tidak ada kerja berat.
+			while API.MobileOn do
+				task.wait(0.25)
+			end
+			-- Fitur dimatikan: lepas auto run dengan 1x tap. Kalau status sprint tidak
+			-- pernah terbaca, tetap tap 1x karena tombolnya toggle.
 			task.wait(0.2)
-			if isSprinting() then pcall(pressSprint) end
+			if isSprinting() or not sprintAttrKnown then
+				pcall(pressSprint)
+			end
 			if API.MobileThread == threadRef then
 				API.MobileThread = nil
 				-- Kalau fitur sempat dinyalakan lagi saat thread sedang berhenti, mulai thread baru.
