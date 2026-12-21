@@ -12187,7 +12187,7 @@ HanxNoFallDamage = (function()
 end)()
 
 -- ============================================================================
--- HANX AUTO RUN (PC + MOBILE) -- otomatis lari terus
+-- HANX AUTO RUN (PC ONLY) -- otomatis lari terus; di HP tidak aktif (lihat API.Set)
 -- ============================================================================
 HanxAutoRun = (function()
 	local GuiService = game:GetService("GuiService")
@@ -12425,18 +12425,20 @@ HanxAutoRun = (function()
 
 	function API.Set(v)
 		v = (v == true)
+		-- [PC ONLY] Auto Run sekarang khusus PC (menahan LeftShift). Di HP layar sentuh
+		-- fitur ini TIDAK melakukan apa-apa: tidak ada tap tombol, tidak ada thread,
+		-- tidak ada sinyal. Jadi tidak ada frame drop dan tidak ada kontrol yang macet
+		-- saat toggle dinyalakan atau dimatikan di HP.
+		if UIS.TouchEnabled == true then
+			API.MobileOn = false
+			return
+		end
 		-- [FIX MACET SAAT AUTO RUN DI-OFF] OnToggle dan Callbacks["Survivor / AutoRun"]
 		-- sama-sama memanggil Set dengan nilai yang sama. Tanpa dedupe, start/stop
 		-- bisa jalan dua kali berturut-turut. Sekarang panggilan kedua diabaikan.
 		if API.LastSet == v then return end
 		API.LastSet = v
-		-- HP layar sentuh = jalur tombol sprint saja (tidak ada Shift / sinyal keyboard
-		-- palsu di HP). Jalur Shift hanya untuk perangkat tanpa layar sentuh (PC).
-		if UIS.TouchEnabled == true then
-			API.SetMobile(v)
-		else
-			API.SetPC(v)
-		end
+		API.SetPC(v)
 	end
 
 	SharedEnv.HanxAutoRun = API
@@ -16513,8 +16515,8 @@ local function buildSurvivor()
 
 	local autoRunSec = sectionCard(GUIRefs.LeftColumn, "AUTO RUN")
 	addFeatureRow(autoRunSec, {
-		Title = "Auto Run",
-		Subtitle = "PC: hold Shift • Mobile: auto sprint button • FREE",
+		Title = "Auto Run (PC Only)",
+		Subtitle = "PC only: hold LeftShift. Not for mobile — do not turn on on phone. • FREE",
 		Icon = "footprints",
 		Key = "Survivor / AutoRun",
 		Vip = false,
