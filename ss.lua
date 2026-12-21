@@ -87,10 +87,40 @@ local function isTokenValid()
 	return SharedEnv.HanxHubV4_ActiveToken == GUARD_TOKEN
 end
 
+-- [FIX EXECUTOR] Pilih parent GUI yang benar-benar bisa dipasang ScreenGui.
+-- Di sebagian executor (Arceus / Delta / mobile), gethui() bisa nil dan CoreGui
+-- menolak child, sehingga GUI gagal tampil. Setiap kandidat diuji dulu.
 local GUIParent
-pcall(function() if type(gethui) == "function" then GUIParent = gethui() end end)
-if not GUIParent then pcall(function() GUIParent = CoreGui end) end
-if not GUIParent then pcall(function() GUIParent = PlayerGui end) end
+do
+	local candidates = {}
+	pcall(function()
+		if type(gethui) == "function" then
+			local h = gethui()
+			if typeof(h) == "Instance" then table.insert(candidates, h) end
+		end
+	end)
+	pcall(function()
+		local cg = game:GetService("CoreGui")
+		if cg then table.insert(candidates, cg) end
+	end)
+	table.insert(candidates, PlayerGui)
+	local seenParents = {}
+	for _, candidate in ipairs(candidates) do
+		if candidate and not seenParents[candidate] then
+			seenParents[candidate] = true
+			local ok = pcall(function()
+				local probe = Instance.new("ScreenGui")
+				probe.Name = "HanxParentProbe"
+				probe.Parent = candidate
+				local parented = (probe.Parent == candidate)
+				probe:Destroy()
+				if not parented then error("parent rejected") end
+			end)
+			if ok then GUIParent = candidate; break end
+		end
+	end
+	if not GUIParent then GUIParent = PlayerGui end
+end
 
 local function purgeOldGui()
 	local targets = { PlayerGui, CoreGui }
@@ -2778,12 +2808,18 @@ local function ensureTrackerGui()
 	return bb
 end
 
+local trackerLastAt = 0
 trackConn(RunService.Heartbeat:Connect(function()
 	if unloaded or not isTokenValid() then return end
 
 	if next(EspHighlights) ~= nil then
 		clearAllEsp()
 	end
+
+	-- [FIX LAG] Nama + jarak survivor terdekat cukup diperbarui 5x/dtk.
+	local nowTracker = os.clock()
+	if (nowTracker - trackerLastAt) < 0.2 then return end
+	trackerLastAt = nowTracker
 
 	if isVipUnlocked() and FeatureState.Tracker then
 		local myHrp = LocalPlayer.Character and safeFind(LocalPlayer.Character, "HumanoidRootPart", false)
@@ -7301,7 +7337,8 @@ do
 				else
 					LastGoalRotation = nil;
 				end
-				task.wait(0.005);
+				-- [FIX LAG] Saat tidak aktif, jangan bangun tiap 5 ms.
+				task.wait((getgenv().AutoGenON and ScourgeActive) and 0.005 or 0.05);
 			end
 		end);
 	end
@@ -9450,7 +9487,7 @@ end
 
 local function updateBearTrapPass(root, now)
 	if not HanxFullVisuals.BearTrap then return end
-	if (now - HanxFullVisuals.TrapLastScan) >= 2.5 then
+	if (now - HanxFullVisuals.TrapLastScan) >= (FeatureState.SlowMode and 6 or 2.5) then
 		HanxFullVisuals.TrapLastScan = now
 		for _, obj in ipairs(Workspace:GetDescendants()) do
 			if isBearTrapObj(obj) then
@@ -9524,7 +9561,7 @@ local function ensureVisualRuntime()
 		if not anyObj then return end
 
 		ensureObjectCache()
-		if (now - HanxFullVisuals.LastScan) >= 10 then
+		if (now - HanxFullVisuals.LastScan) >= (FeatureState.SlowMode and 20 or 10) then
 			HanxFullVisuals.LastScan = now
 			if HanxFullVisuals.Vault then
 				scanAllWindows()
@@ -11170,12 +11207,29 @@ HanxAutoParry = (function()
 		cachedParryControllers = keep
 	end
 
+	-- [FIX LAG] Cek cepat apakah pemain sedang memegang tool apa pun.
+	-- Tanpa tool, parry mustahil dilakukan dan scan getgc hanya membuang CPU.
+	local function hasAnyOwnedToolNow()
+		local function scan(container)
+			if not container then return false end
+			local kids = container:GetChildren()
+			for i = 1, #kids do
+				if kids[i]:IsA("Tool") then return true end
+			end
+			return false
+		end
+		return scan(LP.Character) or scan(LP:FindFirstChildOfClass("Backpack"))
+	end
+
 	local function refreshParryControllers(force)
 		hookClientModule()
 		pruneClients()
 		if type(getgc) ~= "function" then return end
+		-- [FIX LAG] getgc(true) memindai seluruh memori dan berat di HP kentang.
+		-- Lewati kalau tidak ada tool; saat dagger masuk, refresh(force) tetap jalan.
+		if not force and not hasAnyOwnedToolNow() then return end
 		local now = os.clock()
-		local interval = (#cachedParryControllers == 0) and 0.8 or 3
+		local interval = (#cachedParryControllers == 0) and 1.2 or 8
 		if not force and (now - lastScan) < interval then return end
 		lastScan = now
 
@@ -11559,8 +11613,12 @@ HanxAutoParry = (function()
 		end))
 	end
 
+	local v1HeartbeatAt = 0
 	track(RunService.Heartbeat:Connect(function()
 		if not API.Enabled or not LP.Character then return end
+		local nowHb = os.clock()
+		if (nowHb - v1HeartbeatAt) < (FeatureState.SlowMode and 0.08 or 0.03) then return end
+		v1HeartbeatAt = nowHb
 		local myRoot = LP.Character:FindFirstChild("HumanoidRootPart")
 		if not myRoot then return end
 
@@ -11793,9 +11851,18 @@ HanxAutoParry = (function()
 		end
 	end
 
+	local ringVisAcc, ringVisAt = 0, 0
 	track(RunService.RenderStepped:Connect(function(dt)
 		if not API.Alive then return end
-		local ok = pcall(updateRingVisual, math.min(dt or 0.016, 0.05))
+		-- [FIX LAG] Visual ring cukup 30 fps (15 fps saat SlowMode), gerak tetap mulus.
+		local nowVis = os.clock()
+		ringVisAcc += (dt or 0.016)
+		local minVisStep = FeatureState.SlowMode and 0.066 or 0.033
+		if (nowVis - ringVisAt) < minVisStep then return end
+		ringVisAt = nowVis
+		local stepDt = math.min(ringVisAcc, 0.1)
+		ringVisAcc = 0
+		local ok = pcall(updateRingVisual, stepDt)
 		if not ok then
 			pcall(hideRing)
 		end
@@ -12548,38 +12615,58 @@ HanxAutoParryV2 = (function()
 		end
 	end
 
+	-- [FIX LAG] Cache status "diblokir" (Knocked/IsHooked/dll) per karakter, 0.15 dtk.
+	local healthBlockCache = setmetatable({}, { __mode = "k" })
 	local function hasAliveHealth(char)
 		if not char or not char.Parent then return false end
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		if not hum or hum.Health <= 0 then return false end
-		local blocked = false
-		pcall(function()
-			if char:GetAttribute("Knocked") or (LocalPlayer and LocalPlayer:GetAttribute("Knocked"))
-				or char:GetAttribute("IsHooked") or (LocalPlayer and LocalPlayer:GetAttribute("IsHooked"))
-				or char:GetAttribute("IsCarried") or (LocalPlayer and LocalPlayer:GetAttribute("IsCarried"))
-				or char:GetAttribute("IsDead") or (LocalPlayer and LocalPlayer:GetAttribute("IsDead")) then
-				blocked = true
-			end
-		end)
+		local nowC = tick()
+		local cached = healthBlockCache[char]
+		local blocked
+		if cached and (nowC - cached.at) < 0.15 then
+			blocked = cached.blocked
+		else
+			blocked = false
+			pcall(function()
+				if char:GetAttribute("Knocked") or (LocalPlayer and LocalPlayer:GetAttribute("Knocked"))
+					or char:GetAttribute("IsHooked") or (LocalPlayer and LocalPlayer:GetAttribute("IsHooked"))
+					or char:GetAttribute("IsCarried") or (LocalPlayer and LocalPlayer:GetAttribute("IsCarried"))
+					or char:GetAttribute("IsDead") or (LocalPlayer and LocalPlayer:GetAttribute("IsDead")) then
+					blocked = true
+				end
+			end)
+			healthBlockCache[char] = { at = nowC, blocked = blocked }
+		end
 		return not blocked
 	end
 
+	-- [FIX LAG] Status lobi / akhir match / peran killer tidak berubah tiap frame.
+	-- Hasilnya di-cache sebentar supaya GetAttribute (pcall) tidak dipanggil ribuan kali.
+	local _lobbyCacheAt, _lobbyCacheVal = 0, false
 	local function kf_is_in_lobby()
+		local nowC = tick()
+		if (nowC - _lobbyCacheAt) < 0.2 then return _lobbyCacheVal end
 		local inLobby = false
 		pcall(function()
 			if workspace:GetAttribute("InLobby") == true or (LocalPlayer and LocalPlayer:GetAttribute("InLobby") == true) then
 				inLobby = true
 			end
 		end)
-		if inLobby then return true end
-		local myTeam = (LocalPlayer and LocalPlayer.Team) and string.lower(LocalPlayer.Team.Name) or ""
-		if myTeam == "" or string.find(myTeam, "lobby", 1, true) or string.find(myTeam, "spectat", 1, true) or string.find(myTeam, "none", 1, true) then
-			return true
+		if not inLobby then
+			local myTeam = (LocalPlayer and LocalPlayer.Team) and string.lower(LocalPlayer.Team.Name) or ""
+			if myTeam == "" or string.find(myTeam, "lobby", 1, true) or string.find(myTeam, "spectat", 1, true) or string.find(myTeam, "none", 1, true) then
+				inLobby = true
+			end
 		end
-		return false
+		_lobbyCacheAt, _lobbyCacheVal = nowC, inLobby
+		return inLobby
 	end
 
+	local _matchEndCacheAt, _matchEndCacheVal = 0, false
 	local function isMatchEnded()
+		local nowC = tick()
+		if (nowC - _matchEndCacheAt) < 0.2 then return _matchEndCacheVal end
 		local ended = false
 		pcall(function()
 			if workspace:GetAttribute("MatchEnded") == true or workspace:GetAttribute("RoundEnded") == true or workspace:GetAttribute("Intermission") == true then
@@ -12590,27 +12677,37 @@ HanxAutoParryV2 = (function()
 				ended = true
 			end
 		end)
+		_matchEndCacheAt, _matchEndCacheVal = nowC, ended
 		return ended
 	end
 
+	local _localKillerCacheAt, _localKillerCacheVal = 0, false
 	local function isLocalKiller()
-		if not LocalPlayer or kf_is_in_lobby() or isMatchEnded() then return false end
-		local rolePlr, roleCh = "", ""
-		local ch = LocalPlayer.Character
-		pcall(function()
-			rolePlr = string.lower(tostring(LocalPlayer:GetAttribute("Role") or ""))
-			if ch then roleCh = string.lower(tostring(ch:GetAttribute("Role") or "")) end
-		end)
-		if rolePlr == "killer" or roleCh == "killer" then return true end
-		if LocalPlayer.Team then
-			local t = string.lower(LocalPlayer.Team.Name)
-			if string.find(t, "killer", 1, true) or string.find(t, "slasher", 1, true) or string.find(t, "hunter", 1, true) or string.find(t, "monster", 1, true) then
-				return true
+		local nowC = tick()
+		if (nowC - _localKillerCacheAt) < 0.25 then return _localKillerCacheVal end
+		local result = false
+		if LocalPlayer and not kf_is_in_lobby() and not isMatchEnded() then
+			local rolePlr, roleCh = "", ""
+			local ch = LocalPlayer.Character
+			pcall(function()
+				rolePlr = string.lower(tostring(LocalPlayer:GetAttribute("Role") or ""))
+				if ch then roleCh = string.lower(tostring(ch:GetAttribute("Role") or "")) end
+			end)
+			if rolePlr == "killer" or roleCh == "killer" then
+				result = true
+			elseif LocalPlayer.Team then
+				local t = string.lower(LocalPlayer.Team.Name)
+				if string.find(t, "killer", 1, true) or string.find(t, "slasher", 1, true) or string.find(t, "hunter", 1, true) or string.find(t, "monster", 1, true) then
+					result = true
+				end
+			end
+			if not result then
+				local killersFolder = workspace:FindFirstChild("Killers")
+				if killersFolder and ch and ch:IsDescendantOf(killersFolder) then result = true end
 			end
 		end
-		local killersFolder = workspace:FindFirstChild("Killers")
-		if killersFolder and ch and ch:IsDescendantOf(killersFolder) then return true end
-		return false
+		_localKillerCacheAt, _localKillerCacheVal = nowC, result
+		return result
 	end
 
 	local function kf_is_valid_killer(plr)
@@ -12644,6 +12741,10 @@ HanxAutoParryV2 = (function()
 
 	function HanxAutoParry:GetPingSec()
 		if not self.PingComp then return 0 end
+		-- [FIX LAG] Ping tidak berubah tiap frame; cache 0.5 dtk (hemat FindFirstChild + pcall).
+		local st = self.State
+		local nowP = tick()
+		if st.PingCacheAt and (nowP - st.PingCacheAt) < 0.5 then return st.PingCacheVal end
 		local pingMs = 0
 		pcall(function()
 			local net = Stats and Stats:FindFirstChild("Network")
@@ -12658,7 +12759,9 @@ HanxAutoParryV2 = (function()
 				end
 			end)
 		end
-		return math.clamp(pingMs, 0, 500) / 1000
+		local pingSecVal = math.clamp(pingMs, 0, 500) / 1000
+		st.PingCacheAt, st.PingCacheVal = nowP, pingSecVal
+		return pingSecVal
 	end
 
 	local function getUnifiedBodyBounds(myChar, fallbackHRP)
@@ -13004,7 +13107,7 @@ HanxAutoParryV2 = (function()
 				end
 			end)
 		end
-		if type(getgc) == "function" and (tick() - (st.LastGcScan or 0) > 2.5) then
+		if type(getgc) == "function" and (tick() - (st.LastGcScan or 0) > (FeatureState.SlowMode and 6 or 2.5)) then
 			st.LastGcScan = tick()
 			local ok, gc = pcall(getgc, true)
 			if ok and type(gc) == "table" then
@@ -13712,10 +13815,14 @@ HanxAutoParryV2 = (function()
 	function HanxAutoParry:SyncKillerFOV()
 		local kf = self.KillerFOV
 		if not kf.LineEnabled and not kf.SensorEnabled then
-			unbindLoop("v2_kfov")
+			if loops["v2_kfov"] then
+				unbindLoop("v2_kfov")
+			end
 			self:CleanupKillerFOV()
 			return
 		end
+		-- [FIX LAG] Loop sudah aktif: jangan di-disconnect lalu connect ulang tiap 0.4 dtk.
+		if loops["v2_kfov"] then return end
 		local function stepFOV()
 			local activeChars = {}
 			local len = math.clamp(tonumber(kf.AlwaysLength) or tonumber(self.AlwaysLength) or 50, 10, 100)
@@ -13733,7 +13840,7 @@ HanxAutoParryV2 = (function()
 		local lastFovStep = 0
 		bindLoop("v2_kfov", RunService.Heartbeat, function()
 			local t = tick()
-			if (t - lastFovStep) >= 0.04 then
+			if (t - lastFovStep) >= (FeatureState.SlowMode and 0.09 or 0.05) then
 				lastFovStep = t
 				stepFOV()
 			end
@@ -13773,9 +13880,13 @@ HanxAutoParryV2 = (function()
 
 			local cachedKillers = {}
 			bindLoop("v2_scanner", RunService.Heartbeat, function()
-				self:EnforceAutoAntiBug()
 				if not self.Enabled then return end
 				local now = tick()
+				-- [FIX LAG] EnforceAutoAntiBug (AutoRotate/PlatformStand + cek lobi) cukup 10x/dtk.
+				if (now - (self.State.LastSlowWork or 0)) >= 0.1 then
+					self.State.LastSlowWork = now
+					self:EnforceAutoAntiBug()
+				end
 				local char = LocalPlayer and LocalPlayer.Character
 				local hum = char and char:FindFirstChildOfClass("Humanoid")
 				if hum and hum.AutoRotate == false and now > self.State.RotateLockUntil then
@@ -13835,7 +13946,7 @@ HanxAutoParryV2 = (function()
 					self:ClearMatchKillerIds()
 					self:ResetCache()
 				end
-				if (now - (self.State.LastRingUpdate or 0)) >= 0.10 then
+				if (now - (self.State.LastRingUpdate or 0)) >= (FeatureState.SlowMode and 0.2 or 0.12) then
 					self.State.LastRingUpdate = now
 					self:UpdateRing()
 				end
