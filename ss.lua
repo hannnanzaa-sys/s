@@ -7069,6 +7069,13 @@ end
 -- (Space PC / tombol action mobile) sesuai mode. Tidak bentrok dengan Auto
 -- Skill Check Trap: trap baca target TrapPerfect/TrapGoal di dalam Check,
 -- generator baca Goal langsung, jadi dua-duanya bisa nyala bareng.
+--
+-- FIX (gak bisa lepas / nyangkut ketahan di HP sampe gen selesai):
+-- 1) down & up VIM/firesignal dipisah jadi pcall sendiri2 (sebelumnya satu
+--    pcall buat keduanya -- kalau "down" error, "up" ikut kelewat & nyangkut).
+-- 2) ditambah forceReleaseAll(): paksa lepas Space + tombol action HP sekaligus,
+--    dipanggil pas skillcheck window nutup, fitur di-off, atau loop di-restart.
+-- 3) ditambah safety-release kedua (delayed) jaga2 kalau release pertama kelewat.
 do
 	local PG = PlayerGui
 	local VIM = nil
@@ -7128,20 +7135,52 @@ do
 		end)
 	end
 
+	-- Paksa lepas Space (PC) + tombol action (HP). Aman dipanggil berkali-kali,
+	-- dan dipanggil dari semua titik yang butuh jaminan "gak ada input nyangkut".
+	local function forceReleaseAll()
+		if VIM then
+			pcall(function() VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game) end)
+		end
+		if Action then
+			pcall(function()
+				if typeof(firesignal) == "function" then firesignal(Action.MouseButton1Up) end
+			end)
+			if VIM then
+				pcall(function()
+					local ins = game:GetService("GuiService"):GetGuiInset()
+					local p, sz = Action.AbsolutePosition, Action.AbsoluteSize
+					local x, y = p.X + sz.X / 2 + ins.X, p.Y + sz.Y / 2 + ins.Y
+					VIM:SendTouchEvent(8831, Enum.UserInputState.End.Value, x, y)
+				end)
+			end
+		end
+	end
+
 	local function TriggerAction()
 		local now = os.clock()
 		if (now - AutoGen.LastTrigger) < TRIGGER_DELAY then
 			return false
 		end
 		AutoGen.LastTrigger = now
+
 		if VIM then
+			-- down & up dipisah jadi pcall sendiri-sendiri -- kalau down gagal,
+			-- up TETAP kepanggil, jadi Space gak pernah nyangkut ketahan.
 			pcall(function()
 				VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
-				task.wait(0.01)
-				VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+			end)
+			task.delay(0.01, function()
+				pcall(function() VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game) end)
+			end)
+			-- safety net kedua, jaga2 kalau release pertama somehow kelewat
+			task.delay(0.12, function()
+				pcall(function() VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game) end)
 			end)
 		end
+
 		if Action then
+			-- down & up juga dipisah + safety-release kedua khusus HP -- ini
+			-- yang kemarin suka nyangkut "ga bisa lepas" di mobile.
 			pcall(function()
 				if Action:IsA("GuiButton") then
 					Action:Activate()
@@ -7149,7 +7188,12 @@ do
 			end)
 			if type(firesignal) == "function" then
 				pcall(function() firesignal(Action.MouseButton1Down) end)
-				task.defer(function() pcall(function() firesignal(Action.MouseButton1Up) end) end)
+				task.delay(0.02, function()
+					pcall(function() firesignal(Action.MouseButton1Up) end)
+				end)
+				task.delay(0.12, function()
+					pcall(function() firesignal(Action.MouseButton1Up) end)
+				end)
 			end
 		end
 		return true
@@ -7194,6 +7238,7 @@ do
 	end
 
 	local function stopGenLoop()
+		forceReleaseAll() -- jaga2: fitur dimatiin di tengah jalan, pastiin gak ada yg nyangkut
 		if genLoopConn then pcall(function() genLoopConn:Disconnect() end) genLoopConn = nil end
 		if genScourgeStartConn then pcall(function() genScourgeStartConn:Disconnect() end) genScourgeStartConn = nil end
 		if genScourgeEndConn then pcall(function() genScourgeEndConn:Disconnect() end) genScourgeEndConn = nil end
@@ -7236,6 +7281,7 @@ do
 
 		genLoopConn = RunService.RenderStepped:Connect(function()
 			if not AutoGen.Enabled then
+				if AutoGen.PreviousVisible then forceReleaseAll() end
 				AutoGen.PreviousVisible = false
 				return
 			end
@@ -7246,6 +7292,11 @@ do
 			if visible and not AutoGen.PreviousVisible then
 				AutoGen.Busy = false
 				if not AutoGen.ScourgeActive and AutoGen.Mode == "INSTANT" then InstantNormal() end
+			end
+			if (not visible) and AutoGen.PreviousVisible then
+				-- skillcheck baru aja nutup -- paksa lepas semua input, jangan
+				-- sampe nyangkut ketahan sampe gen beneran kelar.
+				forceReleaseAll()
 			end
 			AutoGen.PreviousVisible = visible
 
