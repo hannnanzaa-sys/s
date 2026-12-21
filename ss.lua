@@ -7169,6 +7169,33 @@ genState.releaseTouch = function()
     end
 end
 
+-- Lepas semua input tiruan supaya gene tidak pernah menahan pemain di repair.
+genState.releaseInputs = function()
+    pcall(genState.releaseTouch)
+    pcall(function()
+        local vim = game:GetService("VirtualInputManager")
+        vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+    end)
+    pcall(function()
+        local pg = (LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")) or PlayerGui
+        local mob = pg and (pg:FindFirstChild("Survivor-mob", true) or pg:FindFirstChild("Survivor", true))
+        local ctl = mob and mob:FindFirstChild("Controls", true)
+        local act = ctl and ctl:FindFirstChild("action", true)
+        if act and act:IsA("GuiButton") then
+            if type(firesignal) == "function" then
+                pcall(function() firesignal(act.MouseButton1Up) end)
+            end
+            if UserInputService.TouchEnabled then
+                local vim = game:GetService("VirtualInputManager")
+                local p, s = act.AbsolutePosition, act.AbsoluteSize
+                local ins = game:GetService("GuiService"):GetGuiInset()
+                local x, y = p.X + s.X / 2 + ins.X, p.Y + s.Y / 2 + ins.Y
+                vim:SendTouchEvent(8823, Enum.UserInputState.End.Value, x, y)
+            end
+        end
+    end)
+end
+
 genState.findCheckButton = function()
     local pg = (LocalPlayer and LocalPlayer:FindFirstChildOfClass("PlayerGui")) or PlayerGui
     if not pg then return nil end
@@ -7188,6 +7215,7 @@ local genMobileControls, genControlsTry, genTouchStart, genTouchMovedUntil = nil
 local function isGenStickMoving()
     local now = os.clock()
     if now < genTouchMovedUntil then return true end
+    if next(genTouchStart) ~= nil then return true end
     if not genMobileControls then
         if (now - genControlsTry) < 2 then return false end
         genControlsTry = now
@@ -7312,7 +7340,10 @@ genState.instant = function()
     local check, line, goal = genState.check, genState.line, genState.goal
     if not (check and line and goal and check.Parent and check.Visible) then return end
     if genState.isPlayerMoving() then
-        genState.moveCancelled = true
+        if not genState.moveCancelled then
+            genState.moveCancelled = true
+            genState.releaseInputs()
+        end
         return
     end
     pcall(function() line.Rotation = (tonumber(goal.Rotation) or 0) + 109 end)
@@ -7329,7 +7360,7 @@ genState.reset = function()
     genState.prevVisible = false
     genState.instantBusy = false
     genState.moveCancelled = false
-    pcall(function() genState.releaseTouch() end)
+    pcall(function() genState.releaseInputs() end)
 end
 
 genState.applySpeed = function(on)
@@ -7432,7 +7463,7 @@ track(RunService.RenderStepped:Connect(function()
         genState.prevVisible = false
         genState.busy = false
         genState.moveCancelled = false
-        genState.releaseTouch()
+        genState.releaseInputs()
         return
     end
     genState.installHook()
@@ -7446,25 +7477,30 @@ track(RunService.RenderStepped:Connect(function()
     if not (check and line and goal and check.Parent) then
         genState.prevVisible = false
         genState.moveCancelled = false
-        genState.releaseTouch()
+        genState.releaseInputs()
         return
     end
     if genState.isTrapCheck(check) then
         genState.prevVisible = false
         genState.moveCancelled = false
+        genState.releaseInputs()
         return
     end
     if not check.Visible then
         genState.prevVisible = false
         genState.moveCancelled = false
         genState.busy = false
-        genState.releaseTouch()
+        genState.releaseInputs()
         return
     end
     -- Pemain menggerakkan joystick / WASD: hub berhenti menekan untuk skill
-    -- check ini. Skill check tetap tampil normal dan kontrol tetap bebas.
+    -- check ini dan melepas semua input tiruan (HP + PC). Mode Normal, Perfect,
+    -- dan Instant sama-sama berhenti. Kontrol tetap bebas di tangan pemain.
     if genState.isPlayerMoving() then
-        genState.moveCancelled = true
+        if not genState.moveCancelled then
+            genState.moveCancelled = true
+            genState.releaseInputs()
+        end
         genState.busy = false
         genState.prevVisible = true
         return
@@ -7514,6 +7550,7 @@ local function setEnabled(state)
         -- Matikan saat skill check masih tampil: tekan sekali supaya pemain
         -- langsung lepas (tidak beku sampai skill check habis).
         pcall(genState.finishNow)
+        pcall(genState.releaseInputs)
     end
 end
 
