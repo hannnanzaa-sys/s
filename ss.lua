@@ -7075,6 +7075,350 @@ do
 	end
 end
 
+--[[
+    AUTO SKILL CHECK GENERATOR (engine TianHub Premium) + GANTI SUARA SKILLCHECK DBD
+    Logic Auto Skill Check TIDAK diubah. Modul suara cuma:
+      - membiarkan bunyi skillcheck saat muncul sebagai bunyi asli,
+      - me-stop + mute bunyi great asli (pas tap kena),
+      - memutar suara DBD (rbxassetid://131858408278304) pas tap kena.
+    Blok suara berdiri sendiri (do ... end), tidak memakai variabel logic Auto Skill Check.
+--]]
+
+-- ===== MODUL SUARA: pengganti suara skillcheck ke DBD =====
+do
+    local Players      = game:GetService("Players")
+    local RunService   = game:GetService("RunService")
+    local SoundService = game:GetService("SoundService")
+    local LocalPlayer  = Players.LocalPlayer
+    local PG           = LocalPlayer:WaitForChild("PlayerGui")
+
+    local DBD_ID             = "rbxassetid://131858408278304"
+    local DBD_VOLUME         = 1
+    local BLOCK_IDS          = { "87743901561619" }
+    local RETRO_WINDOW       = 0.35 -- detik ke belakang: bunyi great yang mulai sebelum sinyal tap
+    local HIT_HOLD           = 0.3  -- detik setelah tap: bunyi great yang mulai sesudah sinyal tap
+    local GREAT_AFTER_APPEAR = 0.2  -- detik setelah prompt terlihat: bunyi ID blokir baru dianggap bunyi great
+    local GUI_NAMES          = { "SkillCheckPromptGui", "SkillCheckPromptGui-con" }
+
+    local soundOn       = true
+    local skillGui      = nil
+    local promptVisible = false
+    local promptSince   = 0
+    local lastDbdAt     = 0
+    local blocked       = {}
+    local originals     = setmetatable({}, { __mode = "k" })
+    local mutedInsts    = setmetatable({}, { __mode = "k" })
+    local registry      = setmetatable({}, { __mode = "k" })
+
+    for _, id in ipairs(BLOCK_IDS) do
+        local d = tostring(id):match("%d+")
+        if d then blocked[d] = true end
+    end
+
+    local dbdPlayer = Instance.new("Sound")
+    dbdPlayer.Name = "MiniHub_DBD_Skillcheck"
+    dbdPlayer.SoundId = DBD_ID
+    dbdPlayer.Volume = DBD_VOLUME
+    dbdPlayer.Parent = SoundService
+
+    local function digits(id)
+        if type(id) ~= "string" then return "" end
+        return id:match("%d+") or ""
+    end
+
+    local function idOf(inst)
+        local ok, res = pcall(function()
+            if inst.ClassName == "Sound" then return inst.SoundId end
+            if inst.ClassName == "AudioPlayer" then return inst.Asset end
+        end)
+        if ok and res ~= nil then return tostring(res) end
+        return ""
+    end
+
+    local function markOriginal(id)
+        local d = digits(id)
+        if d == "" or d == digits(DBD_ID) then return end
+        if blocked[d] == nil then
+            blocked[d] = true
+        end
+    end
+
+    local function isDbdId(inst)
+        return digits(idOf(inst)) == digits(DBD_ID)
+    end
+
+    local function isBlockedId(inst)
+        local d = digits(idOf(inst))
+        return d ~= "" and blocked[d] ~= nil and d ~= digits(DBD_ID)
+    end
+
+    local hitUntil = 0
+
+    -- Objek suara yang jelas milik skillcheck (di dalam GUI skillcheck atau namanya mengandung skill/qte/great/perfect)
+    local function isSkillObject(inst)
+        if skillGui then
+            local ok, res = pcall(inst.IsDescendantOf, inst, skillGui)
+            if ok and res then return true end
+        end
+        local n = string.lower(inst.Name or "")
+        return (n:find("skill") or n:find("qte") or n:find("great") or n:find("perfect")) ~= nil
+    end
+
+    -- Konteks skillcheck: HANYA saat tap kena (great) DAN hanya suara milik skillcheck.
+    local function isSkillContext(inst)
+        return hitUntil > os.clock() and isSkillObject(inst)
+    end
+
+    -- Jendela bunyi great pakai ID blokir: saat tap kena, ATAU saat prompt sudah terlihat
+    -- cukup lama (jarum sudah jalan). Bunyi sebelum prompt muncul tidak kena mute.
+    local function inGreatWindow(now)
+        if hitUntil > now then return true end
+        return promptVisible and (now - promptSince) >= GREAT_AFTER_APPEAR
+    end
+
+    local function isSkillSound(inst)
+        if isDbdId(inst) then return false end
+        if isSkillContext(inst) then
+            markOriginal(idOf(inst))
+            return true
+        end
+        return false
+    end
+
+    local function playDbd()
+        if not soundOn then return end
+        local now = os.clock()
+        if (now - lastDbdAt) < 0.08 then return end
+        lastDbdAt = now
+        pcall(function()
+            dbdPlayer:Stop()
+            dbdPlayer.TimePosition = 0
+            dbdPlayer.Volume = DBD_VOLUME
+            dbdPlayer:Play()
+        end)
+    end
+
+    -- Matikan suara asli (stop + mute)
+    local function handleSound(inst, source)
+        if not soundOn then return end
+        if isDbdId(inst) then return end
+        local skill = isSkillSound(inst) or (isBlockedId(inst) and inGreatWindow(os.clock()))
+        if not skill and not mutedInsts[inst] then return end
+
+        local isNew = originals[inst] == nil
+        if isNew then
+            if inst.ClassName == "Sound" then
+                originals[inst] = { id = inst.SoundId, volume = inst.Volume }
+            else
+                local ok, vol = pcall(function() return inst.Volume end)
+                originals[inst] = { id = idOf(inst), volume = ok and vol or nil }
+            end
+        end
+        mutedInsts[inst] = true
+        pcall(function() inst:Stop() end)
+        pcall(function() inst.Volume = 0 end)
+    end
+
+    -- Penangkapan bunyi great (pas tap kena). Bunyi saat prompt muncul tidak disentuh.
+    local recentStarts = setmetatable({}, { __mode = "k" })
+    local lastPlaying  = setmetatable({}, { __mode = "k" })
+
+    local function noteStart(inst)
+        if inst ~= dbdPlayer then recentStarts[inst] = os.clock() end
+    end
+
+    local function isLooping(inst)
+        local ok, res = pcall(function()
+            if inst.ClassName == "Sound" then return inst.Looped end
+            return inst.Looping
+        end)
+        return ok and res == true
+    end
+
+    local function catchHitSounds(now)
+        for inst in pairs(recentStarts) do
+            local t = recentStarts[inst]
+            if inst ~= dbdPlayer and (now - t) <= RETRO_WINDOW then
+                recentStarts[inst] = nil
+                -- hanya suara milik skillcheck; suara lain dibiarkan
+                if isSkillObject(inst) and not isDbdId(inst) and not isLooping(inst) then
+                    handleSound(inst, "retro")
+                end
+            end
+        end
+    end
+
+    local lastHitAt = 0
+
+    -- Bunyi DBD hanya saat tap/hit skillcheck (hasil keluar), bukan saat prompt muncul.
+    local function onHitSignal(isSuccess, fromClient)
+        if not soundOn or not isSuccess then return end
+        local now = os.clock()
+        local minGap = fromClient and 0.8 or 0.15
+        if (now - lastHitAt) < minGap then return end
+        lastHitAt = now
+        hitUntil = now + HIT_HOLD
+        catchHitSounds(now)
+        playDbd()
+    end
+
+    -- Deteksi prompt skillcheck game (dua nama GUI dipakai game)
+    task.spawn(function()
+        while true do
+            local gui = nil
+            for _, gn in ipairs(GUI_NAMES) do
+                gui = PG:FindFirstChild(gn) or PG:FindFirstChild(gn, true)
+                if gui then break end
+            end
+            if gui ~= skillGui then skillGui = gui end
+            task.wait(0.5)
+        end
+    end)
+
+    RunService.RenderStepped:Connect(function()
+        local check = nil
+        if skillGui then
+            check = skillGui:FindFirstChild("Check") or skillGui:FindFirstChild("Check", true)
+        end
+        local vis = false
+        if check and check:IsA("GuiObject") then
+            vis = check.Visible and skillGui.Enabled ~= false
+        end
+        if vis and not promptVisible then promptSince = os.clock() end
+        promptVisible = vis
+    end)
+
+    -- Registri Sound/AudioPlayer untuk polling (jalan walau hook tidak tersedia)
+    local function register(inst)
+        if inst:IsA("Sound") or inst:IsA("AudioPlayer") then registry[inst] = true end
+    end
+    for _, d in ipairs(game:GetDescendants()) do register(d) end
+    game.DescendantAdded:Connect(register)
+
+    RunService.Heartbeat:Connect(function()
+        if not soundOn then return end
+        for inst in pairs(registry) do
+            if inst ~= dbdPlayer then
+                local playing = false
+                local ok = pcall(function()
+                    if inst.ClassName == "Sound" then
+                        playing = inst.Playing
+                    else
+                        playing = inst.IsPlaying
+                    end
+                end)
+                if ok and playing then
+                    if not lastPlaying[inst] then noteStart(inst) end
+                    lastPlaying[inst] = true
+                    if mutedInsts[inst] then
+                        pcall(function() inst:Stop() end)
+                        pcall(function() inst.Volume = 0 end)
+                    elseif isSkillSound(inst) or (isBlockedId(inst) and inGreatWindow(os.clock())) then
+                        handleSound(inst, "poll")
+                    end
+                else
+                    lastPlaying[inst] = false
+                end
+            end
+        end
+    end)
+
+    -- Fallback: SkillCheckResultEvent.OnClientEvent kalau hook FireServer tidak jalan
+    task.spawn(function()
+        local rs = game:FindFirstChild("ReplicatedStorage")
+        local remotes = rs and rs:FindFirstChild("Remotes")
+        local gen = remotes and remotes:FindFirstChild("Generator")
+        local resultEvent = gen and gen:FindFirstChild("SkillCheckResultEvent")
+        if not resultEvent then return end
+        resultEvent.OnClientEvent:Connect(function(okArg)
+            if soundOn then
+                if not (type(okArg) == "boolean" and okArg == false) then
+                    onHitSignal(true, true)
+                end
+            end
+        end)
+    end)
+
+    -- Hook: FireServer skillcheck (hanya membaca, tidak mengubah argumen) + Play/SoundId/Plying
+    if type(hookmetamethod) == "function" and type(newcclosure) == "function" then
+        pcall(function()
+            local oldNamecall
+            oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+                local method = getnamecallmethod()
+                if not checkcaller() and typeof(self) == "Instance" then
+                    if method == "Play" then
+                        local cls = self.ClassName
+                        if (cls == "Sound" or cls == "AudioPlayer") and soundOn then
+                            noteStart(self)
+                            handleSound(self, "play")
+                        end
+                    elseif method == "FireServer" then
+                        local rName = self.Name
+                        if rName == "SkillCheckResultEvent" or rName == "Skillcheckvalidated"
+                            or rName == "KingScourgeHit" or rName == "SkillCheckFailEvent" then
+                            local okArg = ...
+                            if type(okArg) ~= "boolean" then okArg = true end
+                            if rName == "SkillCheckFailEvent" then
+                                local sc = SharedEnv and SharedEnv.HanxGenSkillSC
+                                local st = sc and sc.State
+                                okArg = (st and st.Enabled and st.Mode == "Instant") and true or false
+                            end
+                            onHitSignal(okArg, false)
+                        end
+                    end
+                end
+                return oldNamecall(self, ...)
+            end))
+        end)
+
+        pcall(function()
+            local oldNewIndex
+            oldNewIndex = hookmetamethod(game, "__newindex", newcclosure(function(self, key, value)
+                if not checkcaller() and soundOn and typeof(self) == "Instance" then
+                    local cls = self.ClassName
+                    if cls == "Sound" then
+                        if key == "SoundId" then
+                            local d = digits(value)
+                            if d ~= "" and d ~= digits(DBD_ID) then
+                                if (blocked[d] ~= nil and inGreatWindow(os.clock())) or isSkillContext(self) then
+                                    markOriginal(value)
+                                    if originals[self] == nil then
+                                        originals[self] = { id = tostring(value), volume = self.Volume }
+                                    end
+                                    mutedInsts[self] = true
+                                    pcall(function() oldNewIndex(self, "Volume", 0) end)
+                                end
+                            end
+                        elseif key == "Playing" and value == true then
+                            noteStart(self)
+                            handleSound(self, "play")
+                        end
+                    elseif cls == "AudioPlayer" then
+                        if key == "Playing" and value == true then
+                            noteStart(self)
+                            handleSound(self, "play")
+                        elseif key == "Asset" or key == "AssetId" then
+                            local d = digits(value)
+                            if d ~= "" and d ~= digits(DBD_ID) then
+                                if (blocked[d] ~= nil and inGreatWindow(os.clock())) or isSkillContext(self) then
+                                    markOriginal(value)
+                                    if originals[self] == nil then
+                                        local ok, vol = pcall(function() return self.Volume end)
+                                        originals[self] = { id = tostring(value), volume = ok and vol or nil }
+                                    end
+                                    mutedInsts[self] = true
+                                    pcall(function() oldNewIndex(self, "Volume", 0) end)
+                                end
+                            end
+                        end
+                    end
+                end
+                return oldNewIndex(self, key, value)
+            end))
+        end)
+    end
+end
+
 -- ===== AUTO SKILL CHECK GENERATOR (engine TianHub Premium) =====
 -- Mode: Legit | Instant (engine dari TianHub). Toggle, mode, dan speed lewat kartu hub; state disimpan di FeatureState.
 do
@@ -7458,6 +7802,7 @@ getgenv().HanxGenSkill_SetMode = setMode
 	end
 	SharedEnv.HanxGenSkillStop = stopGenSkill
 end
+
 
 -- ===== AUTO PALLET (engine TianHub) =====
 -- Killer masuk area pallet (dan beneran mendekat, bukan fake) -> pallet langsung di-drop lewat remote.
