@@ -7359,6 +7359,107 @@ do
 		end)
 	end
 
+-- ===== AUTO RE-INTERACT (balikin hold generator otomatis kalau kepaksa gerak) =====
+-- Masalah: ProximityPrompt generator itu range-nya dicek server tiap frame
+-- selama hold -- begitu lo gerak keluar MaxActivationDistance, server sendiri
+-- yang motong hold (PromptButtonHoldEnded), independen dari skillcheck script,
+-- jadi gak bisa "dipaksa jalan" dari sisi client. Yang BISA dibantu: begitu lo
+-- balik deket lagi, otomatis mulai nge-hold ulang sendiri tanpa lo pencet lagi.
+do
+	local ProximityPromptService = game:GetService("ProximityPromptService")
+	local VIM = nil
+	pcall(function() VIM = game:GetService("VirtualInputManager") end)
+
+	local ReAuto = {
+		Enabled = FeatureState.AutoReinteractEnable == true,
+	}
+	local lastPrompt = nil
+	local watching = false
+	local heldKey = nil
+
+	local function getPromptAnchorPos(prompt)
+		local ok, pos = pcall(function()
+			local parent = prompt.Parent
+			if parent:IsA("BasePart") then return parent.Position end
+			if parent.PrimaryPart then return parent.PrimaryPart.Position end
+			for _, d in ipairs(parent:GetDescendants()) do
+				if d:IsA("BasePart") then return d.Position end
+			end
+			return nil
+		end)
+		return ok and pos or nil
+	end
+
+	local function releaseHeldKey()
+		if VIM and heldKey then
+			pcall(function() VIM:SendKeyEvent(false, heldKey, false, game) end)
+		end
+		heldKey = nil
+	end
+
+	local function watchAndRehold(prompt)
+		watching = true
+		task.spawn(function()
+			local t0 = tick()
+			while ReAuto.Enabled and watching and (tick() - t0) < 8 do
+				task.wait(0.1)
+				if not prompt or not prompt.Parent then watching = false break end
+
+				local char = LocalPlayer and LocalPlayer.Character
+				local hrp = char and char:FindFirstChild("HumanoidRootPart")
+				local anchorPos = getPromptAnchorPos(prompt)
+				if hrp and anchorPos then
+					local dist = (hrp.Position - anchorPos).Magnitude
+					local maxDist = (prompt.MaxActivationDistance or 10) - 0.5
+					if dist <= maxDist then
+						-- balik deket lagi -- mulai hold ulang pake keybind asli prompt-nya
+						local key = prompt.KeyboardKeyCode
+						if VIM and key and key ~= Enum.KeyCode.Unknown then
+							releaseHeldKey()
+							heldKey = key
+							pcall(function() VIM:SendKeyEvent(true, key, false, game) end)
+						end
+						watching = false
+					end
+				end
+			end
+			watching = false
+		end)
+	end
+
+	pcall(function()
+		ProximityPromptService.PromptButtonHoldBegan:Connect(function(prompt, plr)
+			if plr ~= LocalPlayer then return end
+			lastPrompt = prompt
+			watching = false
+			releaseHeldKey() -- hold beneran udah mulai -- lepas key simulasi yg td nungguin
+		end)
+
+		ProximityPromptService.PromptButtonHoldEnded:Connect(function(prompt, plr)
+			if plr ~= LocalPlayer then return end
+			if not ReAuto.Enabled then return end
+			if prompt ~= lastPrompt then return end
+			watchAndRehold(prompt)
+		end)
+
+		ProximityPromptService.PromptTriggered:Connect(function(prompt, plr)
+			if plr ~= LocalPlayer then return end
+			watching = false
+			releaseHeldKey() -- selesai (repair/skillcheck kelar) -- pastiin gak ada sisa key ketahan
+			if prompt == lastPrompt then lastPrompt = nil end
+		end)
+	end)
+
+	getgenv().HanxAutoReinteract_SetEnabled = function(v)
+		ReAuto.Enabled = v and true or false
+		FeatureState.AutoReinteractEnable = ReAuto.Enabled
+		if not ReAuto.Enabled then
+			watching = false
+			releaseHeldKey()
+		end
+	end
+end
+
 	-- Hook khusus SkillCheckFailEvent/SkillCheckResultEvent/Skillcheckvalidated:
 	-- cuma aktif saat Auto Generator ON, dan cuma untuk remote ini — remote lain
 	-- (parry, TOF, dll) lewat tanpa disentuh.
