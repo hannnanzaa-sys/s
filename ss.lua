@@ -7276,18 +7276,6 @@ do
 			-- gak nge-block pemanggil (RenderStepped / loop 0.005s), jadi gak numpuk delay.
 			local btn = getCheckButton();
 			if (btn and btn:IsA("GuiObject") and btn.Visible) then
-				local p, sz = btn.AbsolutePosition, btn.AbsoluteSize;
-				local ins = game:GetService("GuiService"):GetGuiInset();
-				local x, y = p.X + sz.X / 2 + ins.X, p.Y + sz.Y / 2 + ins.Y;
-				if VirtualInputManager then
-					task.spawn(function()
-						pcall(function()
-							VirtualInputManager:SendTouchEvent(8822, Enum.UserInputState.Begin.Value, x, y);
-							task.wait(0.01);
-							VirtualInputManager:SendTouchEvent(8822, Enum.UserInputState.End.Value, x, y);
-						end);
-					end);
-				end
 				if btn:IsA("GuiButton") then
 					pcall(function() btn:Activate(); end);
 					if (typeof(firesignal) == "function") then
@@ -7295,8 +7283,13 @@ do
 					end
 				end
 			end
-			-- Jalur PC: Space. Aman kalau VirtualInputManager tidak tersedia.
-			if VirtualInputManager then
+			-- Fix kamera HP: dulu ada SendTouchEvent palsu ke posisi tombol check.
+			-- Sentuhan palsu itu kadang nyangkut di sistem sentuh HP, jadi setelah
+			-- generator selesai layar tidak bisa digeser. Sekarang HP cukup lewat
+			-- tombol check di atas.
+			-- Jalur PC: Space. Hanya kalau ada keyboard (bukan HP).
+			local pcKeyboard = not UserInputService.TouchEnabled or UserInputService.KeyboardEnabled;
+			if pcKeyboard and VirtualInputManager then
 				task.spawn(function()
 					pcall(function()
 						VirtualInputManager:SendKeyEvent(true, Enum.KeyCode.Space, false, game);
@@ -7356,11 +7349,6 @@ do
 			end
 			Line.Rotation = (tonumber(Goal.Rotation) or 0) + 109;
 			TriggerAction();
-			task.delay(0.05, function()
-				if Check then
-					Check.Visible = false;
-				end
-			end);
 		end
 
 		local function InstantScourge()
@@ -7375,11 +7363,6 @@ do
 			end
 			Line.Rotation = (tonumber(Goal.Rotation) or 0) + 109;
 			TriggerAction();
-			task.delay(0.05, function()
-				if Check then
-					Check.Visible = false;
-				end
-			end);
 			ScourgeRound += 1;
 		end
 
