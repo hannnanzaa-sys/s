@@ -14116,6 +14116,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	}, progressTrack)
 	corner(progressKnob, 99)
 	stroke(progressKnob, musicPal.Violet, 1, 0.15)
+	local seekKnobScale = make("UIScale", { Scale = 1 }, progressKnob)
 	local curTimeLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(14, 234),
@@ -14243,6 +14244,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	}, volTrack)
 	corner(volKnob, 99)
 	stroke(volKnob, musicPal.Violet, 1, 0.1)
+	local volKnobScale = make("UIScale", { Scale = 1 }, volKnob)
 	local volVal = make("TextLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0.5),
@@ -14263,6 +14265,8 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	local trackSig = ""
 	local filterText = ""
 	local layoutCompact = false
+	local waveBoxMax = 24
+	local musicChips = {}
 	local titleBasePos = UDim2.fromOffset(12, 150)
 	local artistBasePos = UDim2.fromOffset(12, 170)
 
@@ -14360,7 +14364,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Size = UDim2.fromOffset(18, 18),
 		Visible = false,
 	}, searchWrap)
-	addIcon(searchClear, "x", 10, musicPal.Dim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local searchClearIcon = addIcon(searchClear, "x", 10, musicPal.Dim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
 	local listFrame = make("Frame", {
 		Name = "MusicTracks",
@@ -14448,6 +14452,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		lbl:SetAttribute("HanxBase", labelText)
 		lbl:SetAttribute("HanxShown", labelText)
 		local chipScale = make("UIScale", { Scale = 1 }, chip)
+		table.insert(musicChips, { chip = chip, lbl = lbl, ic = ic, base = labelText })
 		local st = (getState() == true)
 		local function draw()
 			chip.BackgroundColor3 = st and Color3.fromRGB(82, 54, 152) or musicPal.Card
@@ -14554,6 +14559,10 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	corner(addBtn, 9)
 	stroke(addBtn, musicPal.Lilac, 1, 0.4)
 	addIcon(addBtn, "plus", 13, musicPal.Deep, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local addBtnScale = make("UIScale", { Scale = 1 }, addBtn)
+	trackConn(addBtn.MouseButton1Down:Connect(function() tween(addBtnScale, { Scale = 0.88 }, 0.06) end))
+	trackConn(addBtn.MouseButton1Up:Connect(function() tween(addBtnScale, { Scale = 1.06 }, 0.14, Enum.EasingStyle.Back) end))
+	trackConn(addBtn.MouseLeave:Connect(function() tween(addBtnScale, { Scale = 1 }, 0.14) end))
 	local addClose = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = musicPal.Card,
@@ -14661,7 +14670,8 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			local refIdx = tr.Ref or i
 			local grp = tostring(tr.Group or "DJ")
 			local isCustom = tr.CustomIndex ~= nil
-			local rightPad = isCustom and 30 or 8
+			local comp = layoutCompact == true
+			local rightPad = isCustom and (comp and 42 or 30) or (comp and 8 or 8)
 			local by = (i - 1) * (rowH + rowGap)
 			local b = make("TextButton", {
 				AutoButtonColor = false,
@@ -14684,35 +14694,41 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 				Visible = false,
 			}, b)
 			corner(activeBar, 99)
+			local tilePx = comp and 42 or 30
 			local tile = make("Frame", {
 				BackgroundColor3 = musicPal.VioletDeep,
 				BorderSizePixel = 0,
-				Position = UDim2.fromOffset(10, math.floor((rowH - 30) / 2)),
-				Size = UDim2.fromOffset(30, 30),
+				Position = UDim2.fromOffset(comp and 12 or 10, math.floor((rowH - tilePx) / 2)),
+				Size = UDim2.fromOffset(tilePx, tilePx),
 			}, b)
-			corner(tile, 9)
+			corner(tile, comp and 12 or 9)
 			luxFill(tile, Color3.fromRGB(112, 78, 206), Color3.fromRGB(34, 19, 66), 130)
 			stroke(tile, musicPal.Violet, 1, 0.55)
-			addIcon(tile, "music", 14, musicPal.Lilac, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-			local textW = -(48 + 96 + rightPad)
+			addIcon(tile, "music", comp and 19 or 14, musicPal.Lilac, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+			local tx = comp and 64 or 48
+			local textW = -(tx + (comp and 108 or 96) + rightPad)
+			local rowTitleY = comp and 10 or (math.floor(rowH / 2) - 14)
+			local rowTitleH = comp and 20 or 16
+			local rowSubY = comp and 34 or (math.floor(rowH / 2) + 2)
+			local rowSubH = comp and 15 or 12
 			local rowTitle = make("TextLabel", {
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(48, math.floor(rowH / 2) - 14),
-				Size = UDim2.new(1, textW, 0, 16),
+				Position = UDim2.fromOffset(tx, rowTitleY),
+				Size = UDim2.new(1, textW, 0, rowTitleH),
 				Text = tostring(tr.Name),
 				TextColor3 = musicPal.Soft,
-				TextSize = fsz(9.2),
+				TextSize = fsz(comp and 12.4 or 9.2),
 				Font = Enum.Font.GothamBold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, b)
 			local rowSub = make("TextLabel", {
 				BackgroundTransparency = 1,
-				Position = UDim2.fromOffset(48, math.floor(rowH / 2) + 2),
-				Size = UDim2.new(1, textW, 0, 12),
+				Position = UDim2.fromOffset(tx, rowSubY),
+				Size = UDim2.new(1, textW, 0, rowSubH),
 				Text = grp,
 				TextColor3 = musicPal.Dim,
-				TextSize = fsz(7.4),
+				TextSize = fsz(comp and 9.8 or 7.4),
 				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
@@ -14721,7 +14737,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 				BackgroundTransparency = 1,
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -(rightPad + 20), 0.5, 0),
-				Size = UDim2.fromOffset(16, 14),
+				Size = UDim2.fromOffset(comp and 24 or 16, comp and 20 or 14),
 				Visible = false,
 			}, b)
 			local eqBars = {}
@@ -14731,18 +14747,18 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 					BorderSizePixel = 0,
 					AnchorPoint = Vector2.new(0, 0.5),
 					Position = UDim2.new((j - 1) / 3, 0, 0.5, 0),
-					Size = UDim2.fromOffset(3, 5),
+					Size = UDim2.fromOffset(comp and 4 or 3, 5),
 				}, eq)
 				corner(eqBars[j], 99)
 			end
 			local tag = make("TextLabel", {
 				BackgroundTransparency = 1,
 				AnchorPoint = Vector2.new(1, 0.5),
-				Position = UDim2.new(1, -(rightPad + 40), 0.5, 0),
-				Size = UDim2.fromOffset(50, 12),
+				Position = UDim2.new(1, -(rightPad + (comp and 46 or 40)), 0.5, 0),
+				Size = UDim2.fromOffset(comp and 60 or 50, comp and 14 or 12),
 				Text = "",
 				TextColor3 = musicPal.Lilac,
-				TextSize = fsz(7),
+				TextSize = fsz(comp and 8.6 or 7),
 				Font = Enum.Font.GothamBold,
 				TextXAlignment = Enum.TextXAlignment.Right,
 				TextTruncate = Enum.TextTruncate.AtEnd,
@@ -14754,9 +14770,13 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 				isActive = false, isCustom = isCustom, scale = rowScale,
 			}
 			trackBtns[i] = row
-			task.delay((i - 1) * 0.035, function()
+			b.Position = UDim2.fromOffset(22, by)
+			b.BackgroundTransparency = 0.75
+			rowScale.Scale = 0.96
+			task.delay((i - 1) * 0.05, function()
 				if b and b.Parent then
-					tween(b, { Position = UDim2.fromOffset(0, by), BackgroundTransparency = 0 }, 0.24)
+					tween(b, { Position = UDim2.fromOffset(0, by), BackgroundTransparency = comp and 0.8 or 0 }, 0.32, Enum.EasingStyle.Quint)
+					tween(rowScale, { Scale = 1 }, 0.32, Enum.EasingStyle.Back)
 				end
 			end)
 			trackRowConn(b.MouseButton1Click:Connect(function()
@@ -14787,10 +14807,10 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 					BackgroundTransparency = 1,
 					Text = "",
 					AnchorPoint = Vector2.new(1, 0.5),
-					Position = UDim2.new(1, -2, 0.5, 0),
-					Size = UDim2.fromOffset(24, 24),
+					Position = UDim2.new(1, comp and -4 or -2, 0.5, 0),
+					Size = UDim2.fromOffset(comp and 36 or 24, comp and 36 or 24),
 				}, b)
-				addIcon(del, "x", 11, musicPal.Dim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+				addIcon(del, "x", comp and 15 or 11, musicPal.Dim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 				local cidx = tr.CustomIndex
 				trackRowConn(del.MouseButton1Click:Connect(function()
 					local nl = {}
@@ -14818,10 +14838,19 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	trackConn(volBar.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 			volDragging = true
+			tween(volKnobScale, { Scale = 1.5 }, 0.1, Enum.EasingStyle.Back)
 			volFromX(inp.Position.X)
 		end
 	end))
 
+	trackConn(searchBox.Focused:Connect(function()
+		tween(searchStroke, { Transparency = 0.05, Color = musicPal.Violet }, 0.18)
+	tween(searchWrap, { BackgroundTransparency = 0 }, 0.18)
+	end))
+	trackConn(searchBox.FocusLost:Connect(function()
+		tween(searchStroke, { Transparency = 0.25, Color = musicPal.CardHi }, 0.22)
+	tween(searchWrap, { BackgroundTransparency = 0.15 }, 0.22)
+	end))
 	trackConn(searchBox:GetPropertyChangedSignal("Text"):Connect(function()
 		local raw = safeToString(searchBox.Text, "")
 		filterText = string.lower((string.match(raw, "^%s*(.-)%s*$") or ""))
@@ -14873,7 +14902,8 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			else
 				hh = 0.10 + 0.08 * (0.5 + 0.5 * math.sin(i * 0.8))
 			end
-			local px = safeClamp(math.floor(hh * 22 + 0.5), 2, 22)
+			local maxPx = (waveBoxMax and waveBoxMax >= 28) and 30 or 22
+			local px = safeClamp(math.floor(hh * maxPx + 0.5), 2, maxPx)
 			b.Size = UDim2.new(1 / n, -2.5, 0, px)
 			if (i - 0.5) / n <= ratio then
 				b.BackgroundColor3 = musicPal.Violet
@@ -14903,6 +14933,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	trackConn(seekHit.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 			seekDragging = true
+			tween(seekKnobScale, { Scale = 1.5 }, 0.1, Enum.EasingStyle.Back)
 			seekFromX(inp.Position.X)
 		end
 	end))
@@ -14910,60 +14941,109 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	-- ===== LAYOUT RESPONSIVE =====
 	local function layoutNow(cardW, D, topPad)
 		topPad = topPad or 10
-		statusPill.Position = UDim2.fromOffset(12, topPad)
-		idBadge.Position = UDim2.new(1, -12, 0, topPad)
-		local y = topPad + 22
+		local comp = layoutCompact == true
+		local padX = comp and 14 or 12
+		local ctrlPlay = comp and 58 or 42
+		local ctrlSide = comp and 46 or 32
+		local ctrlGap = comp and 74 or 58
+		local pillH = comp and 24 or 18
+		statusPill.Position = UDim2.fromOffset(padX, topPad)
+		statusPill.Size = UDim2.fromOffset(comp and 120 or 100, pillH)
+		statusDot.Position = UDim2.new(0, comp and 11 or 9, 0.5, 0)
+		statusDot.Size = UDim2.fromOffset(comp and 6 or 5, comp and 6 or 5)
+		statusLbl.Position = UDim2.fromOffset(comp and 23 or 18, 0)
+		statusLbl.Size = UDim2.new(1, comp and -27 or -22, 1, 0)
+		statusLbl.TextSize = fsz(comp and 9.8 or 7.6)
+		idBadge.Position = UDim2.new(1, -padX, 0, topPad)
+		idBadge.Size = UDim2.fromOffset(comp and 88 or 66, pillH)
+		local y = topPad + pillH + (comp and 10 or 4)
 		local artX = math.floor((cardW - D) / 2)
-		artGlow.Position = UDim2.fromOffset(artX - 8, y - 8)
-		artGlow.Size = UDim2.fromOffset(D + 16, D + 16)
+		local glowPad = comp and 10 or 8
+		artGlow.Position = UDim2.fromOffset(artX - glowPad, y - glowPad)
+		artGlow.Size = UDim2.fromOffset(D + glowPad * 2, D + glowPad * 2)
 		artSpin.Position = UDim2.fromOffset(artX, y)
 		artSpin.Size = UDim2.fromOffset(D, D)
-		y = y + D + 10
-		titleBasePos = UDim2.new(0, 12, 0, y)
+		y = y + D + (comp and 12 or 10)
+		local titleH = comp and 26 or 20
+		local artistH = comp and 15 or 12
+		titleBasePos = UDim2.new(0, padX, 0, y)
 		titleLbl.Position = titleBasePos
-		titleLbl.Size = UDim2.new(1, -24, 0, 20)
-		artistBasePos = UDim2.new(0, 12, 0, y + 20)
+		titleLbl.Size = UDim2.new(1, -padX * 2, 0, titleH)
+		titleLbl.TextSize = fsz(comp and 16.5 or 13.5)
+		artistBasePos = UDim2.new(0, padX, 0, y + titleH)
 		artistLbl.Position = artistBasePos
-		artistLbl.Size = UDim2.new(1, -24, 0, 12)
-		y = y + 20 + 12 + 8
-		waveBox.Position = UDim2.fromOffset(16, y)
-		waveBox.Size = UDim2.new(1, -32, 0, 24)
-		y = y + 24 + 8
-		seekHit.Position = UDim2.fromOffset(16, y)
-		seekHit.Size = UDim2.new(1, -32, 0, 14)
-		y = y + 18
-		curTimeLbl.Position = UDim2.fromOffset(16, y)
-		durTimeLbl.Position = UDim2.new(1, -16, 0, y)
-		y = y + 12 + 8
-		local cy = y + 21
+		artistLbl.Size = UDim2.new(1, -padX * 2, 0, artistH)
+		artistLbl.TextSize = fsz(comp and 10.4 or 8.2)
+		y = y + titleH + artistH + (comp and 9 or 8)
+		local waveH = comp and 32 or 24
+		waveBoxMax = waveH
+		waveBox.Position = UDim2.fromOffset(comp and 18 or 16, y)
+		waveBox.Size = UDim2.new(1, comp and -36 or -32, 0, waveH)
+		y = y + waveH + (comp and 8 or 8)
+		local seekH = comp and 24 or 14
+		seekHit.Position = UDim2.fromOffset(comp and 18 or 16, y)
+		seekHit.Size = UDim2.new(1, comp and -36 or -32, 0, seekH)
+		progressTrack.Size = UDim2.new(1, 0, 0, comp and 5 or 3)
+		progressKnob.Size = UDim2.fromOffset(comp and 15 or 11, comp and 15 or 11)
+		if comp then progressKnob.Visible = true end
+		y = y + seekH + (comp and 2 or 0)
+		local timeH = comp and 17 or 12
+		curTimeLbl.Position = UDim2.fromOffset(comp and 18 or 16, y)
+		curTimeLbl.Size = UDim2.fromOffset(comp and 80 or 64, timeH)
+		curTimeLbl.TextSize = fsz(comp and 10.4 or 8)
+		durTimeLbl.Position = UDim2.new(1, -(comp and 18 or 16), 0, y)
+		durTimeLbl.Size = UDim2.fromOffset(comp and 80 or 64, timeH)
+		durTimeLbl.TextSize = fsz(comp and 10.4 or 8)
+		y = y + timeH + (comp and 10 or 8)
+		local cy = y + ctrlPlay / 2
 		playGlow.Position = UDim2.new(0.5, 0, 0, cy)
+		playGlow.Size = UDim2.fromOffset(ctrlPlay + 20, ctrlPlay + 20)
 		loadingRing.Position = UDim2.new(0.5, 0, 0, cy)
 		playBtn.Position = UDim2.new(0.5, 0, 0, cy)
-		prevBtn.Position = UDim2.new(0.5, -58, 0, cy)
-		nextBtn.Position = UDim2.new(0.5, 58, 0, cy)
-		y = y + 42 + 8
-		local vy = y + 9
-		volIcon.Position = UDim2.new(0, 16, 0, vy)
-		volBar.Position = UDim2.new(0, 40, 0, vy)
-		volBar.Size = UDim2.new(1, -96, 0, 18)
-		volVal.Position = UDim2.new(1, -14, 0, vy)
-		volVal.Size = UDim2.fromOffset(36, 16)
-		return vy + 9 + 10
+		playBtn.Size = UDim2.fromOffset(ctrlPlay, ctrlPlay)
+		prevBtn.Position = UDim2.new(0.5, -ctrlGap, 0, cy)
+		prevBtn.Size = UDim2.fromOffset(ctrlSide, ctrlSide)
+		nextBtn.Position = UDim2.new(0.5, ctrlGap, 0, cy)
+		nextBtn.Size = UDim2.fromOffset(ctrlSide, ctrlSide)
+		local ctrlIcon = math.floor(ctrlPlay * 0.44)
+		pcall(function() setIconGlyph(playIcon, "play", comp and 24 or ctrlIcon, musicPal.Deep) end)
+		pcall(function() setIconGlyph(prevIcon, "skip-back", comp and 18 or 13, musicPal.Lilac) end)
+		pcall(function() setIconGlyph(nextIcon, "skip-forward", comp and 18 or 13, musicPal.Lilac) end)
+		y = cy + ctrlPlay / 2 + (comp and 12 or 8)
+		local volH = comp and 28 or 18
+		local vy = y + volH / 2
+		volIcon.Position = UDim2.new(0, comp and 18 or 16, 0, vy)
+		volBar.Position = UDim2.new(0, comp and 46 or 40, 0, vy)
+		volBar.Size = UDim2.new(1, comp and -116 or -96, 0, volH)
+		volTrack.Size = UDim2.new(1, 0, 0, comp and 6 or 5)
+		volKnob.Size = UDim2.fromOffset(comp and 17 or 12, comp and 17 or 12)
+		volVal.Position = UDim2.new(1, -(comp and 16 or 14), 0, vy)
+		volVal.Size = UDim2.fromOffset(comp and 46 or 36, comp and 18 or 16)
+		volVal.TextSize = fsz(comp and 10.4 or 8.2)
+		return vy + volH / 2 + (comp and 10 or 10)
 	end
 
 	local function layoutPlay(cardW, cardH)
-		local listY = 94
-		local footerH = 30
+		local comp = layoutCompact == true
+		local listY = comp and 134 or 94
+		local footerH = comp and 44 or 30
 		local footerY = cardH - footerH - 12
 		local listH = footerY - listY - 4
-		listFrame.Position = UDim2.fromOffset(12, listY)
-		listFrame.Size = UDim2.new(1, -24, 0, listH)
+		listFrame.Position = UDim2.fromOffset(comp and 14 or 12, listY)
+		listFrame.Size = UDim2.new(1, comp and -28 or -24, 0, listH)
 		footer.Position = UDim2.new(0, 0, 0, footerY)
 		footer.Size = UDim2.new(1, 0, 0, footerH)
-		local baseX = math.max(12, math.floor((cardW - 114) / 2))
+		local bw = comp and 40 or 24
+		local lblW = comp and 64 or 54
+		local totalW = bw * 2 + lblW + (comp and 10 or 6)
+		local baseX = math.max(12, math.floor((cardW - totalW) / 2))
 		prevPageBtn.Position = UDim2.new(0, baseX, 0.5, 0)
-		pageLbl.Position = UDim2.new(0, baseX + 30, 0.5, 0)
-		nextPageBtn.Position = UDim2.new(0, baseX + 90, 0.5, 0)
+		prevPageBtn.Size = UDim2.fromOffset(bw, comp and 36 or 22)
+		pageLbl.Position = UDim2.new(0, baseX + bw + 2, 0.5, 0)
+		pageLbl.Size = UDim2.fromOffset(lblW, comp and 20 or 16)
+		pageLbl.TextSize = fsz(comp and 11 or 8.2)
+		nextPageBtn.Position = UDim2.new(0, baseX + bw + lblW + (comp and 6 or 4), 0.5, 0)
+		nextPageBtn.Size = UDim2.fromOffset(bw, comp and 36 or 22)
 		return math.max(1, math.floor((listH + rowGap) / (rowH + rowGap)))
 	end
 
@@ -14989,10 +15069,44 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		local padOuter = 10
 		local innerW = w - padOuter * 2
 		if wantCompact then
-			rowH, rowGap = 50, 8
+			rowH, rowGap = 66, 10
 			pageSize = 4
-			local nowH = layoutNow(innerW, 92)
-			local playH = 94 + (pageSize * (rowH + rowGap) - rowGap) + 4 + 42
+			-- Header playlist & tombol lebih besar untuk jari
+			plTitle.Position = UDim2.fromOffset(14, 12)
+			plTitle.Size = UDim2.new(1, -170, 0, 20)
+			plTitle.TextSize = fsz(14.5)
+			plCount.Position = UDim2.new(1, -88, 0, 16)
+			plCount.Size = UDim2.fromOffset(120, 14)
+			plCount.TextSize = fsz(9.6)
+			addToggle.Position = UDim2.new(1, -12, 0, 26)
+			addToggle.Size = UDim2.fromOffset(42, 42)
+			pcall(function() setIconGlyph(addToggleIcon, addOpen and "x" or "plus", 18, addOpen and musicPal.Gold or musicPal.Lilac) end)
+			searchWrap.Position = UDim2.fromOffset(14, 52)
+			searchWrap.Size = UDim2.new(1, -28, 0, 38)
+			searchBox.Position = UDim2.new(0, 34, 0, 0)
+			searchBox.Size = UDim2.new(1, -68, 1, 0)
+			searchBox.TextSize = fsz(12)
+			searchBox.PlaceholderText = trText("Search song or genre...")
+			searchClear.Position = UDim2.new(1, -8, 0.5, 0)
+			searchClear.Size = UDim2.fromOffset(32, 32)
+			pcall(function() setIconGlyph(searchClearIcon, "x", 14, musicPal.Dim) end)
+			for i, c in ipairs(musicChips) do
+				c.chip.Position = UDim2.new((i - 1) / 3, i == 1 and 12 or (i == 2 and 4 or -4), 0, 98)
+				c.chip.Size = UDim2.new(1 / 3, -8, 0, 30)
+				c.lbl.Position = UDim2.new(0, 27, 0.5, 0)
+				c.lbl.Size = UDim2.new(1, -31, 0, 16)
+				c.lbl.TextSize = fsz(9.4)
+			end
+			addSheet.Size = UDim2.new(1, -16, 0, 58)
+			idBox.Size = UDim2.new(0.55, -54, 0, 42)
+			idBox.TextSize = fsz(12)
+			nameBox.Size = UDim2.new(0.45, -54, 0, 42)
+			nameBox.TextSize = fsz(12)
+			addBtn.Size = UDim2.fromOffset(40, 42)
+			addClose.Size = UDim2.fromOffset(40, 42)
+			local nowH = layoutNow(innerW, 114)
+			local footerH = 44
+			local playH = 134 + (pageSize * (rowH + rowGap) - rowGap) + 4 + footerH + 12
 			local totalH = padOuter * 2 + nowH + 12 + playH
 			canvas.Size = UDim2.new(1, 0, 0, totalH)
 			bgCard.Size = UDim2.new(1, 0, 0, totalH)
@@ -15001,9 +15115,41 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			nowCard.Size = UDim2.new(0, innerW, 0, nowH)
 			playCard.Position = UDim2.fromOffset(padOuter, padOuter + nowH + 12)
 			playCard.Size = UDim2.new(0, innerW, 0, playH)
-			layoutNow(innerW, 92)
+			layoutNow(innerW, 114)
 			layoutPlay(innerW, playH)
 		else
+			-- Balikkan ukuran desktop
+			plTitle.Position = UDim2.fromOffset(14, 10)
+			plTitle.Size = UDim2.new(1, -110, 0, 15)
+			plTitle.TextSize = fsz(11)
+			plCount.Position = UDim2.new(1, -48, 0, 12)
+			plCount.Size = UDim2.fromOffset(150, 12)
+			plCount.TextSize = fsz(7.8)
+			addToggle.Position = UDim2.new(1, -12, 0, 18)
+			addToggle.Size = UDim2.fromOffset(26, 22)
+			pcall(function() setIconGlyph(addToggleIcon, addOpen and "x" or "plus", 12, addOpen and musicPal.Gold or musicPal.Lilac) end)
+			searchWrap.Position = UDim2.fromOffset(12, 32)
+			searchWrap.Size = UDim2.new(1, -24, 0, 26)
+			searchBox.Position = UDim2.new(0, 25, 0, 0)
+			searchBox.Size = UDim2.new(1, -48, 1, 0)
+			searchBox.TextSize = fsz(8.6)
+			searchClear.Position = UDim2.new(1, -6, 0.5, 0)
+			searchClear.Size = UDim2.fromOffset(18, 18)
+			pcall(function() setIconGlyph(searchClearIcon, "x", 10, musicPal.Dim) end)
+			for i, c in ipairs(musicChips) do
+				c.chip.Position = UDim2.new((i - 1) / 3, i == 1 and 12 or (i == 2 and 4 or -4), 0, 64)
+				c.chip.Size = UDim2.new(1 / 3, -8, 0, 24)
+				c.lbl.Position = UDim2.new(0, 25, 0.5, 0)
+				c.lbl.Size = UDim2.new(1, -29, 0, 12)
+				c.lbl.TextSize = fsz(7.6)
+			end
+			addSheet.Size = UDim2.new(1, -16, 0, 46)
+			idBox.Size = UDim2.new(0.55, -45, 0, 30)
+			idBox.TextSize = fsz(8.4)
+			nameBox.Size = UDim2.new(0.45, -45, 0, 30)
+			nameBox.TextSize = fsz(8.4)
+			addBtn.Size = UDim2.fromOffset(28, 30)
+			addClose.Size = UDim2.fromOffset(28, 30)
 			rowH, rowGap = 44, 6
 			local cardH = h - padOuter * 2
 			local leftW = math.floor((w - padOuter * 3) * 0.42)
@@ -15211,6 +15357,8 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			return
 		end
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+			if volDragging then tween(volKnobScale, { Scale = 1 }, 0.18, Enum.EasingStyle.Back) end
+			if seekDragging then tween(seekKnobScale, { Scale = 1 }, 0.18, Enum.EasingStyle.Back) end
 			volDragging = false
 			seekDragging = false
 		end
