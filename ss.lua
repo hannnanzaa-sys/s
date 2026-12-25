@@ -12118,9 +12118,14 @@ local function createGenProgressLabel(corePart)
 	lbl.TextStrokeColor3 = Color3.fromRGB(2, 10, 20)
 	lbl.TextStrokeTransparency = 0.35
 	lbl.TextSize = 12
+	lbl.TextScaled = true
 	lbl.Font = Enum.Font.GothamBlack
 	lbl.ZIndex = 4
 	lbl.Parent = bar
+	local lblSize = Instance.new("UITextSizeConstraint")
+	lblSize.MaxTextSize = 12
+	lblSize.MinTextSize = 6
+	lblSize.Parent = lbl
 
 	return {
 		gui = gui,
@@ -12139,6 +12144,8 @@ local function createGenProgressLabel(corePart)
 		lastText = "",
 		phase = 0,
 		pulse = 0,
+		corePart = corePart,
+		lastScale = -1,
 	}
 end
 
@@ -12153,6 +12160,17 @@ local function updateGeneratorLabels(dt)
 			data[genObj] = nil
 			if HanxFullVisuals.GenLabels[genObj] == gui then HanxFullVisuals.GenLabels[genObj] = nil end
 		else
+			-- Skala ikut jarak: makin jauh makin kecil supaya layar tidak penuh.
+			local part = st.corePart or gui.Adornee
+			local cam = workspace.CurrentCamera
+			if cam and part and part.Position then
+				local dist = (cam.CFrame.Position - part.Position).Magnitude
+				local sc = math.clamp(26 / math.max(dist, 14), 0.36, 1.0)
+				if st.lastScale < 0 or math.abs(sc - st.lastScale) >= 0.02 then
+					st.lastScale = sc
+					gui.Size = UDim2.fromOffset(math.floor(148 * sc + 0.5), math.floor(26 * sc + 0.5))
+				end
+			end
 			if not st.failed then
 				local target = st.target
 				if math.abs(target - st.shown) < 0.12 then
@@ -12285,6 +12303,7 @@ local function updateGeneratorESP(root, now)
 						HanxFullVisuals.GenLabelData[genObj] = st
 						HanxFullVisuals.GenLabels[genObj] = gui
 					end
+					st.corePart = corePart
 					gui.StudsOffsetWorldSpace = Vector3.new(0, (corePart.Size.Y * 0.5) + 2.0, 0)
 					gui.MaxDistance = math.max(80, HanxFullVisuals.Distance)
 					local failed = isGeneratorFailedStrict(genObj)
