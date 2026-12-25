@@ -350,6 +350,8 @@ local FeatureState = {
 	CamDBDLean         = 0.35,
 	CamDBDDelay        = 20,
 	CamDBDFreeCursor   = false,
+	CamZoomOut         = false,
+	CamZoomOutDistance = 80,
 	CamDBDV2           = false,
 	CamDBDV2Distance   = 13,
 	CamDBDV2Height     = 4.2,
@@ -999,6 +1001,8 @@ do
 			CamDBDV2PitchMin = safeClamp(tonumber(FeatureState.CamDBDV2PitchMin) or -0.55, -1.2, 0),
 			CamDBDV2PitchMax = safeClamp(tonumber(FeatureState.CamDBDV2PitchMax) or 0.45, 0, 1.2),
 			CamDBDV2FOV = safeClamp(tonumber(FeatureState.CamDBDV2FOV) or 70, 50, 100),
+			CamZoomOut = FeatureState.CamZoomOut == true,
+			CamZoomOutDistance = safeClamp(tonumber(FeatureState.CamZoomOutDistance) or 80, 15, 500),
 			SkipLoading = FeatureState.SkipLoading == true,
 			TrapSkill = FeatureState.TrapSkill == true,
 			TrapSkillMode = (FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
@@ -1250,6 +1254,9 @@ do
 		FeatureState.CamDBDV2PitchMin = safeClamp(tonumber(data.CamDBDV2PitchMin) or -0.55, -1.2, 0)
 		FeatureState.CamDBDV2PitchMax = safeClamp(tonumber(data.CamDBDV2PitchMax) or 0.45, 0, 1.2)
 		FeatureState.CamDBDV2FOV = safeClamp(tonumber(data.CamDBDV2FOV) or 70, 50, 100)
+		FeatureState.CamZoomOut = (data.CamZoomOut == true)
+		FeatureState.CamZoomOutDistance = safeClamp(tonumber(data.CamZoomOutDistance) or 80, 15, 500)
+		if FeatureState.CamZoomOut then FeatureState.CamDBD = false; FeatureState.CamDBDV2 = false end
 		if FeatureState.CamDBDV2 then FeatureState.CamDBD = false end
 		FeatureState.SkipLoading = (data.SkipLoading == true)
 		FeatureState.TrapSkill = (data.TrapSkill == true)
@@ -1339,6 +1346,8 @@ do
 		invokeCallback("Misc / CamDBDV2PitchMax", FeatureState.CamDBDV2PitchMax)
 		invokeCallback("Misc / CamDBDV2FOV", FeatureState.CamDBDV2FOV)
 		invokeCallback("Misc / CamDBDV2", FeatureState.CamDBDV2)
+		invokeCallback("Misc / CamZoomOutDistance", FeatureState.CamZoomOutDistance)
+		invokeCallback("Misc / CamZoomOut", FeatureState.CamZoomOut)
 		invokeCallback("Misc / SkipLoading", FeatureState.SkipLoading)
 		if FeatureState.GenSkillMode == "Instant" then
 			invokeCallback("Survivor / GenInstant", true)
@@ -7233,6 +7242,59 @@ table.insert(TOFCleanupHooks, function()
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		UserInputService.MouseIconEnabled = true
 	end)
+end)
+end
+
+-- ===== CAMERA ZOOM OUT (hanya jauhi kamera dari player) =====
+do
+local camZoomState = { savedMin = nil, savedMax = nil }
+Callbacks["Misc / CamZoomOutDistance"] = function(v)
+	FeatureState.CamZoomOutDistance = safeClamp(tonumber(v) or 80, 15, 500)
+end
+Callbacks["Misc / CamZoomOut"] = function(v)
+	FeatureState.CamZoomOut = (v == true)
+	if FeatureState.CamZoomOut then
+		if FeatureState.CamDBD then invokeCallback("Misc / CamDBD", false) end
+		if FeatureState.CamDBDV2 then invokeCallback("Misc / CamDBDV2", false) end
+		pcall(function()
+			if LP then
+				if camZoomState.savedMin == nil then camZoomState.savedMin = LP.CameraMinZoomDistance end
+				if camZoomState.savedMax == nil then camZoomState.savedMax = LP.CameraMaxZoomDistance end
+				LP.CameraMinZoomDistance = 0.5
+				LP.CameraMaxZoomDistance = 2000
+			end
+		end)
+	else
+		pcall(function()
+			if LP then
+				if camZoomState.savedMin ~= nil then LP.CameraMinZoomDistance = camZoomState.savedMin end
+				if camZoomState.savedMax ~= nil then LP.CameraMaxZoomDistance = camZoomState.savedMax end
+			end
+		end)
+		camZoomState.savedMin, camZoomState.savedMax = nil, nil
+	end
+end
+trackConn(RunService.RenderStepped:Connect(function()
+	if unloaded or not FeatureState.CamZoomOut then return end
+	if FeatureState.CamDBD or FeatureState.CamDBDV2 then return end
+	local cam = workspace.CurrentCamera
+	local char = LP and LP.Character
+	if not (cam and char) then return end
+	local root = char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local dist = safeClamp(tonumber(FeatureState.CamZoomOutDistance) or 80, 15, 500)
+	local look = cam.CFrame.LookVector
+	local focusPos = root.Position + Vector3.new(0, 1.6, 0)
+	pcall(function()
+		local subj = cam.CameraSubject
+		if subj and subj:IsA("BasePart") then focusPos = subj.Position end
+	end)
+	pcall(function()
+		cam.CFrame = CFrame.new(focusPos - look * dist, focusPos)
+	end)
+end))
+table.insert(TOFCleanupHooks, function()
+	FeatureState.CamZoomOut = false
 end)
 end
 ;(function()
@@ -13775,6 +13837,18 @@ local function buildMisc()
 			{ Type = "slider", Label = "Min Pitch", Min = -1.2, Max = 0, Default = FeatureState.CamDBDV2PitchMin or -0.55, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2PitchMin", GetState = function() return FeatureState.CamDBDV2PitchMin end },
 			{ Type = "slider", Label = "Max Pitch", Min = 0, Max = 1.2, Default = FeatureState.CamDBDV2PitchMax or 0.45, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2PitchMax", GetState = function() return FeatureState.CamDBDV2PitchMax end },
 			{ Type = "slider", Label = "FOV", Min = 50, Max = 100, Default = FeatureState.CamDBDV2FOV or 70, Suffix = "", Decimals = 0, Key = "Misc / CamDBDV2FOV", GetState = function() return FeatureState.CamDBDV2FOV end },
+		},
+	})
+	addFeatureRow(mCamera, {
+		Title = "Camera Distance",
+		Subtitle = "Hanya jauhi kamera dari player • FREE",
+		Icon = "orbit",
+		Key = "Misc / CamZoomOut",
+		Vip = false,
+		SyncKey = "CamZoomOut",
+		GetState = function() return FeatureState.CamZoomOut == true end,
+		Controls = {
+			{ Type = "slider", Label = "Distance", Min = 15, Max = 500, Default = FeatureState.CamZoomOutDistance or 80, Suffix = "m", Decimals = 0, Key = "Misc / CamZoomOutDistance", GetState = function() return FeatureState.CamZoomOutDistance end },
 		},
 	})
 
