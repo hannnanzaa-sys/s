@@ -2858,6 +2858,9 @@ local function setupPageLayout(pageName)
 end
 
 local function syncLayoutRows(layout)
+	-- [RAPIKAN] Tiap kolom mengalir sendiri (AutomaticSize.Y), jadi tidak ada ruang kosong
+	-- yang tersisa akibat menyamakan tinggi baris kiri/kanan.
+	if true then return end
 	layout = layout or ActiveLayout
 	if not layout or layout.mode ~= "grid" then return end
 	local sc = 1
@@ -3920,6 +3923,85 @@ local function addFeatureRow(parentSection, opts)
 					pcall(function() tween(knob, { Size = UDim2.fromOffset(16, 16) }, 0.12) end)
 				end
 			end))
+		elseif ctrl.Type == "color" then
+			local presets = ctrl.Presets or {
+				Color3.fromRGB(36, 160, 255),
+				Color3.fromRGB(130, 228, 255),
+				Color3.fromRGB(255, 255, 255),
+				Color3.fromRGB(255, 80, 80),
+				Color3.fromRGB(255, 210, 80),
+				Color3.fromRGB(90, 255, 170),
+				Color3.fromRGB(180, 120, 255),
+				Color3.fromRGB(255, 120, 210),
+			}
+			local curCol = (ctrl.GetState and ctrl.GetState()) or ctrl.Default or presets[1]
+			if typeof(curCol) ~= "Color3" then curCol = ctrl.Default or presets[1] end
+			local cRow = make("Frame", {
+				BackgroundColor3 = Theme.Section,
+				BackgroundTransparency = 0.12,
+				Size = UDim2.new(1, 0, 0, 58),
+				LayoutOrder = idx,
+			}, drawer)
+			corner(cRow, 10)
+			pad(cRow, 10, 10, 6, 6)
+			stroke(cRow, Theme.Stroke, 1, 0.45)
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(0.6, 0, 0, 15),
+				Text = safeToString(ctrl.Label, "Color"),
+				TextColor3 = WHITE,
+				TextSize = fsz(10.5),
+				Font = Enum.Font.GothamSemibold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+			}, cRow)
+			local cPrev = make("Frame", {
+				AnchorPoint = Vector2.new(1, 0),
+				Position = UDim2.new(1, 0, 0, 1),
+				Size = UDim2.fromOffset(16, 16),
+				BackgroundColor3 = curCol,
+			}, cRow)
+			corner(cPrev, 99)
+			stroke(cPrev, WHITE, 1, 0.4)
+			local swatchRow = make("Frame", {
+				BackgroundTransparency = 1,
+				Position = UDim2.new(0, 0, 0, 22),
+				Size = UDim2.new(1, 0, 0, 22),
+			}, cRow)
+			listLayout(swatchRow, Enum.FillDirection.Horizontal, 6)
+			local swatches = {}
+			local function drawColor()
+				cPrev.BackgroundColor3 = curCol
+				for _, sw in ipairs(swatches) do
+					local active = sw.col == curCol
+					sw.stroke.Color = active and WHITE or Theme.Stroke
+					sw.stroke.Transparency = active and 0.05 or 0.5
+				end
+			end
+			for _, pc in ipairs(presets) do
+				local sw = make("TextButton", {
+					AutoButtonColor = false,
+					Text = "",
+					BackgroundColor3 = pc,
+					Size = UDim2.fromOffset(22, 22),
+				}, swatchRow)
+				corner(sw, 7)
+				local swStroke = stroke(sw, Theme.Stroke, 1, 0.5)
+				table.insert(swatches, { col = pc, stroke = swStroke })
+				trackConn(sw.MouseButton1Click:Connect(function()
+					if not canUse() then pulseLockedCard(card, pillIcon) return end
+					curCol = pc
+					drawColor()
+					invokeCallback(ctrl.Key, pc)
+				end))
+			end
+			drawColor()
+			table.insert(toggleRefreshers, function()
+				local nowCol = ctrl.GetState and ctrl.GetState()
+				if typeof(nowCol) == "Color3" and nowCol ~= curCol then
+					curCol = nowCol
+					drawColor()
+				end
+			end)
 		end
 	end
 
@@ -11937,11 +12019,12 @@ end
 
 local function computeGeneratorProgress(model)
 	if not isValidObj(model) then return 0 end
-	if model:GetAttribute("Completed") == true or model:GetAttribute("Repaired") == true then
-		return 100
+	for _, k in ipairs({ "Completed", "Repaired", "Done", "Finished", "Complete" }) do
+		if isGenFlagTrue(model:GetAttribute(k)) then return 100 end
 	end
+	if isGeneratorProgressFull(model) then return 100 end
 
-	local keys = { "RepairProgress", "ProgressRepair", "Progress", "Repair", "CurrentProgress", "Percent" }
+	local keys = GEN_PROGRESS_KEYS
 	for _, k in ipairs(keys) do
 		local attr = model:GetAttribute(k)
 		if typeof(attr) == "number" then
@@ -12006,21 +12089,70 @@ local GEN_LBL_FILL_DONE = ColorSequence.new({
 })
 local GEN_LBL_FAIL_FILL = ColorSequence.new(GEN_LBL_FAIL)
 
+local GEN_DONE_NAMES = {
+	Completed = true, Complete = true, Repaired = true, RepairDone = true,
+	Done = true, Finished = true, IsCompleted = true, IsRepaired = true, IsDone = true,
+}
+local GEN_PROGRESS_KEYS = { "RepairProgress", "ProgressRepair", "Progress", "Repair", "CurrentProgress", "Percent", "GeneratorProgress" }
+
+local function isGenFlagTrue(v)
+	if v == true then return true end
+	if typeof(v) == "number" then return v == 1 end
+	if typeof(v) == "string" then
+		local low = string.lower(string.match(v, "^%s*(.-)%s*$") or "")
+		return low == "true" or low == "1" or low == "done" or low == "completed" or low == "repaired" or low == "finished"
+	end
+	return false
+end
+
+local function isGenProgressFullValue(v)
+	local num = tonumber(v)
+	if not num then return false end
+	if num >= 99.5 and num <= 100 then return true end
+	if num >= 0.995 and num <= 1 then return true end
+	return false
+end
+
+local function isGeneratorProgressFull(model)
+	if not isValidObj(model) then return false end
+	for _, k in ipairs(GEN_PROGRESS_KEYS) do
+		local a = model:GetAttribute(k)
+		if (typeof(a) == "number" or typeof(a) == "string") and isGenProgressFullValue(a) then return true end
+	end
+	for _, desc in ipairs(model:GetDescendants()) do
+		if desc:IsA("NumberValue") or desc:IsA("IntValue") or desc:IsA("StringValue") then
+			for _, k in ipairs(GEN_PROGRESS_KEYS) do
+				if desc.Name == k and isGenProgressFullValue(desc.Value) then return true end
+			end
+		elseif desc:IsA("BoolValue") and GEN_DONE_NAMES[desc.Name] and desc.Value == true then
+			return true
+		end
+	end
+	return false
+end
+
 local function isGeneratorDoneStrict(model)
 	if not isValidObj(model) then return false end
-	if model:GetAttribute("Completed") == true or model:GetAttribute("Repaired") == true then
-		return true
+	for _, k in ipairs({ "Completed", "Repaired", "Done", "Finished", "Complete" }) do
+		if isGenFlagTrue(model:GetAttribute(k)) then return true end
 	end
+	if isGeneratorProgressFull(model) then return true end
 	local totalPts, donePts = 0, 0
 	for _, desc in ipairs(model:GetDescendants()) do
-		if desc:IsA("BoolValue") and (desc.Name == "Completed" or desc.Name == "Repaired") and desc.Value == true then
+		if desc:IsA("BoolValue") and GEN_DONE_NAMES[desc.Name] and desc.Value == true then
 			return true
 		end
 		if desc:IsA("BasePart") and string.find(desc.Name, "GeneratorPoint", 1, true) then
 			totalPts += 1
-			local done = (desc:GetAttribute("Completed") == true) or (desc:GetAttribute("Repaired") == true)
-			local flag = desc:FindFirstChild("Completed") or desc:FindFirstChild("Repaired")
-			if flag and flag:IsA("BoolValue") and flag.Value then done = true end
+			local done = false
+			for _, k in ipairs({ "Completed", "Repaired", "Done", "Finished" }) do
+				if isGenFlagTrue(desc:GetAttribute(k)) then done = true break end
+			end
+			if not done then
+				for _, flag in ipairs(desc:GetChildren()) do
+					if flag:IsA("BoolValue") and GEN_DONE_NAMES[flag.Name] and flag.Value then done = true break end
+				end
+			end
 			if done then donePts += 1 end
 		end
 	end
@@ -20899,6 +21031,18 @@ HanxInvisible = (function()
 	end
 	API.Set = function(v) setMaster(v == true) end
 	API.SetActive = function(v) setActive(v == true) end
+	-- [SATU WARNA] Fill + outline diambil dari satu warna yang sama (outline lebih terang).
+	API.SetColor = function(c)
+		if typeof(c) == "Color3" then
+			S.FillColor = c
+			S.OutlineColor = Color3.new(
+				math.clamp(c.R + (1 - c.R) * 0.45, 0, 1),
+				math.clamp(c.G + (1 - c.G) * 0.45, 0, 1),
+				math.clamp(c.B + (1 - c.B) * 0.45, 0, 1)
+			)
+			pcall(styleClone)
+		end
+	end
 	API.SetFillColor = function(c)
 		if typeof(c) == "Color3" then
 			S.FillColor = c
@@ -20946,6 +21090,11 @@ end
 Callbacks["Survivor / InvisSpeed"] = function(v)
 	FeatureState.InvisSpeed = safeClamp(math.floor((tonumber(v) or 110) + 0.5), 100, 200)
 	if HanxInvisible then HanxInvisible.SetSpeed(FeatureState.InvisSpeed / 100) end
+end
+Callbacks["Survivor / InvisColor"] = function(c)
+	if typeof(c) == "Color3" and HanxInvisible then
+		if HanxInvisible.SetColor then HanxInvisible.SetColor(c) end
+	end
 end
 Callbacks["Survivor / InvisLock"] = function(v)
 	FeatureState.InvisLock = (v == true)
@@ -21023,29 +21172,17 @@ function HanxBuildInvisCard(parentCol)
 				Key = "Survivor / InvisFloat",
 				GetState = function() return FeatureState.InvisFloat ~= false end,
 			},
+			{
+				Type = "color",
+				Label = "Ghost Color",
+				Default = Color3.fromRGB(36, 160, 255),
+				Key = "Survivor / InvisColor",
+				GetState = function()
+					local st = HanxInvisible and HanxInvisible.State
+					return (st and st.FillColor) or Color3.fromRGB(36, 160, 255)
+				end,
+			},
 		},
-	})
-	addSpectrumBoxColorControl(sec, {
-		Title = "Ghost Fill Color",
-		Default = Color3.fromRGB(36, 160, 255),
-		Get = function()
-			local st = HanxInvisible and HanxInvisible.State
-			return (st and st.FillColor) or Color3.fromRGB(36, 160, 255)
-		end,
-		Callback = function(col)
-			if HanxInvisible and HanxInvisible.SetFillColor then HanxInvisible.SetFillColor(col) end
-		end,
-	})
-	addSpectrumBoxColorControl(sec, {
-		Title = "Ghost Outline Color",
-		Default = Color3.fromRGB(130, 228, 255),
-		Get = function()
-			local st = HanxInvisible and HanxInvisible.State
-			return (st and st.OutlineColor) or Color3.fromRGB(130, 228, 255)
-		end,
-		Callback = function(col)
-			if HanxInvisible and HanxInvisible.SetOutlineColor then HanxInvisible.SetOutlineColor(col) end
-		end,
 	})
 	return sec
 end
