@@ -2800,17 +2800,10 @@ local function setupPageLayout(pageName)
 		listLayout(layout.left, Enum.FillDirection.Vertical, 12)
 		listLayout(layout.right, Enum.FillDirection.Vertical, 12)
 	elseif pageName == "Misc" then
-		-- Misc: grid dua kolom di layar lebar, satu kolom penuh di HP.
-		local cam = workspace.CurrentCamera
-		local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
-		if math.min(vp.X, vp.Y) <= 640 then
-			layout.mode = "single"
-			layout.scroll = newColumnScroll("MiscScrollSingle", UDim2.new(0, 0, 0, 0), true)
-		else
-			layout.mode = "grid"
-			layout.leftScroll = newColumnScroll("MiscLeftScroll", UDim2.new(0, 0, 0, 0))
-			layout.rightScroll = newColumnScroll("MiscRightScroll", UDim2.new(0.5, 7, 0, 0))
-		end
+		-- Misc: selalu dua kolom, baik di HP maupun PC.
+		layout.mode = "grid"
+		layout.leftScroll = newColumnScroll("MiscLeftScroll", UDim2.new(0, 0, 0, 0))
+		layout.rightScroll = newColumnScroll("MiscRightScroll", UDim2.new(0.5, 7, 0, 0))
 	elseif pageName == "Music" then
 		-- Music: satu panggung penuh, tanpa scroll halaman.
 		layout.mode = "stage"
@@ -4800,6 +4793,24 @@ local HanxMusicTracks = {
 	{ Name = "Galau", Id = "rbxassetid://134372988543154", Group = "Santai" },
 	{ Name = "Lagu Jawa (Kowe Siji)", Id = "rbxassetid://83463789936127", Group = "Santai" },
 	{ Name = "Udan Ning Atiku", Id = "rbxassetid://135480789776959", Group = "Santai" },
+	-- === Trending Roblox Store (katalog publik Roblox, dicek Des 2026) ===
+	{ Name = "TOMA FUNK PHONK", Id = "rbxassetid://129098116998483", Group = "Trending Roblox" },
+	{ Name = "67 KID PHONK", Id = "rbxassetid://125476440612900", Group = "Trending Roblox" },
+	{ Name = "ROBLOX PHONK", Id = "rbxassetid://136932193331774", Group = "Trending Roblox" },
+	{ Name = "Megalovania Remix", Id = "rbxassetid://101598365847186", Group = "Trending Roblox" },
+	{ Name = "Rat Dance Phonk", Id = "rbxassetid://119598380829349", Group = "Trending Roblox" },
+	{ Name = "Lost Phonk", Id = "rbxassetid://139266399633943", Group = "Trending Roblox" },
+	{ Name = "TIKI TIKI FUNK (Sped Up)", Id = "rbxassetid://128510578554487", Group = "Trending Roblox" },
+	{ Name = "+100k AURA PHONK", Id = "rbxassetid://99979837873059", Group = "Trending Roblox" },
+	{ Name = "SIGMA ENERGY PHONK", Id = "rbxassetid://101382134303698", Group = "Trending Roblox" },
+	{ Name = "BRAZILIAN PHONK", Id = "rbxassetid://135862064486942", Group = "Trending Roblox" },
+	{ Name = "MEGAPHONK", Id = "rbxassetid://134434412138800", Group = "Trending Roblox" },
+	{ Name = "Bouncy Trap House", Id = "rbxassetid://140158652733698", Group = "Trending Roblox" },
+	{ Name = "DRIFT NIGHT PHONK", Id = "rbxassetid://85735197482652", Group = "Trending Roblox" },
+	{ Name = "Dead Wrong Brazilian Funk (Slowed)", Id = "rbxassetid://73199039363015", Group = "Trending Roblox" },
+	{ Name = "Backrooms Funk (Slowed)", Id = "rbxassetid://105949767996761", Group = "Trending Roblox" },
+	{ Name = "OI OI OI A EYE EYE FUNK", Id = "rbxassetid://137215969559232", Group = "Trending Roblox" },
+	{ Name = "gubby this gubby that funk", Id = "rbxassetid://101064477322884", Group = "Trending Roblox" },
 }
 -- ID yang BELUM lolos cek (tidak publik / tidak ditemukan di katalog Roblox, Des 2026).
 -- Tidak dimasukkan ke daftar aktif dan tidak diputar. Bisa dicoba lewat kolom tambah ID.
