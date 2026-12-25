@@ -20000,6 +20000,7 @@ HanxInvisible = (function()
 	end
 	local S = {
 		Master = false,
+		Active = false,
 		Under = false,
 		Busy = false,
 		Depth = 2.4,
@@ -20561,13 +20562,25 @@ HanxInvisible = (function()
 	local floatLastKey, updateFloatVisual
 
 	local function setMaster(on)
-		on = on == true
+		on = (on == true) and isVipUnlocked()
 		if S.Master == on then return end
 		S.Master = on
+		S.Active = false
 		idleTime = 0
 		if not on and S.Under then surface() end
-		FeatureState.InvisVipEnable = on and isVipUnlocked() or false
+		FeatureState.InvisVipEnable = on
 		if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
+		floatLastKey = nil
+		if updateFloatVisual then pcall(updateFloatVisual) end
+		uiRefresh()
+	end
+
+	local function setActive(on)
+		on = (on == true) and S.Master and isVipUnlocked()
+		if S.Active == on then return end
+		S.Active = on
+		idleTime = 0
+		if not on and S.Under then surface() end
 		floatLastKey = nil
 		if updateFloatVisual then pcall(updateFloatVisual) end
 		uiRefresh()
@@ -20596,8 +20609,9 @@ HanxInvisible = (function()
 
 	updateFloatVisual = function()
 		if not floatBtn or not floatBtn.Parent then return end
-		local active = (S.Master == true) or (S.Under == true)
-		local canShow = active and (FeatureState.InvisFloat ~= false) and isVipUnlocked() and isTokenValid()
+		local armed = (S.Master == true) and isVipUnlocked() and isTokenValid()
+		local active = (S.Active == true) or (S.Under == true)
+		local canShow = armed and (FeatureState.InvisFloat ~= false)
 		local key = tostring(canShow) .. "|" .. tostring(active)
 		if key == floatLastKey then return end
 		floatLastKey = key
@@ -20797,8 +20811,8 @@ HanxInvisible = (function()
 					tw:Play()
 				end)
 			else
-				if isVipUnlocked() then
-					setMaster(not S.Master)
+				if S.Master and isVipUnlocked() then
+					setActive(not S.Active)
 				end
 			end
 		end)
@@ -20838,7 +20852,7 @@ HanxInvisible = (function()
 			uiRefresh()
 			return
 		end
-		if not S.Master or S.Under or S.Busy then idleTime = 0 return end
+		if not S.Active or S.Under or S.Busy then idleTime = 0 return end
 		local r = c and c:FindFirstChild("HumanoidRootPart")
 		if not h or not r or h.Health <= 0 then idleTime = 0 return end
 		local airborne = h.FloorMaterial == Enum.Material.Air or h.Sit
@@ -20865,6 +20879,19 @@ HanxInvisible = (function()
 		pcall(updateFloatVisual)
 	end
 	API.Set = function(v) setMaster(v == true) end
+	API.SetActive = function(v) setActive(v == true) end
+	API.SetFillColor = function(c)
+		if typeof(c) == "Color3" then
+			S.FillColor = c
+			pcall(styleClone)
+		end
+	end
+	API.SetOutlineColor = function(c)
+		if typeof(c) == "Color3" then
+			S.OutlineColor = c
+			pcall(styleClone)
+		end
+	end
 	API.SetGhost = function(v)
 		S.Ghost = (v == true)
 		pcall(styleClone)
@@ -20978,6 +21005,28 @@ function HanxBuildInvisCard(parentCol)
 				GetState = function() return FeatureState.InvisFloat ~= false end,
 			},
 		},
+	})
+	addSpectrumBoxColorControl(sec, {
+		Title = "Ghost Fill Color",
+		Default = Color3.fromRGB(36, 160, 255),
+		Get = function()
+			local st = HanxInvisible and HanxInvisible.State
+			return (st and st.FillColor) or Color3.fromRGB(36, 160, 255)
+		end,
+		Callback = function(col)
+			if HanxInvisible and HanxInvisible.SetFillColor then HanxInvisible.SetFillColor(col) end
+		end,
+	})
+	addSpectrumBoxColorControl(sec, {
+		Title = "Ghost Outline Color",
+		Default = Color3.fromRGB(130, 228, 255),
+		Get = function()
+			local st = HanxInvisible and HanxInvisible.State
+			return (st and st.OutlineColor) or Color3.fromRGB(130, 228, 255)
+		end,
+		Callback = function(col)
+			if HanxInvisible and HanxInvisible.SetOutlineColor then HanxInvisible.SetOutlineColor(col) end
+		end,
 	})
 	return sec
 end
