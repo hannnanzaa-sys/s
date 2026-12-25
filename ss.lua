@@ -422,6 +422,11 @@ local FeatureState = {
 	AutoParryVipTiming  = 150,
 	AutoParryVipHitbox  = false,
 	AutoParryVipPing    = 0,
+	InvisVipEnable      = false,
+	InvisGhost          = true,
+	InvisAlpha          = 55,
+	InvisSpeed          = 110,
+	InvisLock           = false,
 	NoFallDamage            = false,
 	AntiSlowVault           = false,
 	FakePerksEnable         = false,
@@ -1019,6 +1024,11 @@ do
 			AutoParryVipTiming = safeClamp(tonumber(FeatureState.AutoParryVipTiming) or 150, 0, 400),
 			AutoParryVipHitbox = FeatureState.AutoParryVipHitbox == true,
 			AutoParryVipPing = safeClamp(tonumber(FeatureState.AutoParryVipPing) or 0, 0, 150),
+			InvisVipEnable = FeatureState.InvisVipEnable == true,
+			InvisGhost = FeatureState.InvisGhost ~= false,
+			InvisAlpha = safeClamp(math.floor((tonumber(FeatureState.InvisAlpha) or 55) + 0.5), 0, 90),
+			InvisSpeed = safeClamp(math.floor((tonumber(FeatureState.InvisSpeed) or 110) + 0.5), 100, 200),
+			InvisLock = FeatureState.InvisLock == true,
 			NoFallDamage = FeatureState.NoFallDamage == true,
 			AntiSlowVault = FeatureState.AntiSlowVault == true,
 			FakePerksEnable = FeatureState.FakePerksEnable == true,
@@ -1275,6 +1285,11 @@ do
 		FeatureState.AutoParryVipTiming = safeClamp(tonumber(data.AutoParryVipTiming) or 150, 0, 400)
 		FeatureState.AutoParryVipHitbox = (data.AutoParryVipHitbox == true)
 		FeatureState.AutoParryVipPing = safeClamp(tonumber(data.AutoParryVipPing) or 0, 0, 150)
+		FeatureState.InvisVipEnable = vip and (data.InvisVipEnable == true) or false
+		FeatureState.InvisGhost = (data.InvisGhost ~= false)
+		FeatureState.InvisAlpha = safeClamp(math.floor((tonumber(data.InvisAlpha) or 55) + 0.5), 0, 90)
+		FeatureState.InvisSpeed = safeClamp(math.floor((tonumber(data.InvisSpeed) or 110) + 0.5), 100, 200)
+		FeatureState.InvisLock = (data.InvisLock == true)
 		FeatureState.NoFallDamage = (data.NoFallDamage == true)
 		FeatureState.AntiSlowVault = (data.AntiSlowVault == true)
 		FeatureState.FakePerksEnable = (data.FakePerksEnable == true)
@@ -1377,6 +1392,11 @@ do
 		invokeCallback("Survivor / AutoParryVipHitbox", FeatureState.AutoParryVipHitbox)
 		invokeCallback("Survivor / AutoParryVipPing", FeatureState.AutoParryVipPing)
 		invokeCallback("Survivor / AutoParryVip", vip and FeatureState.AutoParryVipEnable == true)
+		invokeCallback("Survivor / InvisGhost", FeatureState.InvisGhost)
+		invokeCallback("Survivor / InvisAlpha", FeatureState.InvisAlpha)
+		invokeCallback("Survivor / InvisSpeed", FeatureState.InvisSpeed)
+		invokeCallback("Survivor / InvisLock", FeatureState.InvisLock)
+		invokeCallback("Survivor / InvisVip", FeatureState.InvisVipEnable)
 		invokeCallback("Survivor / AutoParryFree", FeatureState.AutoParryFreeEnable == true)
 		invokeCallback("Survivor / NoFallDamage", FeatureState.NoFallDamage == true)
 		invokeCallback("Survivor / AntiSlowVault", FeatureState.AntiSlowVault == true)
@@ -19714,6 +19734,669 @@ HanxAutoDodge = (function()
 end)()
 
 -- ============================================================================
+-- -- INVISIBLE GHOST (VIP) — sembunyi bawah tanah + ghost clone, tanpa floating GUI --
+-- ============================================================================
+HanxInvisible = (function()
+	local genv = (typeof(getgenv) == "function" and getgenv()) or _G
+	if genv.HanxInvisible and genv.HanxInvisible.Destroy then
+		pcall(genv.HanxInvisible.Destroy)
+	end
+	local S = {
+		Master = false,
+		Under = false,
+		Busy = false,
+		Depth = 2.4,
+		StandH = 3,
+		Ghost = true,
+		Lock = false,
+		CloneAlpha = 0.55,
+		OutlineColor = Color3.fromRGB(130, 228, 255),
+		FillColor = Color3.fromRGB(36, 160, 255),
+		CloneSpeed = 1.1,
+	}
+	local API = {}
+	genv.HanxInvisible = API
+	SharedEnv.HanxInvisible = API
+
+	local conns = {}
+	local CAM_PRE, CAM_POST = "HanxInvPre", "HanxInvPost"
+	local ANIMS = {
+		R15 = { idle = "rbxassetid://507766388", walk = "rbxassetid://507777826" },
+		R6 = { idle = "rbxassetid://180435571", walk = "rbxassetid://180426354" },
+	}
+	local cloneModel
+	local realChar, saved
+	local surfPos, surfYaw, surfY = Vector3.zero, 0, 0
+	local noclipConn, frameConn
+	local tracks, animName, animSpeed, controls
+	local idleTime = 0
+	local SINK_DEPTH = 2.4
+	local ANIM_DELAY = 0.1
+	local FLOW_ANIM = "rbxassetid://126526181422628"
+	local CORE_PARTS = { HumanoidRootPart = true, Torso = true, UpperTorso = true, LowerTorso = true, Head = true }
+	local animTrack, lockConn
+	local savedHipHeight, savedMovement, lockedCFrame
+	local bodyLocked, diveToken, baseSpeed = false, 0, 16
+	local cloneOrig = setmetatable({}, { __mode = "k" })
+
+	local function uiRefresh()
+		if API.OnChange then pcall(API.OnChange, S.Master) end
+	end
+
+	local function fillExclusions(list)
+		table.clear(list)
+		if realChar then list[#list + 1] = realChar end
+		if cloneModel then list[#list + 1] = cloneModel end
+		for _, pl in ipairs(Players:GetPlayers()) do
+			if pl.Character then list[#list + 1] = pl.Character end
+		end
+		return list
+	end
+
+	local function groundAt(x, z, fromY, rp, ex)
+		rp.FilterDescendantsInstances = fillExclusions(ex)
+		for _ = 1, 5 do
+			local hit = workspace:Raycast(Vector3.new(x, fromY, z), Vector3.new(0, -16, 0), rp)
+			if not hit then return nil end
+			if hit.Instance.CanCollide and hit.Normal.Y > 0.3 then return hit.Position.Y end
+			ex[#ex + 1] = hit.Instance
+			rp.FilterDescendantsInstances = ex
+		end
+		return nil
+	end
+
+	local function wallFilter(pos, vel, rp, ex)
+		local flat = Vector3.new(vel.X, 0, vel.Z)
+		local mag = flat.Magnitude
+		if mag < 0.05 then return vel end
+		local reach = 1.6 + mag * 0.08
+		local out = flat
+		for _ = 1, 2 do
+			local blocked = false
+			local d = out.Magnitude > 0.05 and out.Unit or flat.Unit
+			local sd = Vector3.new(-d.Z, 0, d.X)
+			for _, h in ipairs({ -0.5, 1.5 }) do
+				for _, o in ipairs({ 0, 0.9, -0.9 }) do
+					local origin = pos + Vector3.new(0, h, 0) + sd * o
+					local list = {}
+					for _, obj in ipairs(fillExclusions(ex)) do list[#list + 1] = obj end
+					rp.FilterDescendantsInstances = list
+					local hit
+					for _ = 1, 4 do
+						hit = workspace:Raycast(origin, d * reach, rp)
+						if hit and not hit.Instance.CanCollide then
+							list[#list + 1] = hit.Instance
+							rp.FilterDescendantsInstances = list
+							hit = nil
+						else
+							break
+						end
+					end
+					if hit and math.abs(hit.Normal.Y) < 0.7 then
+						local n = Vector3.new(hit.Normal.X, 0, hit.Normal.Z)
+						if n.Magnitude > 0.01 then
+							n = n.Unit
+							local into = out:Dot(n)
+							if into < 0 then out = out - n * into end
+							blocked = true
+						end
+					end
+				end
+			end
+			if not blocked then break end
+		end
+		return Vector3.new(out.X, vel.Y, out.Z)
+	end
+
+	local function flatDir(v)
+		local f = Vector3.new(v.X, 0, v.Z)
+		if f.Magnitude > 0.001 then return f.Unit end
+		return nil
+	end
+
+	local function moveDirection(humanoid)
+		local md = humanoid and humanoid.MoveDirection
+		if typeof(md) == "Vector3" then
+			local flat = Vector3.new(md.X, 0, md.Z)
+			if flat.Magnitude > 0.05 then return flat.Unit end
+		end
+		if not controls then
+			local scripts = LocalPlayer:FindFirstChild("PlayerScripts")
+			local ms = scripts and scripts:FindFirstChild("PlayerModule")
+			if ms then
+				local ok, module = pcall(require, ms)
+				if ok and type(module) == "table" and type(module.GetControls) == "function" then
+					local ok2, c = pcall(module.GetControls, module)
+					if ok2 then controls = c end
+				end
+			end
+		end
+		local cam = workspace.CurrentCamera
+		local look = cam and flatDir(cam.CFrame.LookVector) or Vector3.new(0, 0, -1)
+		local right = cam and flatDir(cam.CFrame.RightVector) or Vector3.new(1, 0, 0)
+		local raw
+		if controls then pcall(function() raw = controls:GetMoveVector() end) end
+		if typeof(raw) == "Vector3" and raw.Magnitude > 0.05 then
+			local w = right * raw.X - look * raw.Z
+			if w.Magnitude > 1 then w = w.Unit end
+			return w
+		end
+		local m = Vector3.zero
+		if UserInputService:IsKeyDown(Enum.KeyCode.W) then m = m + look end
+		if UserInputService:IsKeyDown(Enum.KeyCode.S) then m = m - look end
+		if UserInputService:IsKeyDown(Enum.KeyCode.D) then m = m + right end
+		if UserInputService:IsKeyDown(Enum.KeyCode.A) then m = m - right end
+		if m.Magnitude > 1 then return m.Unit end
+		return m
+	end
+
+	local function unbindCamera()
+		pcall(function() RunService:UnbindFromRenderStep(CAM_PRE) end)
+		pcall(function() RunService:UnbindFromRenderStep(CAM_POST) end)
+	end
+
+	local function lockCamera(clone)
+		unbindCamera()
+		local part = clone:FindFirstChild("Head") or clone:FindFirstChild("HumanoidRootPart")
+		if not part then return end
+		local cam = workspace.CurrentCamera
+		if cam then
+			cam.CameraType = Enum.CameraType.Custom
+			cam.CameraSubject = part
+		end
+		local function keep()
+			if not S.Under or not part.Parent then return end
+			local c = workspace.CurrentCamera
+			if c and c.CameraSubject ~= part then
+				c.CameraType = Enum.CameraType.Custom
+				c.CameraSubject = part
+			end
+		end
+		RunService:BindToRenderStep(CAM_PRE, Enum.RenderPriority.Camera.Value - 1, keep)
+		RunService:BindToRenderStep(CAM_POST, Enum.RenderPriority.Camera.Value + 50, keep)
+	end
+
+	local function restoreCamera(char)
+		unbindCamera()
+		local function apply()
+			local cam = workspace.CurrentCamera
+			if not cam then return end
+			local c = (char and char.Parent) and char or LocalPlayer.Character
+			local hum = c and c:FindFirstChildOfClass("Humanoid")
+			if hum then
+				cam.CameraType = Enum.CameraType.Custom
+				cam.CameraSubject = hum
+			end
+		end
+		apply()
+		task.defer(apply)
+		task.delay(0.12, apply)
+	end
+
+	local function destroyModels()
+		local c = cloneModel
+		cloneModel = nil
+		if c then pcall(function() c:Destroy() end) end
+		for _, o in ipairs(workspace:GetChildren()) do
+			if o:IsA("Model") and o.Name == LocalPlayer.Name .. "_InvClone" then
+				pcall(function() o:Destroy() end)
+			end
+		end
+	end
+
+	local function copyModel(char, name)
+		local prev = char.Archivable
+		char.Archivable = true
+		local m = char:Clone()
+		char.Archivable = prev
+		if not m then return nil end
+		m.Name = name
+		local root = m:FindFirstChild("HumanoidRootPart") or m.PrimaryPart
+		for _, d in ipairs(m:GetDescendants()) do
+			if d:IsA("LuaSourceContainer") or d:IsA("BillboardGui") or d:IsA("SurfaceGui")
+					or d:IsA("Sound") or d:IsA("ForceField") or d:IsA("Highlight") then
+				d:Destroy()
+			elseif d:IsA("BasePart") then
+				d.Anchored = (d == root)
+				d.CanCollide = false
+				d.CanTouch = false
+				d.CanQuery = false
+				if d ~= root then d.Massless = true end
+				if d.Name == "HumanoidRootPart" then
+					d.Transparency = 1
+				end
+			end
+		end
+		local hum = m:FindFirstChildOfClass("Humanoid")
+		if hum then
+			hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+			hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+			hum.PlatformStand = true
+		end
+		m.Parent = workspace
+		return m
+	end
+
+	local function loadAnims(model)
+		local hum = model and model:FindFirstChildOfClass("Humanoid")
+		if not hum then return nil end
+		local animator = hum:FindFirstChildOfClass("Animator") or Instance.new("Animator", hum)
+		local ids = ANIMS[hum.RigType == Enum.HumanoidRigType.R6 and "R6" or "R15"]
+		local t = {}
+		for k, id in pairs(ids) do
+			local a = Instance.new("Animation")
+			a.AnimationId = id
+			local ok, tr = pcall(function() return animator:LoadAnimation(a) end)
+			if ok and tr then
+				tr.Looped = true
+				tr.Priority = Enum.AnimationPriority.Action
+				t[k] = tr
+			end
+		end
+		return t
+	end
+
+	local function play(name, speed)
+		if not tracks then return end
+		if animName ~= name then
+			for k, t in pairs(tracks) do
+				if k ~= name and t.IsPlaying then pcall(function() t:Stop(0.18) end) end
+			end
+			if tracks[name] then pcall(function() tracks[name]:Play(0.18) end) end
+			animName = name
+			animSpeed = nil
+		end
+		if speed and tracks[name] and (animSpeed == nil or math.abs(animSpeed - speed) > 0.03) then
+			animSpeed = speed
+			pcall(function() tracks[name]:AdjustSpeed(speed) end)
+		end
+	end
+
+	local function setNoclip(char, on)
+		if noclipConn then pcall(function() noclipConn:Disconnect() end) noclipConn = nil end
+		if on then
+			noclipConn = RunService.Stepped:Connect(function()
+				if not char or not char.Parent then return end
+				for _, p in ipairs(char:GetDescendants()) do
+					if p:IsA("BasePart") and p.CanCollide then p.CanCollide = false end
+				end
+			end)
+		elseif char and char.Parent then
+			for _, p in ipairs(char:GetDescendants()) do
+				if p:IsA("BasePart") and CORE_PARTS[p.Name] then p.CanCollide = true end
+			end
+		end
+	end
+
+	local function releaseBody()
+		bodyLocked = false
+		if frameConn then pcall(function() frameConn:Disconnect() end) frameConn = nil end
+		if lockConn then pcall(function() lockConn:Disconnect() end) lockConn = nil end
+		if animTrack then
+			pcall(function() animTrack:Stop(0.15) animTrack:Destroy() end)
+			animTrack = nil
+		end
+		if tracks then for _, t in pairs(tracks) do pcall(function() t:Stop(0) end) end end
+		tracks, animName, animSpeed = nil, nil, nil
+	end
+
+	local function restoreBody(char, hum, hrp)
+		if hrp and hrp.Parent then
+			hrp.Anchored = false
+			hrp.AssemblyLinearVelocity = Vector3.zero
+			hrp.AssemblyAngularVelocity = Vector3.zero
+		end
+		if hum and hum.Parent and savedMovement then
+			hum.WalkSpeed = savedMovement.WalkSpeed
+			hum.JumpPower = savedMovement.JumpPower
+			hum.JumpHeight = savedMovement.JumpHeight
+			hum.AutoRotate = savedMovement.AutoRotate
+		end
+		savedMovement = nil
+		setNoclip(char, false)
+		local base = lockedCFrame
+		lockedCFrame = nil
+		if hum and hum.Parent and savedHipHeight ~= nil then hum.HipHeight = savedHipHeight end
+		savedHipHeight = nil
+		if hrp and hrp.Parent then
+			local origin = base or hrp.CFrame
+			hrp.CFrame = origin * CFrame.new(0, SINK_DEPTH + 0.3, 0)
+			local vel = hrp.AssemblyLinearVelocity
+			hrp.AssemblyLinearVelocity = Vector3.new(vel.X, 0, vel.Z)
+		end
+	end
+
+	local function guardFall(char, cf)
+		task.spawn(function()
+			local t0 = os.clock()
+			while os.clock() - t0 < 1.0 do
+				RunService.Heartbeat:Wait()
+				if not char.Parent or S.Under then return end
+				local root = char:FindFirstChild("HumanoidRootPart")
+				local hum = char:FindFirstChildOfClass("Humanoid")
+				if not root then return end
+				if root.Anchored then root.Anchored = false end
+				if hum and hum.PlatformStand then hum.PlatformStand = false end
+				if root.Position.Y < cf.Position.Y - 2.5 and root.AssemblyLinearVelocity.Y < -6 then
+					root.CFrame = cf
+					root.AssemblyLinearVelocity = Vector3.zero
+				end
+			end
+		end)
+	end
+
+	-- Tampilan ghost: transparan biru + garis nyala, tanpa billboard/ikon melayang.
+	local function styleClone()
+		local m = cloneModel
+		if not m or not m.Parent then return end
+		local alpha = math.clamp(S.CloneAlpha, 0, 0.95)
+		for _, d in ipairs(m:GetDescendants()) do
+			local isPart = d:IsA("BasePart") and d.Name ~= "HumanoidRootPart"
+			if isPart or d:IsA("Decal") or d:IsA("Texture") then
+				if cloneOrig[d] == nil then cloneOrig[d] = d.Transparency end
+				local o = cloneOrig[d]
+				d.Transparency = S.Ghost and math.min(1, o + (1 - o) * alpha) or o
+			end
+		end
+		local hl = m:FindFirstChild("HanxGhostAura")
+		if S.Ghost then
+			if not hl then
+				hl = Instance.new("Highlight")
+				hl.Name = "HanxGhostAura"
+				hl.Adornee = m
+				hl.Parent = m
+			end
+			hl.FillColor = S.FillColor
+			hl.FillTransparency = math.clamp(0.5 + alpha * 0.3, 0.5, 0.9)
+			hl.OutlineColor = S.OutlineColor
+			hl.OutlineTransparency = 0.15
+			hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		elseif hl then
+			hl:Destroy()
+		end
+	end
+
+	local dive, surface
+	dive = function()
+		if S.Under or S.Busy then return end
+		local char = LocalPlayer.Character
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not hrp or not hum or hum.Health <= 0 then return end
+		S.Busy = true
+		realChar = char
+		local rpG = RaycastParams.new()
+		rpG.FilterType = Enum.RaycastFilterType.Exclude
+		rpG.IgnoreWater = true
+		local rpW = RaycastParams.new()
+		rpW.FilterType = Enum.RaycastFilterType.Exclude
+		rpW.IgnoreWater = true
+		local ex = {}
+		local startCF = hrp.CFrame
+		local look = startCF.LookVector
+		surfYaw = math.atan2(-look.X, -look.Z)
+		local g0 = groundAt(startCF.Position.X, startCF.Position.Z, startCF.Position.Y + 1, rpG, ex)
+		S.StandH = g0 and math.clamp(startCF.Position.Y - g0, 2, 5) or 3
+		surfY = startCF.Position.Y
+		surfPos = Vector3.new(startCF.Position.X, surfY, startCF.Position.Z)
+		cloneModel = copyModel(char, LocalPlayer.Name .. "_InvClone")
+		if not cloneModel then
+			S.Busy = false
+			destroyModels()
+			return
+		end
+		styleClone()
+		local cr = cloneModel:FindFirstChild("HumanoidRootPart") or cloneModel.PrimaryPart
+		if cr then cr.CFrame = CFrame.new(surfPos) * CFrame.Angles(0, surfYaw, 0) end
+		tracks = loadAnims(cloneModel)
+		play("idle", 1)
+		S.Under = true
+		lockCamera(cloneModel)
+		diveToken = diveToken + 1
+		local myToken = diveToken
+		saved = { Tool = char:FindFirstChildOfClass("Tool") }
+		savedHipHeight = hum.HipHeight
+		savedMovement = {
+			WalkSpeed = hum.WalkSpeed,
+			JumpPower = hum.JumpPower,
+			JumpHeight = hum.JumpHeight,
+			AutoRotate = hum.AutoRotate,
+		}
+		baseSpeed = hum.WalkSpeed
+		pcall(function()
+			local animator = hum:FindFirstChildOfClass("Animator")
+			if animator then
+				local a = Instance.new("Animation")
+				a.AnimationId = FLOW_ANIM
+				animTrack = animator:LoadAnimation(a)
+				animTrack.Priority = Enum.AnimationPriority.Action4
+				animTrack.Looped = true
+			end
+		end)
+		setNoclip(char, true)
+		hum.HipHeight = savedHipHeight - SINK_DEPTH
+		hrp.CFrame = hrp.CFrame * CFrame.new(0, -SINK_DEPTH, 0)
+		do
+			local v = hrp.AssemblyLinearVelocity
+			hrp.AssemblyLinearVelocity = Vector3.new(v.X, 0, v.Z)
+		end
+		local vel = Vector3.zero
+		local yaw = surfYaw
+		local scanAcc = 0
+		local groundTargetY = nil
+		local function lockCF()
+			return CFrame.new(surfPos.X, surfPos.Y - SINK_DEPTH, surfPos.Z) * CFrame.Angles(0, yaw, 0)
+		end
+		task.spawn(function()
+			task.wait(ANIM_DELAY)
+			if not S.Under or myToken ~= diveToken or not char.Parent or not hrp.Parent then return end
+			if animTrack then animTrack:Play(0.15) end
+			hum.WalkSpeed = 0
+			hum.JumpPower = 0
+			hum.JumpHeight = 0
+			hum.AutoRotate = false
+			lockedCFrame = lockCF()
+			hrp.CFrame = lockedCFrame
+			hrp.Anchored = false
+			hrp.AssemblyLinearVelocity = Vector3.zero
+			hrp.AssemblyAngularVelocity = Vector3.zero
+			bodyLocked = true
+			lockConn = RunService.Heartbeat:Connect(function()
+				if not S.Under or not char.Parent then return end
+				if hum.Parent then
+					hum.WalkSpeed = 0
+					hum.JumpPower = 0
+					hum.JumpHeight = 0
+					hum.AutoRotate = false
+				end
+				if hrp.Parent and lockedCFrame then
+					hrp.Anchored = false
+					hrp.CFrame = lockedCFrame
+					hrp.AssemblyLinearVelocity = Vector3.zero
+					hrp.AssemblyAngularVelocity = Vector3.zero
+				end
+			end)
+		end)
+		frameConn = RunService.RenderStepped:Connect(function(dt)
+			if not S.Under or not char.Parent then return end
+			local cr2 = cloneModel and cloneModel.Parent and (cloneModel:FindFirstChild("HumanoidRootPart") or cloneModel.PrimaryPart)
+			if not cr2 then return end
+			local md = S.Lock and Vector3.zero or moveDirection(hum)
+			local speed = math.clamp(baseSpeed * S.CloneSpeed, 4, 90)
+			local moving = md.Magnitude > 0.1
+			local target = moving and (md * speed) or Vector3.zero
+			vel = vel:Lerp(target, 1 - math.exp(-dt * 16))
+			scanAcc = scanAcc + dt
+			if scanAcc >= 0.05 then
+				scanAcc = 0
+				if vel.Magnitude > 0.05 then
+					vel = wallFilter(Vector3.new(surfPos.X, surfY, surfPos.Z), vel, rpW, ex)
+				end
+				local gx, gz = surfPos.X + vel.X * 0.05, surfPos.Z + vel.Z * 0.05
+				local g = (not S.Lock) and groundAt(gx, gz, surfY + 1, rpG, ex) or nil
+				if moving and g then
+					local f = md.Unit
+					local gf = groundAt(gx + f.X * 1.5, gz + f.Z * 1.5, surfY + 1, rpG, ex)
+					if gf and gf > g and gf - g <= 2.5 then g = gf end
+				end
+				if g then groundTargetY = g + S.StandH end
+			end
+			local nx, nz = surfPos.X + vel.X * dt, surfPos.Z + vel.Z * dt
+			if groundTargetY and not S.Lock then
+				local diff = groundTargetY - surfY
+				local rate = diff > 0 and 18 or 40
+				surfY = surfY + math.clamp(diff * (1 - math.exp(-dt * 24)), -rate * dt, rate * dt)
+			end
+			surfPos = Vector3.new(nx, surfY, nz)
+			if moving then
+				local wanted = math.atan2(-md.X, -md.Z)
+				local delta = (wanted - yaw + math.pi) % (2 * math.pi) - math.pi
+				yaw = yaw + delta * (1 - math.exp(-dt * 12))
+			end
+			cr2.CFrame = CFrame.new(surfPos) * CFrame.Angles(0, yaw, 0)
+			local wantAnim = moving and "walk" or "idle"
+			local wantSpeed = moving and math.clamp(speed / 16, 0.7, 2.4) or 1
+			play(wantAnim, wantSpeed)
+			if bodyLocked and hrp.Parent then
+				lockedCFrame = lockCF()
+				hrp.CFrame = lockedCFrame
+			end
+		end)
+		S.Busy = false
+		uiRefresh()
+	end
+
+	surface = function()
+		if not S.Under then return end
+		local char = realChar
+		local hrp = char and char:FindFirstChild("HumanoidRootPart")
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		S.Under = false
+		S.Busy = true
+		local sv = saved
+		releaseBody()
+		if char and char.Parent and hrp and hrp.Parent then
+			restoreBody(char, hum, hrp)
+			guardFall(char, hrp.CFrame)
+			local tool = sv and sv.Tool
+			if tool and tool.Parent == char and hum and hum.Parent then
+				task.delay(0.12, function()
+					if S.Under or not char.Parent or tool.Parent ~= char then return end
+					pcall(function() hum:UnequipTools() end)
+					task.wait(0.05)
+					if not S.Under and char.Parent and hum.Parent then
+						pcall(function() hum:EquipTool(tool) end)
+					end
+				end)
+			end
+		else
+			lockedCFrame, savedMovement, savedHipHeight = nil, nil, nil
+			setNoclip(nil, false)
+		end
+		S.Busy = false
+		destroyModels()
+		restoreCamera(char)
+		saved = nil
+		realChar = nil
+		uiRefresh()
+	end
+
+	local function setMaster(on)
+		on = on == true
+		if S.Master == on then return end
+		S.Master = on
+		idleTime = 0
+		if not on and S.Under then surface() end
+		uiRefresh()
+	end
+
+	conns[#conns + 1] = RunService.Heartbeat:Connect(function(dt)
+		local c = LocalPlayer.Character
+		local h = c and c:FindFirstChildOfClass("Humanoid")
+		if S.Under and (not h or h.Health <= 0 or not realChar or not realChar.Parent) then
+			releaseBody()
+			S.Under = false
+			S.Busy = false
+			lockedCFrame, savedMovement, savedHipHeight = nil, nil, nil
+			setNoclip(nil, false)
+			destroyModels()
+			restoreCamera(LocalPlayer.Character)
+			saved, realChar = nil, nil
+			uiRefresh()
+			return
+		end
+		if not S.Master or S.Under or S.Busy then idleTime = 0 return end
+		local r = c and c:FindFirstChild("HumanoidRootPart")
+		if not h or not r or h.Health <= 0 then idleTime = 0 return end
+		local airborne = h.FloorMaterial == Enum.Material.Air or h.Sit
+		if not airborne then dive() end
+	end)
+
+	API.Destroy = function()
+		S.Master = false
+		API.OnChange = nil
+		pcall(function() if S.Under then surface() end end)
+		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
+		table.clear(conns)
+		unbindCamera()
+		destroyModels()
+		restoreCamera(LocalPlayer.Character)
+		genv.HanxInvisible = nil
+		if SharedEnv.HanxInvisible == API then SharedEnv.HanxInvisible = nil end
+	end
+	API.Set = function(v) setMaster(v == true) end
+	API.SetGhost = function(v)
+		S.Ghost = (v == true)
+		pcall(styleClone)
+	end
+	API.SetAlpha = function(v)
+		S.CloneAlpha = math.clamp(tonumber(v) or 0.55, 0, 0.95)
+		pcall(styleClone)
+	end
+	API.SetSpeed = function(v)
+		S.CloneSpeed = math.clamp(tonumber(v) or 1.1, 1.0, 2.0)
+	end
+	API.SetLock = function(v)
+		S.Lock = (v == true)
+	end
+	API.State = S
+	API.ApplyLook = function() pcall(styleClone) end
+	genv.HanxInvisible = API
+	return API
+end)()
+
+Callbacks["Survivor / InvisVip"] = function(v)
+	FeatureState.InvisVipEnable = (v == true) and isVipUnlocked()
+	if HanxInvisible then HanxInvisible.Set(FeatureState.InvisVipEnable == true) end
+end
+Callbacks["Survivor / InvisGhost"] = function(v)
+	FeatureState.InvisGhost = (v == true)
+	if HanxInvisible then HanxInvisible.SetGhost(FeatureState.InvisGhost) end
+end
+Callbacks["Survivor / InvisAlpha"] = function(v)
+	FeatureState.InvisAlpha = safeClamp(math.floor((tonumber(v) or 55) + 0.5), 0, 90)
+	if HanxInvisible then HanxInvisible.SetAlpha(FeatureState.InvisAlpha / 100) end
+end
+Callbacks["Survivor / InvisSpeed"] = function(v)
+	FeatureState.InvisSpeed = safeClamp(math.floor((tonumber(v) or 110) + 0.5), 100, 200)
+	if HanxInvisible then HanxInvisible.SetSpeed(FeatureState.InvisSpeed / 100) end
+end
+Callbacks["Survivor / InvisLock"] = function(v)
+	FeatureState.InvisLock = (v == true)
+	if HanxInvisible then HanxInvisible.SetLock(FeatureState.InvisLock) end
+end
+
+table.insert(TOFDowngradeHooks, function()
+	FeatureState.InvisVipEnable = false
+	if HanxInvisible then pcall(HanxInvisible.Set, false) end
+end)
+table.insert(TOFCleanupHooks, function()
+	pcall(function()
+		if HanxInvisible then HanxInvisible.Destroy() end
+	end)
+end)
+
+-- ============================================================================
 -- -- SURVIVOR (TWIST OF FATE — FREE FOV-BOUND AIM & VIP 360° OMNI-AIM) --
 -- ============================================================================
 
@@ -22238,6 +22921,56 @@ local function buildSurvivor()
 		},
 	})
 
+	local invisSec = sectionCard(GUIRefs.RightColumn, "INVISIBLE GHOST (VIP)")
+	addFeatureRow(invisSec, {
+		Title = "Invisible Ghost (VIP)",
+		Subtitle = "Sembunyi bawah tanah + ghost clone rapi • VIP",
+		Icon = "ghost",
+		Key = "Survivor / InvisVip",
+		Vip = true,
+		SyncKey = "InvisVipEnable",
+		GetState = function() return isVipUnlocked() and FeatureState.InvisVipEnable == true end,
+		OnToggle = function(v)
+			if HanxInvisible then HanxInvisible.Set((v == true) and isVipUnlocked()) end
+		end,
+		Controls = {
+			{
+				Type = "toggle",
+				Label = "Ghost Clone",
+				Default = true,
+				Key = "Survivor / InvisGhost",
+				GetState = function() return FeatureState.InvisGhost ~= false end,
+			},
+			{
+				Type = "slider",
+				Label = "Ghost Transparency",
+				Min = 0,
+				Max = 90,
+				Default = 55,
+				Suffix = " %",
+				Key = "Survivor / InvisAlpha",
+				GetState = function() return FeatureState.InvisAlpha or 55 end,
+			},
+			{
+				Type = "slider",
+				Label = "Clone Speed",
+				Min = 100,
+				Max = 200,
+				Default = 110,
+				Suffix = " %",
+				Key = "Survivor / InvisSpeed",
+				GetState = function() return FeatureState.InvisSpeed or 110 end,
+			},
+			{
+				Type = "toggle",
+				Label = "Mode Lock (Diam)",
+				Default = false,
+				Key = "Survivor / InvisLock",
+				GetState = function() return FeatureState.InvisLock == true end,
+			},
+		},
+	})
+
 	-- Baris berpasangan: FREE kiri, VIP kanan. Fitur tanpa pasangan ditaruh di baris terakhir.
 	addModuleRow({ freeSec }, { vipSec })
 	addModuleRow({ apFreeSec }, { apVipSec })
@@ -22246,6 +22979,7 @@ local function buildSurvivor()
 	addModuleRow({ noFallSec }, { fakePerkSec })
 	addModuleRow({ genFreeSec }, { palletSec })
 	addModuleRow({ moveSec }, { trapSec })
+	addModuleRow({ invisSec }, {})
 end
 
 -- Navigasi + UI floating + event runtime dibungkus fungsi sendiri agar local register
