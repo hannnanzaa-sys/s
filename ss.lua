@@ -1478,7 +1478,7 @@ do
 			invokeCallback("Visuals / StatusHooks", viz.ShowStatusHooks == true)
 			invokeCallback("Visuals / OutlineOnly", viz.OutlineOnly ~= false)
 			invokeCallback("Visuals / ShowGenProgress", viz.ShowGenProgress ~= false)
-			invokeCallback("Visuals / GeneratorESP", viz.GeneratorEsp == true)
+			invokeCallback("Visuals / GeneratorESP", true)
 			invokeCallback("Visuals / PalletESP", viz.Pallet == true)
 			invokeCallback("Visuals / VaultESP", viz.Vault == true)
 			invokeCallback("Visuals / SCPESP", viz.SCP == true)
@@ -11582,7 +11582,7 @@ local HanxFullVisuals = {
 	SurvivorColor   = Color3.fromRGB(64, 224, 208),
 	KillerColor     = Color3.fromRGB(255, 55, 55),
 
-	GeneratorEsp    = false,
+	GeneratorEsp    = true,
 	ShowGenProgress = true,
 	GenColor        = Color3.fromRGB(255, 255, 255),
 
@@ -12943,17 +12943,23 @@ local function addVisualSliderControl(parentContainer, opts)
 	return card
 end
 
--- ===== [GEN PROGRESS] Bar neon untuk setiap GEN (panel GUI, tanpa ubah GEN ESP) =====
-local GEN_BAR_BG = Color3.fromRGB(5, 11, 30)
-local GEN_BAR_EDGE = Color3.fromRGB(70, 255, 170)
-local GEN_BAR_GLOW = Color3.fromRGB(0, 255, 140)
-local GEN_BAR_FAIL = Color3.fromRGB(255, 85, 95)
-local GEN_BAR_TEXT = Color3.fromRGB(235, 255, 248)
-local GEN_BAR_FILL = ColorSequence.new({
-	ColorSequenceKeypoint.new(0, Color3.fromRGB(20, 255, 140)),
-	ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 230, 220)),
+-- ===== [GEN PROGRESS] Satu bar neon premium di atas ESP Generator =====
+local GENP_EDGE = Color3.fromRGB(90, 255, 195)
+local GENP_GLOW = Color3.fromRGB(45, 245, 175)
+local GENP_CYAN = Color3.fromRGB(95, 240, 255)
+local GENP_FAIL = Color3.fromRGB(255, 90, 105)
+local GENP_FILL = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 150, 112)),
+	ColorSequenceKeypoint.new(0.42, Color3.fromRGB(22, 250, 150)),
+	ColorSequenceKeypoint.new(0.78, Color3.fromRGB(75, 255, 200)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(95, 238, 255)),
 })
-local GEN_BAR_FAIL_FILL = ColorSequence.new(GEN_BAR_FAIL)
+local GENP_FILL_DONE = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(10, 215, 150)),
+	ColorSequenceKeypoint.new(0.48, Color3.fromRGB(80, 255, 195)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 245, 255)),
+})
+local GENP_FAIL_FILL = ColorSequence.new(GENP_FAIL)
 
 local function genProgressCompleted(model)
 	if not isValidObj(model) then return false end
@@ -13000,240 +13006,237 @@ local function addGenProgressPanel(parentContainer)
 
 	local panel = make("Frame", {
 		Name = "GenProgressPanel",
-		BackgroundColor3 = Color3.fromRGB(5, 10, 32),
-		BackgroundTransparency = 0.03,
+		BackgroundColor3 = Color3.fromRGB(8, 20, 38),
+		BackgroundTransparency = 0.18,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
+		Size = UDim2.new(1, 0, 0, 56),
 		LayoutOrder = nextOrder(parentContainer),
 	}, parentContainer)
-	corner(panel, 14)
-	stroke(panel, Color3.fromRGB(30, 52, 92), 1, 0.35)
-	pad(panel, 9, 9, 9, 9)
-	listLayout(panel, Enum.FillDirection.Vertical, 7)
-
-	local emptyLbl = make("TextLabel", {
-		Name = "GenEmpty",
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 26),
-		Text = "Mencari generator...",
-		TextColor3 = Color3.fromRGB(150, 170, 200),
-		TextSize = fsz(9.5),
-		Font = Enum.Font.Gotham,
-		TextXAlignment = Enum.TextXAlignment.Center,
+	corner(panel, 17)
+	make("UIGradient", {
+		Rotation = 90,
+		Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(15, 36, 54)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(9, 21, 38)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(5, 13, 28)),
+		}),
 	}, panel)
+	stroke(panel, Color3.fromRGB(72, 190, 170), 1, 0.58)
 
-	local rows = {}
-	local rowSeq = 0
-	local lastScan = -999
-	local lastRead = -999
+	local outerGlowFrame = make("Frame", {
+		Name = "OuterGlow",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(-3, -3),
+		Size = UDim2.new(1, 6, 1, 6),
+	}, panel)
+	corner(outerGlowFrame, 20)
+	local outerGlow = stroke(outerGlowFrame, GENP_GLOW, 3, 0.72)
 
-	local function makeRow()
-		rowSeq += 1
-		local block = make("Frame", {
-			Name = "GenBlock_" .. tostring(rowSeq),
-			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			LayoutOrder = rowSeq,
-		}, panel)
-		listLayout(block, Enum.FillDirection.Vertical, 2)
+	local bar = make("Frame", {
+		Name = "Bar",
+		BackgroundColor3 = Color3.fromRGB(3, 11, 22),
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(12, 13),
+		Size = UDim2.new(1, -24, 0, 30),
+		ClipsDescendants = true,
+	}, panel)
+	corner(bar, 99)
+	local barStroke = stroke(bar, GENP_EDGE, 1.5, 0.05)
 
-		local wrap = make("Frame", {
-			Name = "BarWrap",
-			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 24),
-		}, block)
-		corner(wrap, 99)
-		local glowStroke = stroke(wrap, GEN_BAR_GLOW, 3.5, 0.78)
+	-- Lapisan kaca tipis (glassmorphism) di atas bar.
+	local glass = make("Frame", {
+		Name = "Glass",
+		BackgroundColor3 = Color3.fromRGB(190, 240, 255),
+		BackgroundTransparency = 0.9,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(1, 1),
+		Size = UDim2.new(1, -2, 0, 11),
+		ZIndex = 3,
+	}, bar)
+	corner(glass, 99)
+	make("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.35),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, glass)
 
-		local bar = make("Frame", {
-			Name = "Bar",
-			BackgroundColor3 = GEN_BAR_BG,
-			BackgroundTransparency = 0,
+	local fill = make("Frame", {
+		Name = "Fill",
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(0, 1),
+		ZIndex = 2,
+	}, bar)
+	corner(fill, 99)
+	local fillGrad = make("UIGradient", { Color = GENP_FILL, Rotation = 0 }, fill)
+	local fillStroke = stroke(fill, Color3.fromRGB(165, 255, 230), 1, 0.5)
+	local fillShine = make("Frame", {
+		Name = "Shine",
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0.45, 0),
+		ZIndex = 3,
+	}, fill)
+	corner(fillShine, 99)
+	make("UIGradient", {
+		Rotation = 90,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.74),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, fillShine)
+
+	local streak = make("Frame", {
+		Name = "Streak",
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Size = UDim2.new(0.22, 0, 1, 0),
+		Position = UDim2.new(-0.3, 0, 0, 0),
+		ZIndex = 4,
+	}, bar)
+	make("UIGradient", {
+		Rotation = 12,
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.5, 0.72),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+	}, streak)
+
+	local particles = {}
+	for i = 1, 5 do
+		local dotSize = (i == 2) and 3 or 2
+		local dot = make("Frame", {
+			Name = "Spark" .. tostring(i),
+			BackgroundColor3 = (i % 2 == 0) and GENP_CYAN or Color3.fromRGB(155, 255, 195),
+			BackgroundTransparency = 0.2,
 			BorderSizePixel = 0,
-			Position = UDim2.fromOffset(3, 3),
-			Size = UDim2.new(1, -6, 1, -6),
-			ClipsDescendants = true,
-		}, wrap)
-		corner(bar, 99)
-		local edgeStroke = stroke(bar, GEN_BAR_EDGE, 1.4, 0)
-
-		local fill = make("Frame", {
-			Name = "Fill",
-			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-			BorderSizePixel = 0,
-			Size = UDim2.fromScale(0, 1),
-			ZIndex = 2,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(0, 0, 0.5, 0),
+			Size = UDim2.fromOffset(dotSize, dotSize),
+			Visible = false,
+			ZIndex = 5,
 		}, bar)
-		corner(fill, 99)
-		local grad = make("UIGradient", { Color = GEN_BAR_FILL, Rotation = 0 }, fill)
-		local fillEdge = stroke(fill, Color3.fromRGB(150, 255, 220), 1.2, 0.55)
-
-		local pctLbl = make("TextLabel", {
-			Name = "Percent",
-			BackgroundTransparency = 1,
-			Size = UDim2.fromScale(1, 1),
-			Text = "0%",
-			TextColor3 = Color3.fromRGB(255, 255, 255),
-			TextStrokeColor3 = Color3.fromRGB(2, 8, 22),
-			TextStrokeTransparency = 0.45,
-			TextSize = fsz(9.5),
-			Font = Enum.Font.GothamBold,
-			ZIndex = 3,
-		}, bar)
-
-		local title = make("TextLabel", {
-			Name = "GenTitle",
-			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(4, 0),
-			Size = UDim2.new(1, -8, 0, 14),
-			Text = "GEN",
-			TextColor3 = Color3.fromRGB(190, 240, 225),
-			TextSize = fsz(9),
-			Font = Enum.Font.GothamBold,
-			TextXAlignment = Enum.TextXAlignment.Left,
-		}, block)
-
-		return {
-			block = block,
-			edgeStroke = edgeStroke,
-			glowStroke = glowStroke,
-			fill = fill,
-			grad = grad,
-			fillEdge = fillEdge,
-			pctLbl = pctLbl,
-			title = title,
-			target = 0,
-			shown = 0,
-			failed = false,
-			failText = "GAGAL",
-			lastText = "",
-			goneAt = nil,
+		corner(dot, 99)
+		particles[i] = {
+			frame = dot,
+			speed = 0.26 + i * 0.07,
+			offset = i * 0.19,
+			yAmp = 0.14 + i * 0.025,
+			ySpeed = 2.0 + i * 0.35,
+			baseY = 0.5 + (((i % 3) - 1) * 0.13),
 		}
 	end
 
-	local function renderRow(row)
-		local ratio = row.failed and 0 or safeClamp(row.shown / 100, 0, 1)
-		row.fill.Size = UDim2.fromScale(ratio, 1)
+	local flash = make("Frame", {
+		Name = "Flash",
+		BackgroundColor3 = Color3.fromRGB(210, 255, 240),
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		ZIndex = 6,
+	}, bar)
+	corner(flash, 99)
 
-		local txt
-		if row.failed then
-			txt = row.failText or "GAGAL"
-		else
-			local shownInt = math.floor(row.shown + 0.5)
-			if shownInt >= 100 then
-				shownInt = (row.target >= 100) and 100 or 99
-			elseif shownInt < 0 then
-				shownInt = 0
-			end
-			txt = tostring(shownInt) .. "%"
-		end
-		if txt ~= row.lastText then
-			row.lastText = txt
-			row.pctLbl.Text = txt
-		end
+	local pctLbl = make("TextLabel", {
+		Name = "Percent",
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Text = "0%",
+		TextColor3 = Color3.fromRGB(246, 255, 250),
+		TextStrokeColor3 = Color3.fromRGB(2, 10, 20),
+		TextStrokeTransparency = 0.35,
+		TextSize = fsz(10.5),
+		Font = Enum.Font.GothamBlack,
+		ZIndex = 7,
+	}, bar)
 
-		local failCol = row.failed
-		row.edgeStroke.Color = failCol and GEN_BAR_FAIL or GEN_BAR_EDGE
-		row.glowStroke.Color = failCol and GEN_BAR_FAIL or GEN_BAR_GLOW
-		row.fillEdge.Color = failCol and GEN_BAR_FAIL or Color3.fromRGB(150, 255, 220)
-		row.grad.Color = failCol and GEN_BAR_FAIL_FILL or GEN_BAR_FILL
-		row.pctLbl.TextColor3 = failCol and Color3.fromRGB(255, 200, 200) or Color3.fromRGB(255, 255, 255)
-		row.title.TextColor3 = failCol and Color3.fromRGB(255, 160, 160) or Color3.fromRGB(190, 240, 225)
-	end
+	local gens = {}
+	local target = 0
+	local lastTarget = 0
+	local shown = 0
+	local failed = false
+	local failText = "GAGAL"
+	local empty = true
+	local completed = false
+	local celebrated = false
+	local lastText = ""
+	local lastScan = -999
+	local lastRead = -999
+	local streakPhase = 0
+	local pulseT = 0
+	local alive = true
+	local hbConn
 
-	local function scanGenerators(now)
+	local function scanGenerators()
 		local scanRoot = Workspace:FindFirstChild("Map") or Workspace
 		local found = {}
 		for _, obj in ipairs(scanRoot:GetDescendants()) do
 			if obj.Name == "Generator" and (obj:IsA("Model") or obj:IsA("Folder") or obj:IsA("BasePart")) then
 				local okCore, core = pcall(getGeneratorCorePart, obj)
 				if okCore and core ~= nil then
-					table.insert(found, obj)
-					if #found >= 24 then break end
+					found[#found + 1] = obj
+					if #found >= 32 then break end
 				end
 			end
 		end
-		table.sort(found, function(a, b)
-			local pa = getObjectPosition(a) or Vector3.zero
-			local pb = getObjectPosition(b) or Vector3.zero
-			if math.abs(pa.X - pb.X) > 2 then return pa.X < pb.X end
-			return pa.Z < pb.Z
-		end)
-
-		local foundSet = {}
-		for i, obj in ipairs(found) do
-			foundSet[obj] = true
-			local row = rows[obj]
-			if not row then
-				row = makeRow()
-				rows[obj] = row
-			end
-			-- Baris lama yang sempat hilang lalu muncul lagi: pulihkan.
-			if row.goneAt then
-				row.goneAt = nil
-				row.failed = false
-				row.failText = "GAGAL"
-			end
-			local titleText = "GEN " .. tostring(i)
-			if row.title.Text ~= titleText then
-				row.title.Text = titleText
-			end
-		end
-
-		for obj, row in pairs(rows) do
-			if not foundSet[obj] then
-				if not row.goneAt then
-					row.goneAt = now
-					row.failed = true
-					row.failText = "GAGAL"
-					row.target = 0
-				end
-				if (now - row.goneAt) >= 2.5 then
-					destroySafe(row.block)
-					rows[obj] = nil
-				end
-			end
-		end
-
-		emptyLbl.Visible = (next(rows) == nil)
+		gens = found
 	end
 
-	local function readProgress(now)
-		for obj, row in pairs(rows) do
-			if row.goneAt then
-				row.failed = true
-				row.failText = "GAGAL"
-				row.target = 0
-			elseif not isValidObj(obj) then
-				row.failed = true
-				row.failText = "GAGAL"
-				row.target = 0
-			else
-				local ok, pct = pcall(computeGeneratorProgress, obj)
-				if not ok then
-					row.failed = true
-					row.failText = "ERROR"
-					row.target = 0
-				elseif genProgressFailed(obj) then
-					row.failed = true
-					row.failText = "GAGAL"
-					row.target = 0
+	local function readActual()
+		if #gens == 0 then
+			empty = true
+			return 0, false, nil
+		end
+		empty = false
+		local count, sum = 0, 0
+		local allDone = true
+		local anyFail = false
+		local errText = nil
+		for _, obj in ipairs(gens) do
+			if isValidObj(obj) then
+				if genProgressFailed(obj) then
+					anyFail = true
+					errText = errText or "GAGAL"
 				else
-					local v = safeClamp(tonumber(pct) or 0, 0, 100)
-					-- 100% hanya boleh kalau GEN benar-benar selesai.
-					if v >= 100 and not genProgressCompleted(obj) then v = 99 end
-					row.failed = false
-					row.failText = "GAGAL"
-					row.target = math.floor(v + 0.5)
+					local ok, pct = pcall(computeGeneratorProgress, obj)
+					if not ok then
+						anyFail = true
+						errText = "ERROR"
+					else
+						local v = safeClamp(tonumber(pct) or 0, 0, 100)
+						local done = genProgressCompleted(obj)
+						if v >= 100 and not done then v = 99 end
+						if not done then allDone = false end
+						sum += v
+						count += 1
+					end
 				end
 			end
 		end
+		if anyFail then
+			return nil, true, errText or "GAGAL"
+		end
+		if count == 0 then
+			empty = true
+			return 0, false, nil
+		end
+		if allDone then
+			return 100, false, nil
+		end
+		local avg = sum / count
+		local rounded = math.floor(avg + 0.5)
+		if rounded >= 100 then rounded = 99 end
+		if rounded < 0 then rounded = 0 end
+		return rounded, false, nil
 	end
 
-	local alive = true
-	local hbConn
 	local function stopPanel()
 		if not alive then return end
 		alive = false
@@ -13241,7 +13244,7 @@ local function addGenProgressPanel(parentContainer)
 			pcall(function() hbConn:Disconnect() end)
 			hbConn = nil
 		end
-		table.clear(rows)
+		gens = {}
 	end
 
 	trackVisualConn(panel.Destroying:Connect(stopPanel))
@@ -13251,26 +13254,148 @@ local function addGenProgressPanel(parentContainer)
 
 	hbConn = RunService.Heartbeat:Connect(function(dt)
 		if not alive or isVisualStale() or not panel.Parent then return end
+		dt = math.clamp(tonumber(dt) or 0.016, 0.001, 0.1)
 		local now = os.clock()
 		local slow = FeatureState.SlowMode == true
+
 		if now - lastScan >= (slow and 2.5 or 1.0) then
 			lastScan = now
-			pcall(scanGenerators, now)
+			pcall(scanGenerators)
 		end
 		if now - lastRead >= (slow and 0.6 or 0.2) then
 			lastRead = now
-			pcall(readProgress, now)
-		end
-		for _, row in pairs(rows) do
-			local diff = row.target - row.shown
-			if row.failed then
-				row.shown = row.shown + (0 - row.shown) * math.clamp(dt * 14, 0, 1)
-			elseif math.abs(diff) < 0.4 then
-				row.shown = row.target
+			local okRead, newTarget, isFail, failLabel = pcall(readActual)
+			if not okRead then
+				failed = true
+				failText = "ERROR"
+			elseif isFail then
+				failed = true
+				failText = failLabel or "GAGAL"
 			else
-				row.shown = row.shown + diff * math.clamp(dt * 10, 0, 1)
+				failed = false
+				failText = "GAGAL"
+				local nt = safeClamp(tonumber(newTarget) or 0, 0, 100)
+				-- Reset benar-benar saat generasi baru mulai (target turun drastis).
+				if lastTarget >= 50 and nt <= 10 then
+					shown = 0
+					completed = false
+					celebrated = false
+				elseif nt < lastTarget - 20 then
+					shown = nt
+					completed = false
+					celebrated = false
+				end
+				lastTarget = nt
+				target = nt
+				completed = (nt >= 100)
 			end
-			renderRow(row)
+		end
+
+		-- Animasi halus 0%–100% (easing eksponensial, tanpa lompatan).
+		if not failed then
+			if empty then
+				shown = 0
+			else
+				local speed = 6.5
+				if completed then speed = 4.6 elseif target < shown then speed = 11 end
+				if math.abs(target - shown) < 0.12 then
+					shown = target
+				else
+					shown = shown + (target - shown) * (1 - math.exp(-dt * speed))
+					if shown < 0 then shown = 0 end
+					if target < 100 and shown > target then shown = target end
+				end
+				if completed and target >= 100 and shown >= 99.2 then
+					shown = 100
+				end
+			end
+		end
+
+		pulseT += dt
+		local pulse = 0.5 + 0.5 * math.sin(pulseT * (completed and 2.4 or 3.6))
+		local ratio = safeClamp(shown / 100, 0, 1)
+		fill.Size = UDim2.fromScale(ratio, 1)
+
+		if failed then
+			fillGrad.Color = GENP_FAIL_FILL
+			barStroke.Color = GENP_FAIL
+			barStroke.Transparency = 0.05 + pulse * 0.12
+			outerGlow.Color = GENP_FAIL
+			outerGlow.Transparency = 0.6 + pulse * 0.2
+			fillStroke.Color = GENP_FAIL
+			fillStroke.Transparency = 0.35
+			streak.Visible = false
+		else
+			local done = completed and target >= 100 and shown >= 99.5
+			fillGrad.Color = done and GENP_FILL_DONE or GENP_FILL
+			barStroke.Color = done and Color3.fromRGB(140, 255, 215) or GENP_EDGE
+			barStroke.Transparency = done and (pulse * 0.08) or (0.05 + pulse * 0.16)
+			outerGlow.Color = GENP_GLOW
+			outerGlow.Transparency = done and (0.34 + pulse * 0.22) or (0.62 + pulse * 0.18)
+			fillStroke.Color = done and Color3.fromRGB(210, 255, 245) or Color3.fromRGB(165, 255, 230)
+			fillStroke.Transparency = done and (0.15 + pulse * 0.15) or 0.5
+			-- Kilau cahaya bergerak di seluruh bar.
+			streak.Visible = true
+			local sp = completed and 0.42 or 0.3
+			streakPhase = (streakPhase + dt * sp) % 1.35
+			streak.Position = UDim2.new(streakPhase - 0.45, 0, 0, 0)
+			streak.BackgroundTransparency = done and 0.0 or 0.08
+		end
+
+		-- Partikel kecil hanya di bagian yang sudah terisi.
+		for i, p in ipairs(particles) do
+			if failed or empty or shown < 2 then
+				p.frame.Visible = false
+			else
+				p.frame.Visible = true
+				local ph = (now * p.speed + p.offset * 3) % 1
+				local px = ph * math.max(0.04, shown / 100)
+				local py = math.clamp(p.baseY + math.sin(now * p.ySpeed + i) * p.yAmp, 0.16, 0.84)
+				p.frame.Position = UDim2.new(px, 0, py, 0)
+				p.frame.BackgroundTransparency = 0.2 + 0.35 * math.abs(math.sin(now * 3.2 + i))
+			end
+		end
+
+		-- Counter persentase (100% hanya saat proses benar-benar selesai).
+		local txt
+		if failed then
+			txt = failText
+			pctLbl.TextColor3 = Color3.fromRGB(255, 205, 210)
+		else
+			local val = math.floor(shown + 0.5)
+			if val >= 100 then
+				val = (completed and target >= 100) and 100 or 99
+			elseif val < 0 then
+				val = 0
+			end
+			txt = tostring(val) .. "%"
+			pctLbl.TextColor3 = (completed and val >= 100) and Color3.fromRGB(235, 255, 245) or Color3.fromRGB(246, 255, 250)
+		end
+		if txt ~= lastText then
+			lastText = txt
+			pctLbl.Text = txt
+		end
+
+		-- Animasi selesai: kilatan glow lebih terang lalu bernapas halus.
+		local doneNow = (not failed) and completed and target >= 100 and shown >= 99.5
+		if doneNow and not celebrated then
+			celebrated = true
+			pcall(function()
+				flash.BackgroundTransparency = 0.45
+				local tw = TweenService:Create(flash, TweenInfo.new(0.55, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 })
+				tw:Play()
+				local tw2 = TweenService:Create(outerGlowFrame, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(1, 12, 1, 12) })
+				tw2:Play()
+				task.delay(0.35, function()
+					if not alive or not outerGlowFrame.Parent then return end
+					pcall(function()
+						local tw3 = TweenService:Create(outerGlowFrame, TweenInfo.new(0.5, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.new(1, 6, 1, 6) })
+						tw3:Play()
+					end)
+				end)
+			end)
+		elseif not doneNow then
+			celebrated = false
 		end
 	end)
 	trackVisualConn(hbConn)
@@ -13378,6 +13503,7 @@ local function buildVisuals()
 	local vGen = sectionCard(GUIRefs.RightColumn, "GENERATOR")
 	local vObj = sectionCard(GUIRefs.RightColumn, "OBJECTS")
 	local vTrap = sectionCard(GUIRefs.RightColumn, "TRAP & RANGE")
+	addGenProgressPanel(vGen)
 
 	addFeatureRow(vSurv, {
 		Title = "Survivor ESP",
@@ -13488,7 +13614,6 @@ local function buildVisuals()
 			end
 		end,
 	})
-	addGenProgressPanel(vGen)
 	addSpectrumBoxColorControl(vGen, {
 		Title = "Generator Color",
 		Default = HanxFullVisuals.GenColor,
