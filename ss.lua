@@ -1002,7 +1002,7 @@ do
 			CamDBDV2PitchMax = safeClamp(tonumber(FeatureState.CamDBDV2PitchMax) or 0.45, 0, 1.2),
 			CamDBDV2FOV = safeClamp(tonumber(FeatureState.CamDBDV2FOV) or 70, 50, 100),
 			CamZoomOut = FeatureState.CamZoomOut == true,
-			CamZoomOutDistance = safeClamp(tonumber(FeatureState.CamZoomOutDistance) or 80, 15, 500),
+			CamZoomOutDistance = safeClamp(tonumber(FeatureState.CamZoomOutDistance) or 80, 10, 500),
 			SkipLoading = FeatureState.SkipLoading == true,
 			TrapSkill = FeatureState.TrapSkill == true,
 			TrapSkillMode = (FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
@@ -1255,7 +1255,7 @@ do
 		FeatureState.CamDBDV2PitchMax = safeClamp(tonumber(data.CamDBDV2PitchMax) or 0.45, 0, 1.2)
 		FeatureState.CamDBDV2FOV = safeClamp(tonumber(data.CamDBDV2FOV) or 70, 50, 100)
 		FeatureState.CamZoomOut = (data.CamZoomOut == true)
-		FeatureState.CamZoomOutDistance = safeClamp(tonumber(data.CamZoomOutDistance) or 80, 15, 500)
+		FeatureState.CamZoomOutDistance = safeClamp(tonumber(data.CamZoomOutDistance) or 80, 10, 500)
 		if FeatureState.CamZoomOut then FeatureState.CamDBD = false; FeatureState.CamDBDV2 = false end
 		if FeatureState.CamDBDV2 then FeatureState.CamDBD = false end
 		FeatureState.SkipLoading = (data.SkipLoading == true)
@@ -7277,7 +7277,7 @@ end
 do
 local camZoomState = { savedMin = nil, savedMax = nil }
 Callbacks["Misc / CamZoomOutDistance"] = function(v)
-	FeatureState.CamZoomOutDistance = safeClamp(tonumber(v) or 80, 15, 500)
+	FeatureState.CamZoomOutDistance = safeClamp(tonumber(v) or 80, 10, 500)
 end
 Callbacks["Misc / CamZoomOut"] = function(v)
 	FeatureState.CamZoomOut = (v == true)
@@ -7310,7 +7310,7 @@ trackConn(RunService.RenderStepped:Connect(function()
 	if not (cam and char) then return end
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not root then return end
-	local dist = safeClamp(tonumber(FeatureState.CamZoomOutDistance) or 80, 15, 500)
+	local dist = safeClamp(tonumber(FeatureState.CamZoomOutDistance) or 80, 10, 500)
 	local look = cam.CFrame.LookVector
 	local focusPos = root.Position + Vector3.new(0, 1.6, 0)
 	pcall(function()
@@ -13876,7 +13876,7 @@ local function buildMisc()
 		SyncKey = "CamZoomOut",
 		GetState = function() return FeatureState.CamZoomOut == true end,
 		Controls = {
-			{ Type = "slider", Label = "Distance", Min = 15, Max = 500, Default = FeatureState.CamZoomOutDistance or 80, Suffix = "m", Decimals = 0, Key = "Misc / CamZoomOutDistance", GetState = function() return FeatureState.CamZoomOutDistance end },
+			{ Type = "slider", Label = "Distance", Min = 10, Max = 500, Default = FeatureState.CamZoomOutDistance or 80, Suffix = "m", Decimals = 0, Key = "Misc / CamZoomOutDistance", GetState = function() return FeatureState.CamZoomOutDistance end },
 		},
 	})
 
