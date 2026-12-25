@@ -7153,6 +7153,7 @@ local function camDBDCapture()
 	camDBDState.lastSetCF, camDBDState.lastCleanCF = nil, nil
 	camDBDState.extraRot, camDBDState.prevBaseRot = nil, nil
 	camDBDState.smoothRot = nil
+	camDBDState.lastSetCF, camDBDState.lastBaseCF = nil, nil
 end
 local function camDBDRestore()
 	pcall(function()
@@ -7163,25 +7164,8 @@ local function camDBDRestore()
 		if cam and camDBDState.fov then cam.FieldOfView = camDBDState.fov end
 	end)
 end
-Callbacks["Misc / CamDBD"] = function(v)
-	FeatureState.CamDBD = (v == true)
-	if FeatureState.CamDBD and FeatureState.CamDBDV2 then
-		FeatureState.CamDBDV2 = false
-		invokeCallback("Misc / CamDBDV2", false)
-	end
-	if not FeatureState.CamDBD then
-		camDBDState.smoothPos = nil
-		camDBDState.smoothCF = nil
-		camDBDState.extraYaw, camDBDState.extraPitch = 0, 0
-		camDBDState.lastSetCF, camDBDState.lastCleanCF = nil, nil
-		camDBDState.extraRot, camDBDState.prevBaseRot = nil, nil
-		camDBDState.smoothRot = nil
-		camDBDRestore()
-	else
-		camDBDCapture()
-	end
-end
-trackConn(RunService.RenderStepped:Connect(function(dt)
+local CAMDBD_BIND = "HanxCamDBDFollow"
+local function camDBDStep(dt)
 	-- [HEMAT FRAME / LUA PROTECT] kalau dua fitur mati, jangan sentuh UIS tiap frame.
 	if not FeatureState.CamDBDFreeCursor and not FeatureState.CamDBD then return end
 	if FeatureState.CamDBDFreeCursor then
@@ -7198,23 +7182,41 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 	pcall(function()
 		LP.CameraMode = Enum.CameraMode.Classic
 		local z = safeClamp(tonumber(FeatureState.CamDBDZoom) or 9, 4, 20)
-		LP.CameraMinZoomDistance = z
-		LP.CameraMaxZoomDistance = z
+		if LP.CameraMinZoomDistance ~= z then LP.CameraMinZoomDistance = z end
+		if LP.CameraMaxZoomDistance ~= z then LP.CameraMaxZoomDistance = z end
+		-- [FIX GETAR] Ambil kamera yang bersih. Kalau kamera game tidak sempat
+		-- menimpa CFrame kita frame lalu, pakai base terakhir supaya offset
+		-- tidak menumpuk tiap frame (ini penyebab kamera bergetar).
+		local baseCF = cam.CFrame
+		if camDBDState.lastSetCF and camDBDState.lastBaseCF
+			and (baseCF.Position - camDBDState.lastSetCF.Position).Magnitude < 0.05 then
+			baseCF = camDBDState.lastBaseCF
+		end
+		camDBDState.lastBaseCF = baseCF
 		-- Ikuti FOV kamera player asli dengan sedikit jeda (smooth) supaya tidak kaget.
 		local playerFov = cam.FieldOfView
+		if camDBDState.lastFovSet and math.abs(playerFov - camDBDState.lastFovSet) < 0.05 and camDBDState.playerFov then
+			playerFov = camDBDState.playerFov
+		end
+		camDBDState.playerFov = playerFov
 		if not camDBDState.smoothFov then camDBDState.smoothFov = playerFov end
 		local delayMul = safeClamp(tonumber(FeatureState.CamDBDDelay) or 20, 5, 60) / 10
-		local alpha = math.clamp((dt or 0.016) * delayMul, 0, 1)
+		local stepDt = math.clamp(dt or 0.016, 0.001, 0.1)
+		local alpha = math.clamp(stepDt * delayMul, 0, 1)
 		camDBDState.smoothFov = camDBDState.smoothFov + (playerFov - camDBDState.smoothFov) * alpha
-		cam.FieldOfView = safeClamp(camDBDState.smoothFov, 30, 120)
-		local baseCF = cam.CFrame
+		local fovNow = safeClamp(camDBDState.smoothFov, 30, 120)
+		cam.FieldOfView = fovNow
+		camDBDState.lastFovSet = fovNow
 		local lookVector = baseCF.LookVector
 		local yaw = math.atan2(lookVector.X, lookVector.Z)
 		if camDBDState.lastYaw then
 			local delta = yaw - camDBDState.lastYaw
 			if delta > math.pi then delta -= 2 * math.pi end
 			if delta < -math.pi then delta += 2 * math.pi end
-			camDBDState.lean = camDBDState.lean * 0.85 + delta * 6
+			-- [FIX GETAR] Redaman lean tidak tergantung FPS.
+			local decay = 1 - math.min(1, stepDt * 9)
+			local gain = delta * 6 * math.clamp(stepDt * 60, 0.25, 2)
+			camDBDState.lean = camDBDState.lean * decay + gain
 		end
 		camDBDState.lastYaw = yaw
 		local rightVec = baseCF.RightVector
@@ -7227,17 +7229,43 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		local targetPos = baseCF.Position + offset
 		if not camDBDState.smoothPos then camDBDState.smoothPos = targetPos end
 		local delayVal = safeClamp(tonumber(FeatureState.CamDBDDelay) or 20, 5, 60)
-		local smoothAlpha = 1 - math.exp(-(dt or 0.016) * (delayVal / 4))
+		local smoothAlpha = 1 - math.exp(-stepDt * (delayVal / 4))
 		camDBDState.smoothPos = camDBDState.smoothPos:Lerp(targetPos, smoothAlpha)
 		-- Arah/geser kamera pakai arah asli game apa adanya (normal, tidak ditahan/di-center-kan).
 		local finalCF = CFrame.new(camDBDState.smoothPos) * (baseCF - baseCF.Position) * CFrame.Angles(0, 0, leanRoll)
 		cam.CFrame = finalCF
+		camDBDState.lastSetCF = finalCF
 	end)
-end))
+end
+Callbacks["Misc / CamDBD"] = function(v)
+	FeatureState.CamDBD = (v == true)
+	if FeatureState.CamDBD and FeatureState.CamDBDV2 then
+		FeatureState.CamDBDV2 = false
+		invokeCallback("Misc / CamDBDV2", false)
+	end
+	if not FeatureState.CamDBD then
+		camDBDState.smoothPos = nil
+		camDBDState.smoothCF = nil
+		camDBDState.extraYaw, camDBDState.extraPitch = 0, 0
+		camDBDState.lastSetCF, camDBDState.lastCleanCF = nil, nil
+		camDBDState.extraRot, camDBDState.prevBaseRot = nil, nil
+		camDBDState.smoothRot = nil
+		camDBDState.lastBaseCF = nil
+		pcall(function() RunService:UnbindFromRenderStep(CAMDBD_BIND) end)
+		camDBDRestore()
+	else
+		camDBDCapture()
+		-- [FIX GETAR] Jalan SETELAH kamera game (priority Camera + 1)
+		-- supaya tidak saling timpa CFrame tiap frame.
+		pcall(function() RunService:BindToRenderStep(CAMDBD_BIND, Enum.RenderPriority.Camera.Value + 1, camDBDStep) end)
+	end
+end
 
 table.insert(TOFCleanupHooks, function()
 	FeatureState.CamDBDFreeCursor = false
 	pcall(function() RunService:UnbindFromRenderStep(FREECURSOR_BIND) end)
+	pcall(function() RunService:UnbindFromRenderStep(CAMDBD_BIND) end)
+	camDBDState.lastSetCF, camDBDState.lastBaseCF = nil, nil
 	pcall(function()
 		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		UserInputService.MouseIconEnabled = true
