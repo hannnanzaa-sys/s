@@ -12028,42 +12028,11 @@ local function updateGeneratorESP(root, now)
 				h.FillTransparency = HanxFullVisuals.Transparency
 				h.Enabled = true
 
-				if HanxFullVisuals.ShowGenProgress then
-					local gui = HanxFullVisuals.GenLabels[genObj]
-					if not gui or not gui.Parent then
-						gui = Instance.new("BillboardGui")
-						gui.Name = "Hanx_Gen_Progress"
-						gui.Size = UDim2.fromOffset(120, 22)
-						gui.StudsOffset = Vector3.new(0, 2.5, 0)
-						gui.AlwaysOnTop = true
-						gui.Adornee = corePart
-						gui.Parent = corePart
-
-						local lbl = Instance.new("TextLabel")
-						lbl.Name = "Lbl"
-						lbl.Size = UDim2.fromScale(1, 1)
-						lbl.BackgroundTransparency = 1
-						lbl.Font = Enum.Font.GothamBold
-						lbl.TextSize = fsz(10)
-						lbl.TextStrokeColor3 = Color3.new(0, 0, 0)
-						lbl.TextStrokeTransparency = 0
-						lbl.Parent = gui
-
-						HanxFullVisuals.GenLabels[genObj] = gui
-					end
-					if gui.Adornee ~= corePart then gui.Adornee = corePart end
-					if gui.Parent ~= corePart then gui.Parent = corePart end
-					local lbl = gui:FindFirstChild("Lbl")
-					if lbl and lbl:IsA("TextLabel") then
-						lbl.Text = string.format("GEN%d [%d%%]", idx, pct)
-						lbl.TextColor3 = col
-					end
-				else
-					local gui = HanxFullVisuals.GenLabels[genObj]
-					if gui then
-						destroySafe(gui)
-						HanxFullVisuals.GenLabels[genObj] = nil
-					end
+				-- [FIX] Label GEN1, GEN2, ... dihapus. Tinggal highlight saja.
+				local gui = HanxFullVisuals.GenLabels[genObj]
+				if gui then
+					destroySafe(gui)
+					HanxFullVisuals.GenLabels[genObj] = nil
 				end
 			end
 		end
@@ -13157,23 +13126,6 @@ local function buildVisuals()
 				HanxFullVisuals.GenLastScan = 0
 			else
 				clearGeneratorESP()
-			end
-		end,
-	})
-	addFeatureRow(vGen, {
-		Title = "Show Progress Gen",
-		Subtitle = "Label progress GEN#",
-		Icon = "eye",
-		Key = "Visuals / ShowGenProgress",
-		Vip = false,
-		GetState = function() return HanxFullVisuals.ShowGenProgress end,
-		OnToggle = function(v)
-			HanxFullVisuals.ShowGenProgress = (v == true)
-			if not HanxFullVisuals.ShowGenProgress then
-				for _, gui in pairs(HanxFullVisuals.GenLabels) do
-					destroySafe(gui)
-				end
-				table.clear(HanxFullVisuals.GenLabels)
 			end
 		end,
 	})
