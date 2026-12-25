@@ -4742,7 +4742,6 @@ end)()
 -- Semua lagu di HanxMusicTracks sudah dicek ke katalog Roblox (Des 2026):
 -- aset ada, publik/published, dan durasi > 0 detik. Kategori = field Group.
 -- Kategori: DJ Jedag Jedug, Slow Bass, Full Bass, Funkot, Breakbeat, Koplo, Hipdut, Santai.
-do
 local HanxMusicTracks = {
 	-- === Lagu lama (tetap ada) ===
 	{ Name = "DJ SO ASU SLOWED", Id = "rbxassetid://115832485029273", Group = "Slow Bass" },
@@ -4819,7 +4818,7 @@ local HanxMusicUnverified = {
 	{ Name = "Los Dol - Denny Caknan", Id = "rbxassetid://6869822315", Group = "Santai", Reason = "Tidak ditemukan" },
 	{ Name = "Dalan Liyane - Happy Asmara", Id = "rbxassetid://6940647577", Group = "Koplo", Reason = "Tidak ditemukan" },
 	{ Name = "DJ Horeg Indonesia Viral", Id = "rbxassetid://8742093021", Group = "Funkot", Reason = "Tidak ditemukan" },
-}end
+}
 local HanxMusic = { Sound = nil, Conn = nil, Paused = false, CurrentId = nil, PausedPos = 0, Token = 0 }
 
 -- Daftar gabungan: lagu bawaan (DJ) + lagu yang ditambah sendiri (Custom).
