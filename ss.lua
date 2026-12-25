@@ -14638,6 +14638,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		end
 		table.clear(trackBtns)
 		if #disp == 0 then
+			listFrame.CanvasSize = UDim2.new(0, 0, 0, 0)
 			local emptyBase = "No songs yet. Tap + to add an ID."
 			if filterText ~= "" then emptyBase = "No songs match your search." end
 			local emptyTxt = trText(emptyBase)
@@ -14814,11 +14815,10 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 				end))
 			end
 		end
-	end
-
-	listFrame.CanvasSize = UDim2.new(0, 0, 0, math.max(0, #disp) * (rowH + rowGap) + 8)
-	if not layoutCompact then
-		listFrame.CanvasPosition = Vector2.new(0, 0)
+		listFrame.CanvasSize = UDim2.new(0, 0, 0, math.max(0, #disp) * (rowH + rowGap) + 8)
+		if not layoutCompact then
+			listFrame.CanvasPosition = Vector2.new(0, 0)
+		end
 	end
 
 	-- ===== VOLUME + SEEK =====
