@@ -427,6 +427,7 @@ local FeatureState = {
 	InvisAlpha          = 55,
 	InvisSpeed          = 110,
 	InvisLock           = false,
+	InvisFloat          = true,
 	NoFallDamage            = false,
 	AntiSlowVault           = false,
 	FakePerksEnable         = false,
@@ -1029,6 +1030,7 @@ do
 			InvisAlpha = safeClamp(math.floor((tonumber(FeatureState.InvisAlpha) or 55) + 0.5), 0, 90),
 			InvisSpeed = safeClamp(math.floor((tonumber(FeatureState.InvisSpeed) or 110) + 0.5), 100, 200),
 			InvisLock = FeatureState.InvisLock == true,
+			InvisFloat = FeatureState.InvisFloat ~= false,
 			NoFallDamage = FeatureState.NoFallDamage == true,
 			AntiSlowVault = FeatureState.AntiSlowVault == true,
 			FakePerksEnable = FeatureState.FakePerksEnable == true,
@@ -1290,6 +1292,7 @@ do
 		FeatureState.InvisAlpha = safeClamp(math.floor((tonumber(data.InvisAlpha) or 55) + 0.5), 0, 90)
 		FeatureState.InvisSpeed = safeClamp(math.floor((tonumber(data.InvisSpeed) or 110) + 0.5), 100, 200)
 		FeatureState.InvisLock = (data.InvisLock == true)
+		FeatureState.InvisFloat = (data.InvisFloat ~= false)
 		FeatureState.NoFallDamage = (data.NoFallDamage == true)
 		FeatureState.AntiSlowVault = (data.AntiSlowVault == true)
 		FeatureState.FakePerksEnable = (data.FakePerksEnable == true)
@@ -1396,6 +1399,7 @@ do
 		invokeCallback("Survivor / InvisAlpha", FeatureState.InvisAlpha)
 		invokeCallback("Survivor / InvisSpeed", FeatureState.InvisSpeed)
 		invokeCallback("Survivor / InvisLock", FeatureState.InvisLock)
+		invokeCallback("Survivor / InvisFloat", FeatureState.InvisFloat)
 		invokeCallback("Survivor / InvisVip", FeatureState.InvisVipEnable)
 		invokeCallback("Survivor / AutoParryFree", FeatureState.AutoParryFreeEnable == true)
 		invokeCallback("Survivor / NoFallDamage", FeatureState.NoFallDamage == true)
@@ -12939,6 +12943,341 @@ local function addVisualSliderControl(parentContainer, opts)
 	return card
 end
 
+-- ===== [GEN PROGRESS] Bar neon untuk setiap GEN (panel GUI, tanpa ubah GEN ESP) =====
+local GEN_BAR_BG = Color3.fromRGB(5, 11, 30)
+local GEN_BAR_EDGE = Color3.fromRGB(70, 255, 170)
+local GEN_BAR_GLOW = Color3.fromRGB(0, 255, 140)
+local GEN_BAR_FAIL = Color3.fromRGB(255, 85, 95)
+local GEN_BAR_TEXT = Color3.fromRGB(235, 255, 248)
+local GEN_BAR_FILL = ColorSequence.new({
+	ColorSequenceKeypoint.new(0, Color3.fromRGB(20, 255, 140)),
+	ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 230, 220)),
+})
+local GEN_BAR_FAIL_FILL = ColorSequence.new(GEN_BAR_FAIL)
+
+local function genProgressCompleted(model)
+	if not isValidObj(model) then return false end
+	if model:GetAttribute("Completed") == true or model:GetAttribute("Repaired") == true then
+		return true
+	end
+	local totalPts, donePts = 0, 0
+	for _, desc in ipairs(model:GetDescendants()) do
+		if desc:IsA("BoolValue") and (desc.Name == "Completed" or desc.Name == "Repaired") and desc.Value == true then
+			return true
+		end
+		if desc:IsA("BasePart") and string.find(desc.Name, "GeneratorPoint", 1, true) then
+			totalPts += 1
+			local done = (desc:GetAttribute("Completed") == true) or (desc:GetAttribute("Repaired") == true)
+			local flag = desc:FindFirstChild("Completed") or desc:FindFirstChild("Repaired")
+			if flag and flag:IsA("BoolValue") and flag.Value then done = true end
+			if done then donePts += 1 end
+		end
+	end
+	return totalPts > 0 and donePts >= totalPts
+end
+
+local function genProgressFailed(model)
+	if not isValidObj(model) then return true end
+	local failAttrs = { "Failed", "Fail", "Error", "Broken" }
+	for _, k in ipairs(failAttrs) do
+		local a = model:GetAttribute(k)
+		if a == true then return true end
+		if typeof(a) == "string" then
+			local low = string.lower(string.match(a, "^%s*(.-)%s*$") or "")
+			if low ~= "" and low ~= "false" and low ~= "none" and low ~= "0" then return true end
+		end
+	end
+	for _, desc in ipairs(model:GetDescendants()) do
+		if desc:IsA("BoolValue") and (desc.Name == "Failed" or desc.Name == "Broken" or desc.Name == "Error") and desc.Value == true then
+			return true
+		end
+	end
+	return false
+end
+
+local function addGenProgressPanel(parentContainer)
+	if not parentContainer then return nil end
+
+	local panel = make("Frame", {
+		Name = "GenProgressPanel",
+		BackgroundColor3 = Color3.fromRGB(5, 10, 32),
+		BackgroundTransparency = 0.03,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = nextOrder(parentContainer),
+	}, parentContainer)
+	corner(panel, 14)
+	stroke(panel, Color3.fromRGB(30, 52, 92), 1, 0.35)
+	pad(panel, 9, 9, 9, 9)
+	listLayout(panel, Enum.FillDirection.Vertical, 7)
+
+	local emptyLbl = make("TextLabel", {
+		Name = "GenEmpty",
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 26),
+		Text = "Mencari generator...",
+		TextColor3 = Color3.fromRGB(150, 170, 200),
+		TextSize = fsz(9.5),
+		Font = Enum.Font.Gotham,
+		TextXAlignment = Enum.TextXAlignment.Center,
+	}, panel)
+
+	local rows = {}
+	local rowSeq = 0
+	local lastScan = -999
+	local lastRead = -999
+
+	local function makeRow()
+		rowSeq += 1
+		local block = make("Frame", {
+			Name = "GenBlock_" .. tostring(rowSeq),
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			LayoutOrder = rowSeq,
+		}, panel)
+		listLayout(block, Enum.FillDirection.Vertical, 2)
+
+		local wrap = make("Frame", {
+			Name = "BarWrap",
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 24),
+		}, block)
+		corner(wrap, 99)
+		local glowStroke = stroke(wrap, GEN_BAR_GLOW, 3.5, 0.78)
+
+		local bar = make("Frame", {
+			Name = "Bar",
+			BackgroundColor3 = GEN_BAR_BG,
+			BackgroundTransparency = 0,
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(3, 3),
+			Size = UDim2.new(1, -6, 1, -6),
+			ClipsDescendants = true,
+		}, wrap)
+		corner(bar, 99)
+		local edgeStroke = stroke(bar, GEN_BAR_EDGE, 1.4, 0)
+
+		local fill = make("Frame", {
+			Name = "Fill",
+			BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+			BorderSizePixel = 0,
+			Size = UDim2.fromScale(0, 1),
+			ZIndex = 2,
+		}, bar)
+		corner(fill, 99)
+		local grad = make("UIGradient", { Color = GEN_BAR_FILL, Rotation = 0 }, fill)
+		local fillEdge = stroke(fill, Color3.fromRGB(150, 255, 220), 1.2, 0.55)
+
+		local pctLbl = make("TextLabel", {
+			Name = "Percent",
+			BackgroundTransparency = 1,
+			Size = UDim2.fromScale(1, 1),
+			Text = "0%",
+			TextColor3 = Color3.fromRGB(255, 255, 255),
+			TextStrokeColor3 = Color3.fromRGB(2, 8, 22),
+			TextStrokeTransparency = 0.45,
+			TextSize = fsz(9.5),
+			Font = Enum.Font.GothamBold,
+			ZIndex = 3,
+		}, bar)
+
+		local title = make("TextLabel", {
+			Name = "GenTitle",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(4, 0),
+			Size = UDim2.new(1, -8, 0, 14),
+			Text = "GEN",
+			TextColor3 = Color3.fromRGB(190, 240, 225),
+			TextSize = fsz(9),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+		}, block)
+
+		return {
+			block = block,
+			edgeStroke = edgeStroke,
+			glowStroke = glowStroke,
+			fill = fill,
+			grad = grad,
+			fillEdge = fillEdge,
+			pctLbl = pctLbl,
+			title = title,
+			target = 0,
+			shown = 0,
+			failed = false,
+			failText = "GAGAL",
+			lastText = "",
+			goneAt = nil,
+		}
+	end
+
+	local function renderRow(row)
+		local ratio = row.failed and 0 or safeClamp(row.shown / 100, 0, 1)
+		row.fill.Size = UDim2.fromScale(ratio, 1)
+
+		local txt
+		if row.failed then
+			txt = row.failText or "GAGAL"
+		else
+			local shownInt = math.floor(row.shown + 0.5)
+			if shownInt >= 100 then
+				shownInt = (row.target >= 100) and 100 or 99
+			elseif shownInt < 0 then
+				shownInt = 0
+			end
+			txt = tostring(shownInt) .. "%"
+		end
+		if txt ~= row.lastText then
+			row.lastText = txt
+			row.pctLbl.Text = txt
+		end
+
+		local failCol = row.failed
+		row.edgeStroke.Color = failCol and GEN_BAR_FAIL or GEN_BAR_EDGE
+		row.glowStroke.Color = failCol and GEN_BAR_FAIL or GEN_BAR_GLOW
+		row.fillEdge.Color = failCol and GEN_BAR_FAIL or Color3.fromRGB(150, 255, 220)
+		row.grad.Color = failCol and GEN_BAR_FAIL_FILL or GEN_BAR_FILL
+		row.pctLbl.TextColor3 = failCol and Color3.fromRGB(255, 200, 200) or Color3.fromRGB(255, 255, 255)
+		row.title.TextColor3 = failCol and Color3.fromRGB(255, 160, 160) or Color3.fromRGB(190, 240, 225)
+	end
+
+	local function scanGenerators(now)
+		local scanRoot = Workspace:FindFirstChild("Map") or Workspace
+		local found = {}
+		for _, obj in ipairs(scanRoot:GetDescendants()) do
+			if obj.Name == "Generator" and (obj:IsA("Model") or obj:IsA("Folder") or obj:IsA("BasePart")) then
+				local okCore, core = pcall(getGeneratorCorePart, obj)
+				if okCore and core ~= nil then
+					table.insert(found, obj)
+					if #found >= 24 then break end
+				end
+			end
+		end
+		table.sort(found, function(a, b)
+			local pa = getObjectPosition(a) or Vector3.zero
+			local pb = getObjectPosition(b) or Vector3.zero
+			if math.abs(pa.X - pb.X) > 2 then return pa.X < pb.X end
+			return pa.Z < pb.Z
+		end)
+
+		local foundSet = {}
+		for i, obj in ipairs(found) do
+			foundSet[obj] = true
+			local row = rows[obj]
+			if not row then
+				row = makeRow()
+				rows[obj] = row
+			end
+			-- Baris lama yang sempat hilang lalu muncul lagi: pulihkan.
+			if row.goneAt then
+				row.goneAt = nil
+				row.failed = false
+				row.failText = "GAGAL"
+			end
+			local titleText = "GEN " .. tostring(i)
+			if row.title.Text ~= titleText then
+				row.title.Text = titleText
+			end
+		end
+
+		for obj, row in pairs(rows) do
+			if not foundSet[obj] then
+				if not row.goneAt then
+					row.goneAt = now
+					row.failed = true
+					row.failText = "GAGAL"
+					row.target = 0
+				end
+				if (now - row.goneAt) >= 2.5 then
+					destroySafe(row.block)
+					rows[obj] = nil
+				end
+			end
+		end
+
+		emptyLbl.Visible = (next(rows) == nil)
+	end
+
+	local function readProgress(now)
+		for obj, row in pairs(rows) do
+			if row.goneAt then
+				row.failed = true
+				row.failText = "GAGAL"
+				row.target = 0
+			elseif not isValidObj(obj) then
+				row.failed = true
+				row.failText = "GAGAL"
+				row.target = 0
+			else
+				local ok, pct = pcall(computeGeneratorProgress, obj)
+				if not ok then
+					row.failed = true
+					row.failText = "ERROR"
+					row.target = 0
+				elseif genProgressFailed(obj) then
+					row.failed = true
+					row.failText = "GAGAL"
+					row.target = 0
+				else
+					local v = safeClamp(tonumber(pct) or 0, 0, 100)
+					-- 100% hanya boleh kalau GEN benar-benar selesai.
+					if v >= 100 and not genProgressCompleted(obj) then v = 99 end
+					row.failed = false
+					row.failText = "GAGAL"
+					row.target = math.floor(v + 0.5)
+				end
+			end
+		end
+	end
+
+	local alive = true
+	local hbConn
+	local function stopPanel()
+		if not alive then return end
+		alive = false
+		if hbConn then
+			pcall(function() hbConn:Disconnect() end)
+			hbConn = nil
+		end
+		table.clear(rows)
+	end
+
+	trackVisualConn(panel.Destroying:Connect(stopPanel))
+	trackVisualConn(panel.AncestryChanged:Connect(function(_, parent)
+		if not parent then stopPanel() end
+	end))
+
+	hbConn = RunService.Heartbeat:Connect(function(dt)
+		if not alive or isVisualStale() or not panel.Parent then return end
+		local now = os.clock()
+		local slow = FeatureState.SlowMode == true
+		if now - lastScan >= (slow and 2.5 or 1.0) then
+			lastScan = now
+			pcall(scanGenerators, now)
+		end
+		if now - lastRead >= (slow and 0.6 or 0.2) then
+			lastRead = now
+			pcall(readProgress, now)
+		end
+		for _, row in pairs(rows) do
+			local diff = row.target - row.shown
+			if row.failed then
+				row.shown = row.shown + (0 - row.shown) * math.clamp(dt * 14, 0, 1)
+			elseif math.abs(diff) < 0.4 then
+				row.shown = row.target
+			else
+				row.shown = row.shown + diff * math.clamp(dt * 10, 0, 1)
+			end
+			renderRow(row)
+		end
+	end)
+	trackVisualConn(hbConn)
+
+	return panel
+end
+
 -- Bridge Save/Load untuk halaman Visuals (toggle, slider, warna).
 Callbacks["Visuals / SurvivorESP"] = function(v)
 	ensureVisualRuntime()
@@ -13149,6 +13488,7 @@ local function buildVisuals()
 			end
 		end,
 	})
+	addGenProgressPanel(vGen)
 	addSpectrumBoxColorControl(vGen, {
 		Title = "Generator Color",
 		Default = HanxFullVisuals.GenColor,
@@ -20301,14 +20641,270 @@ HanxInvisible = (function()
 		uiRefresh()
 	end
 
+	local floatLastKey, updateFloatVisual
+
 	local function setMaster(on)
 		on = on == true
 		if S.Master == on then return end
 		S.Master = on
 		idleTime = 0
 		if not on and S.Under then surface() end
+		FeatureState.InvisVipEnable = on and isVipUnlocked() or false
+		if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
+		floatLastKey = nil
+		if updateFloatVisual then pcall(updateFloatVisual) end
 		uiRefresh()
 	end
+
+	-- ===== FLOATING BUTTON MODERN (tap ON/OFF, drag sentuh + mouse, snap kiri/kanan) =====
+	local floatBtn, floatChip, floatStateLbl, floatDot, floatStroke, floatGrad, floatGlow
+	local floatConns = {}
+	local floatPos = nil
+	local FLOAT_W, FLOAT_H = 114, 46
+
+	local function viewportSize()
+		local cam = workspace.CurrentCamera
+		return (cam and cam.ViewportSize) or Vector2.new(1280, 720)
+	end
+
+	local function clampFloatXY(x, y)
+		local vp = viewportSize()
+		local w = (floatBtn and floatBtn.AbsoluteSize.X > 0) and floatBtn.AbsoluteSize.X or FLOAT_W
+		local h = (floatBtn and floatBtn.AbsoluteSize.Y > 0) and floatBtn.AbsoluteSize.Y or FLOAT_H
+		local mx, top, mb = 8, 52, 8
+		local nx = math.clamp(x, mx, math.max(mx, vp.X - mx - w))
+		local ny = math.clamp(y, top, math.max(top, vp.Y - mb - h))
+		return nx, ny
+	end
+
+	updateFloatVisual = function()
+		if not floatBtn or not floatBtn.Parent then return end
+		local canShow = (FeatureState.InvisFloat ~= false) and isVipUnlocked() and isTokenValid()
+		local active = (S.Master == true) or (S.Under == true)
+		local key = tostring(canShow) .. "|" .. tostring(active)
+		if key == floatLastKey then return end
+		floatLastKey = key
+		floatBtn.Visible = canShow
+		if not canShow then return end
+		local vp = viewportSize()
+		if not floatPos then
+			local nx, ny = clampFloatXY(vp.X - 8 - FLOAT_W, math.floor(vp.Y * 0.62))
+			floatPos = Vector2.new(nx, ny)
+		end
+		local px, py = clampFloatXY(floatPos.X, floatPos.Y)
+		floatPos = Vector2.new(px, py)
+		floatBtn.Position = UDim2.fromOffset(math.floor(px + 0.5), math.floor(py + 0.5))
+		if active then
+			floatStateLbl.Text = "ON"
+			floatStateLbl.TextColor3 = Color3.fromRGB(120, 255, 205)
+			floatDot.BackgroundColor3 = Color3.fromRGB(70, 255, 175)
+			floatStroke.Color = Color3.fromRGB(70, 255, 185)
+			floatStroke.Transparency = 0.12
+			floatGlow.Color = Color3.fromRGB(40, 255, 180)
+			floatGlow.Transparency = 0.7
+			floatGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(13, 44, 44)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 28, 58)),
+			})
+			if floatChip then floatChip.BackgroundColor3 = Color3.fromRGB(22, 70, 66) end
+		else
+			floatStateLbl.Text = "OFF"
+			floatStateLbl.TextColor3 = Color3.fromRGB(190, 186, 220)
+			floatDot.BackgroundColor3 = Color3.fromRGB(110, 108, 140)
+			floatStroke.Color = Color3.fromRGB(150, 140, 220)
+			floatStroke.Transparency = 0.28
+			floatGlow.Color = Color3.fromRGB(140, 120, 230)
+			floatGlow.Transparency = 0.86
+			floatGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(24, 22, 46)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(17, 16, 34)),
+			})
+			if floatChip then floatChip.BackgroundColor3 = Color3.fromRGB(34, 30, 64) end
+		end
+	end
+
+	local function buildFloat()
+		local parentGui = GUIRefs and GUIRefs.ScreenGui
+		if not parentGui then return end
+		if floatBtn and floatBtn.Parent then return end
+
+		floatBtn = Instance.new("TextButton")
+		floatBtn.Name = "HanxInvisFloat"
+		floatBtn.AutoButtonColor = false
+		floatBtn.Text = ""
+		floatBtn.AnchorPoint = Vector2.new(0, 0)
+		floatBtn.Size = UDim2.fromOffset(FLOAT_W, FLOAT_H)
+		floatBtn.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+		floatBtn.BorderSizePixel = 0
+		floatBtn.Visible = false
+		floatBtn.ZIndex = 72
+		floatBtn.Parent = parentGui
+
+		local btnCorner = Instance.new("UICorner")
+		btnCorner.CornerRadius = UDim.new(1, 0)
+		btnCorner.Parent = floatBtn
+
+		floatGrad = Instance.new("UIGradient")
+		floatGrad.Rotation = 18
+		floatGrad.Color = ColorSequence.new(Color3.fromRGB(24, 22, 46))
+		floatGrad.Parent = floatBtn
+
+		floatStroke = Instance.new("UIStroke")
+		floatStroke.Color = Color3.fromRGB(150, 140, 220)
+		floatStroke.Thickness = 1.4
+		floatStroke.Transparency = 0.25
+		floatStroke.Parent = floatBtn
+
+		local glow = Instance.new("Frame")
+		glow.Name = "Glow"
+		glow.BackgroundTransparency = 1
+		glow.BorderSizePixel = 0
+		glow.AnchorPoint = Vector2.new(0, 0)
+		glow.Position = UDim2.fromOffset(-4, -4)
+		glow.Size = UDim2.new(1, 8, 1, 8)
+		glow.ZIndex = 71
+		glow.Parent = floatBtn
+		local glowCorner = Instance.new("UICorner")
+		glowCorner.CornerRadius = UDim.new(1, 0)
+		glowCorner.Parent = glow
+		floatGlow = Instance.new("UIStroke")
+		floatGlow.Color = Color3.fromRGB(140, 120, 230)
+		floatGlow.Thickness = 2.5
+		floatGlow.Transparency = 0.86
+		floatGlow.Parent = glow
+
+		local chip = Instance.new("Frame")
+		chip.Name = "IconChip"
+		chip.BackgroundColor3 = Color3.fromRGB(34, 30, 64)
+		chip.BorderSizePixel = 0
+		chip.Position = UDim2.fromOffset(6, 6)
+		chip.Size = UDim2.fromOffset(34, 34)
+		chip.ZIndex = 73
+		chip.Parent = floatBtn
+		local chipCorner = Instance.new("UICorner")
+		chipCorner.CornerRadius = UDim.new(0, 12)
+		chipCorner.Parent = chip
+		local chipStroke = Instance.new("UIStroke")
+		chipStroke.Color = Color3.fromRGB(140, 130, 210)
+		chipStroke.Thickness = 1
+		chipStroke.Transparency = 0.5
+		chipStroke.Parent = chip
+		floatChip = chip
+		if type(addIcon) == "function" then
+			local ic = addIcon(chip, "ghost", 19, Color3.fromRGB(240, 245, 255), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+			if ic then pcall(function() ic.ZIndex = 74 end) end
+		end
+
+		local titleLbl = Instance.new("TextLabel")
+		titleLbl.Name = "Title"
+		titleLbl.BackgroundTransparency = 1
+		titleLbl.Position = UDim2.fromOffset(46, 6)
+		titleLbl.Size = UDim2.fromOffset(60, 12)
+		titleLbl.Text = "INVIS"
+		titleLbl.TextColor3 = Color3.fromRGB(214, 222, 244)
+		titleLbl.TextSize = fsz(8.5)
+		titleLbl.Font = Enum.Font.GothamBold
+		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+		titleLbl.ZIndex = 73
+		titleLbl.Parent = floatBtn
+
+		floatStateLbl = Instance.new("TextLabel")
+		floatStateLbl.Name = "State"
+		floatStateLbl.BackgroundTransparency = 1
+		floatStateLbl.Position = UDim2.fromOffset(46, 19)
+		floatStateLbl.Size = UDim2.fromOffset(60, 16)
+		floatStateLbl.Text = "OFF"
+		floatStateLbl.TextColor3 = Color3.fromRGB(190, 186, 220)
+		floatStateLbl.TextSize = fsz(11)
+		floatStateLbl.Font = Enum.Font.GothamBlack
+		floatStateLbl.TextXAlignment = Enum.TextXAlignment.Left
+		floatStateLbl.ZIndex = 73
+		floatStateLbl.Parent = floatBtn
+
+		floatDot = Instance.new("Frame")
+		floatDot.Name = "Dot"
+		floatDot.AnchorPoint = Vector2.new(1, 0)
+		floatDot.Position = UDim2.new(1, -9, 0, 8)
+		floatDot.Size = UDim2.fromOffset(8, 8)
+		floatDot.BackgroundColor3 = Color3.fromRGB(110, 108, 140)
+		floatDot.BorderSizePixel = 0
+		floatDot.ZIndex = 74
+		floatDot.Parent = floatBtn
+		local dotCorner = Instance.new("UICorner")
+		dotCorner.CornerRadius = UDim.new(1, 0)
+		dotCorner.Parent = floatDot
+
+		local dragging, moved, startInput, startPos = false, false, Vector2.zero, Vector2.zero
+
+		floatConns[#floatConns + 1] = floatBtn.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				moved = false
+				startInput = Vector2.new(input.Position.X, input.Position.Y)
+				startPos = Vector2.new(floatBtn.Position.X.Offset, floatBtn.Position.Y.Offset)
+			end
+		end)
+
+		floatConns[#floatConns + 1] = UserInputService.InputChanged:Connect(function(input)
+			if not dragging then return end
+			if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
+			local cur = Vector2.new(input.Position.X, input.Position.Y)
+			local delta = cur - startInput
+			if not moved and delta.Magnitude > 8 then moved = true end
+			if moved then
+				local nx, ny = clampFloatXY(startPos.X + delta.X, startPos.Y + delta.Y)
+				floatPos = Vector2.new(nx, ny)
+				floatBtn.Position = UDim2.fromOffset(math.floor(nx + 0.5), math.floor(ny + 0.5))
+			end
+		end)
+
+		floatConns[#floatConns + 1] = UserInputService.InputEnded:Connect(function(input)
+			if not dragging then return end
+			if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
+			local wasMoved = moved
+			dragging, moved = false, false
+			if wasMoved then
+				-- Snap ke kolom kiri/kanan terdekat (enak di HP).
+				local vp = viewportSize()
+				local w = (floatBtn.AbsoluteSize.X > 0) and floatBtn.AbsoluteSize.X or FLOAT_W
+				local margin = 8
+				local curX = floatBtn.Position.X.Offset
+				local curY = floatBtn.Position.Y.Offset
+				local tx = (curX + w * 0.5 < vp.X * 0.5) and margin or math.max(margin, vp.X - margin - w)
+				local nx, ny = clampFloatXY(tx, curY)
+				floatPos = Vector2.new(nx, ny)
+				pcall(function()
+					local tw = TweenService:Create(floatBtn, TweenInfo.new(0.16, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+						Position = UDim2.fromOffset(math.floor(nx + 0.5), math.floor(ny + 0.5)),
+					})
+					tw:Play()
+				end)
+			else
+				if isVipUnlocked() then
+					setMaster(not S.Master)
+				end
+			end
+		end)
+
+		local cam = workspace.CurrentCamera
+		if cam then
+			floatConns[#floatConns + 1] = cam:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+				if not floatBtn or not floatBtn.Parent then return end
+				local vp = viewportSize()
+				local base = floatPos or Vector2.new(vp.X - 8 - FLOAT_W, math.floor(vp.Y * 0.62))
+				local nx, ny = clampFloatXY(base.X, base.Y)
+				floatPos = Vector2.new(nx, ny)
+				floatBtn.Position = UDim2.fromOffset(math.floor(nx + 0.5), math.floor(ny + 0.5))
+				floatLastKey = nil
+				updateFloatVisual()
+			end)
+		end
+	end
+
+	buildFloat()
+	conns[#conns + 1] = RunService.Heartbeat:Connect(function()
+		updateFloatVisual()
+	end)
 
 	conns[#conns + 1] = RunService.Heartbeat:Connect(function(dt)
 		local c = LocalPlayer.Character
@@ -20338,11 +20934,18 @@ HanxInvisible = (function()
 		pcall(function() if S.Under then surface() end end)
 		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
 		table.clear(conns)
+		for _, c in ipairs(floatConns) do pcall(function() c:Disconnect() end) end
+		table.clear(floatConns)
+		if floatBtn then pcall(function() floatBtn:Destroy() end) floatBtn = nil end
 		unbindCamera()
 		destroyModels()
 		restoreCamera(LocalPlayer.Character)
 		genv.HanxInvisible = nil
 		if SharedEnv.HanxInvisible == API then SharedEnv.HanxInvisible = nil end
+	end
+	API.RefreshFloat = function()
+		floatLastKey = nil
+		pcall(updateFloatVisual)
 	end
 	API.Set = function(v) setMaster(v == true) end
 	API.SetGhost = function(v)
@@ -20395,6 +20998,72 @@ table.insert(TOFCleanupHooks, function()
 		if HanxInvisible then HanxInvisible.Destroy() end
 	end)
 end)
+
+Callbacks["Survivor / InvisFloat"] = function(v)
+	FeatureState.InvisFloat = (v == true)
+	if HanxInvisible and HanxInvisible.RefreshFloat then HanxInvisible.RefreshFloat() end
+end
+
+-- Kartu Invisible Ghost (VIP) dipakai di kolom kiri dan kanan.
+function HanxBuildInvisCard(parentCol)
+	local sec = sectionCard(parentCol, "INVISIBLE GHOST (VIP)")
+	addFeatureRow(sec, {
+		Title = "Invisible Ghost (VIP)",
+		Subtitle = "Sembunyi bawah tanah + ghost clone rapi • VIP",
+		Icon = "ghost",
+		Key = "Survivor / InvisVip",
+		Vip = true,
+		SyncKey = "InvisVipEnable",
+		GetState = function() return isVipUnlocked() and FeatureState.InvisVipEnable == true end,
+		OnToggle = function(v)
+			if HanxInvisible then HanxInvisible.Set((v == true) and isVipUnlocked()) end
+		end,
+		Controls = {
+			{
+				Type = "toggle",
+				Label = "Ghost Clone",
+				Default = true,
+				Key = "Survivor / InvisGhost",
+				GetState = function() return FeatureState.InvisGhost ~= false end,
+			},
+			{
+				Type = "slider",
+				Label = "Ghost Transparency",
+				Min = 0,
+				Max = 90,
+				Default = 55,
+				Suffix = " %",
+				Key = "Survivor / InvisAlpha",
+				GetState = function() return FeatureState.InvisAlpha or 55 end,
+			},
+			{
+				Type = "slider",
+				Label = "Clone Speed",
+				Min = 100,
+				Max = 200,
+				Default = 110,
+				Suffix = " %",
+				Key = "Survivor / InvisSpeed",
+				GetState = function() return FeatureState.InvisSpeed or 110 end,
+			},
+			{
+				Type = "toggle",
+				Label = "Mode Lock (Diam)",
+				Default = false,
+				Key = "Survivor / InvisLock",
+				GetState = function() return FeatureState.InvisLock == true end,
+			},
+			{
+				Type = "toggle",
+				Label = "Floating Button (HP)",
+				Default = true,
+				Key = "Survivor / InvisFloat",
+				GetState = function() return FeatureState.InvisFloat ~= false end,
+			},
+		},
+	})
+	return sec
+end
 
 -- ============================================================================
 -- -- SURVIVOR (TWIST OF FATE — FREE FOV-BOUND AIM & VIP 360° OMNI-AIM) --
@@ -22921,55 +23590,8 @@ local function buildSurvivor()
 		},
 	})
 
-	local invisSec = sectionCard(GUIRefs.RightColumn, "INVISIBLE GHOST (VIP)")
-	addFeatureRow(invisSec, {
-		Title = "Invisible Ghost (VIP)",
-		Subtitle = "Sembunyi bawah tanah + ghost clone rapi • VIP",
-		Icon = "ghost",
-		Key = "Survivor / InvisVip",
-		Vip = true,
-		SyncKey = "InvisVipEnable",
-		GetState = function() return isVipUnlocked() and FeatureState.InvisVipEnable == true end,
-		OnToggle = function(v)
-			if HanxInvisible then HanxInvisible.Set((v == true) and isVipUnlocked()) end
-		end,
-		Controls = {
-			{
-				Type = "toggle",
-				Label = "Ghost Clone",
-				Default = true,
-				Key = "Survivor / InvisGhost",
-				GetState = function() return FeatureState.InvisGhost ~= false end,
-			},
-			{
-				Type = "slider",
-				Label = "Ghost Transparency",
-				Min = 0,
-				Max = 90,
-				Default = 55,
-				Suffix = " %",
-				Key = "Survivor / InvisAlpha",
-				GetState = function() return FeatureState.InvisAlpha or 55 end,
-			},
-			{
-				Type = "slider",
-				Label = "Clone Speed",
-				Min = 100,
-				Max = 200,
-				Default = 110,
-				Suffix = " %",
-				Key = "Survivor / InvisSpeed",
-				GetState = function() return FeatureState.InvisSpeed or 110 end,
-			},
-			{
-				Type = "toggle",
-				Label = "Mode Lock (Diam)",
-				Default = false,
-				Key = "Survivor / InvisLock",
-				GetState = function() return FeatureState.InvisLock == true end,
-			},
-		},
-	})
+	local invisSec = HanxBuildInvisCard(GUIRefs.LeftColumn)
+	local invisSecR = HanxBuildInvisCard(GUIRefs.RightColumn)
 
 	-- Baris berpasangan: FREE kiri, VIP kanan. Fitur tanpa pasangan ditaruh di baris terakhir.
 	addModuleRow({ freeSec }, { vipSec })
@@ -22979,7 +23601,7 @@ local function buildSurvivor()
 	addModuleRow({ noFallSec }, { fakePerkSec })
 	addModuleRow({ genFreeSec }, { palletSec })
 	addModuleRow({ moveSec }, { trapSec })
-	addModuleRow({ invisSec }, {})
+	addModuleRow({ invisSec }, { invisSecR })
 end
 
 -- Navigasi + UI floating + event runtime dibungkus fungsi sendiri agar local register
