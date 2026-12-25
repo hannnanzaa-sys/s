@@ -10299,7 +10299,7 @@ local SC_CENTER = 113.00
 local SC_HALF = 7
 local SC_LEAD = 0
 local SC_INSTANT_OFFSET = 109   -- titik complete (untuk mode Instant, jarum langsung loncat ke titik ini)
-local SC_TRIGGER_DELAY = 0.035  -- jeda minimal antar trigger (untuk mencegah double trigger)
+local SC_TRIGGER_DELAY = 0.35   -- jeda minimal antar trigger (cegah tombol kepencet berulang)
 local GUI_NAMES = { "SkillCheckPromptGui", "SkillCheckPromptGui-con" }
 
 local SC = {
@@ -10404,66 +10404,35 @@ local function SC_TriggerAction(line, snapRot)
     SC.LastTrigger = now
     if snapRot and line and line.Parent then line.Rotation = snapRot end
     local action = SC_GetAction()
+    local fired = false
     if action and action.Parent then
         if typeof(firesignal) == "function" then
-            pcall(function() firesignal(action.MouseButton1Down) end)
+            fired = pcall(function()
+                firesignal(action.MouseButton1Down)
+                task.wait(0.03)
+                firesignal(action.MouseButton1Up)
+                firesignal(action.Activated)
+            end)
         elseif action:IsA("GuiButton") then
-            pcall(function() action:Activate() end)
+            fired = pcall(function() action:Activate() end)
         end
     end
-    task.spawn(function()
-        pcall(function()
-            VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
-            task.wait(0.01)
-            VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+    if not fired then
+        task.spawn(function()
+            pcall(function()
+                VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+                task.wait(0.01)
+                VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+            end)
         end)
-    end)
+    end
     return true
 end
 
--- ===== hook remote skill check () — hanya aktif saat Auto SkillCheck ON + mode Instant =====
--- Dipasang sekali per executor session; state dibaca dari SharedEnv.HanxGenSkillSC.
+-- Hook remote dimatikan: menahan / mengubah event skillcheck buatan game bikin repair macet.
+-- Mode Instant cukup lewat tombol aksi + jarum dikunci di posisi complete.
 local function installHook()
-    if SharedEnv.HanxGenSkillHooked then return end
-    if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then return end
-    SharedEnv.HanxGenSkillHooked = true
-    local okHook = pcall(function()
-        local oldNamecall
-        oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
-            local method = getnamecallmethod()
-            if method == "FireServer" and not (type(checkcaller) == "function" and checkcaller()) then
-                local sc = SharedEnv.HanxGenSkillSC
-                local st = sc and sc.State
-                if st and st.Enabled and st.Mode == "Instant" then
-                    local okN, rName = pcall(function() return self.Name end)
-                    if okN then
-                        if rName == "SkillCheckFailEvent" then
-                            local valid = self.Parent and (self.Parent:FindFirstChild("Skillcheckvalidated") or self.Parent:FindFirstChild("SkillCheckResultEvent"))
-                            if valid then
-                                if setnamecallmethod then pcall(setnamecallmethod, method) end
-                                return oldNamecall(valid, true)
-                            end
-                            return
-                        elseif rName == "SkillCheckResultEvent" or rName == "Skillcheckvalidated" then
-                            local args = { ... }
-                            args[1] = true
-                            if setnamecallmethod then pcall(setnamecallmethod, method) end
-                            return oldNamecall(self, table.unpack(args))
-                        elseif rName == "KingScourgeHit" then
-                            local args = { ... }
-                            for i, v in ipairs(args) do
-                                if type(v) == "boolean" then args[i] = true end
-                            end
-                            if setnamecallmethod then pcall(setnamecallmethod, method) end
-                            return oldNamecall(self, table.unpack(args))
-                        end
-                    end
-                end
-            end
-            return oldNamecall(self, ...)
-        end)
-    end)
-    if not okHook then SharedEnv.HanxGenSkillHooked = nil end
+    return
 end
 
 -- ===== Check Speed (slider hub) =====
