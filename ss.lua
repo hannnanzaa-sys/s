@@ -10576,7 +10576,8 @@ do
     end)
 
     -- Hook: FireServer skillcheck (hanya membaca, tidak mengubah argumen) + Play/SoundId/Plying
-    if type(hookmetamethod) == "function" and type(newcclosure) == "function" and type(getnamecallmethod) == "function" then
+    local skipSoundHooks = type(getgenv) == "function" and getgenv().HanxSkipSoundHooks == true -- diagnostik: set sebelum execute hub
+    if not skipSoundHooks and type(hookmetamethod) == "function" and type(newcclosure) == "function" and type(getnamecallmethod) == "function" then
         pcall(function()
             local oldNamecall
             oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
@@ -10825,6 +10826,7 @@ end
 -- Dipasang sekali per executor session; state dibaca dari SharedEnv.HanxGenSkillSC.
 local HOOK_VERSION = 2 -- v2: hook dibungkus newcclosure (v1 memakai Lua closure biasa)
 local function installHook()
+    if type(getgenv) == "function" and getgenv().HanxSkipGenHook == true then return end -- diagnostik
     if SharedEnv.HanxGenSkillHooked then
         if SharedEnv.HanxGenSkillHookVersion ~= HOOK_VERSION and not SharedEnv.HanxGenSkillHookWarned then
             SharedEnv.HanxGenSkillHookWarned = true
