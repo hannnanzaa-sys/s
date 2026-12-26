@@ -11986,6 +11986,48 @@ local function normalizeGenPercent(raw)
 	return math.floor(safeClamp(num, 0, 100) + 0.5)
 end
 
+local GEN_DONE_NAMES = {
+	Completed = true, Complete = true, Repaired = true, RepairDone = true,
+	Done = true, Finished = true, IsCompleted = true, IsRepaired = true, IsDone = true,
+}
+local GEN_PROGRESS_KEYS = { "RepairProgress", "ProgressRepair", "Progress", "Repair", "CurrentProgress", "Percent", "GeneratorProgress" }
+
+local function isGenFlagTrue(v)
+	if v == true then return true end
+	if typeof(v) == "number" then return v == 1 end
+	if typeof(v) == "string" then
+		local low = string.lower(string.match(v, "^%s*(.-)%s*$") or "")
+		return low == "true" or low == "1" or low == "done" or low == "completed" or low == "repaired" or low == "finished"
+	end
+	return false
+end
+
+local function isGenProgressFullValue(v)
+	local num = tonumber(v)
+	if not num then return false end
+	if num >= 99.5 and num <= 100 then return true end
+	if num >= 0.995 and num <= 1 then return true end
+	return false
+end
+
+local function isGeneratorProgressFull(model)
+	if not isValidObj(model) then return false end
+	for _, k in ipairs(GEN_PROGRESS_KEYS) do
+		local a = model:GetAttribute(k)
+		if (typeof(a) == "number" or typeof(a) == "string") and isGenProgressFullValue(a) then return true end
+	end
+	for _, desc in ipairs(model:GetDescendants()) do
+		if desc:IsA("NumberValue") or desc:IsA("IntValue") or desc:IsA("StringValue") then
+			for _, k in ipairs(GEN_PROGRESS_KEYS) do
+				if desc.Name == k and isGenProgressFullValue(desc.Value) then return true end
+			end
+		elseif desc:IsA("BoolValue") and GEN_DONE_NAMES[desc.Name] and desc.Value == true then
+			return true
+		end
+	end
+	return false
+end
+
 local function computeGeneratorProgress(model)
 	if not isValidObj(model) then return 0 end
 	for _, k in ipairs({ "Completed", "Repaired", "Done", "Finished", "Complete" }) do
@@ -12057,48 +12099,6 @@ local GEN_LBL_FILL_DONE = ColorSequence.new({
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 245, 255)),
 })
 local GEN_LBL_FAIL_FILL = ColorSequence.new(GEN_LBL_FAIL)
-
-local GEN_DONE_NAMES = {
-	Completed = true, Complete = true, Repaired = true, RepairDone = true,
-	Done = true, Finished = true, IsCompleted = true, IsRepaired = true, IsDone = true,
-}
-local GEN_PROGRESS_KEYS = { "RepairProgress", "ProgressRepair", "Progress", "Repair", "CurrentProgress", "Percent", "GeneratorProgress" }
-
-local function isGenFlagTrue(v)
-	if v == true then return true end
-	if typeof(v) == "number" then return v == 1 end
-	if typeof(v) == "string" then
-		local low = string.lower(string.match(v, "^%s*(.-)%s*$") or "")
-		return low == "true" or low == "1" or low == "done" or low == "completed" or low == "repaired" or low == "finished"
-	end
-	return false
-end
-
-local function isGenProgressFullValue(v)
-	local num = tonumber(v)
-	if not num then return false end
-	if num >= 99.5 and num <= 100 then return true end
-	if num >= 0.995 and num <= 1 then return true end
-	return false
-end
-
-local function isGeneratorProgressFull(model)
-	if not isValidObj(model) then return false end
-	for _, k in ipairs(GEN_PROGRESS_KEYS) do
-		local a = model:GetAttribute(k)
-		if (typeof(a) == "number" or typeof(a) == "string") and isGenProgressFullValue(a) then return true end
-	end
-	for _, desc in ipairs(model:GetDescendants()) do
-		if desc:IsA("NumberValue") or desc:IsA("IntValue") or desc:IsA("StringValue") then
-			for _, k in ipairs(GEN_PROGRESS_KEYS) do
-				if desc.Name == k and isGenProgressFullValue(desc.Value) then return true end
-			end
-		elseif desc:IsA("BoolValue") and GEN_DONE_NAMES[desc.Name] and desc.Value == true then
-			return true
-		end
-	end
-	return false
-end
 
 local function isGeneratorDoneStrict(model)
 	if not isValidObj(model) then return false end
