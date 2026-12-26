@@ -12834,11 +12834,29 @@ local function updateGeneratorESP(root, now)
 						HanxFullVisuals.GenLabels[genObj] = gui
 					end
 					st.corePart = corePart
-					local offY = 2.4
+					local offY = 1.9
 					pcall(function()
-						local bbCF, bbSize = genObj:GetBoundingBox()
-						local topY = bbCF.Position.Y + bbSize.Y * 0.5
-						offY = math.clamp(topY - corePart.Position.Y + 0.6, 2.0, 3.4)
+						-- Cari puncak gene dari part yang kelihatan saja.
+						-- Part kotak trigger / transparan besar tidak ikut dihitung,
+						-- supaya bar tidak melayang jauh di atas gene.
+						local topY = nil
+						for _, d in ipairs(genObj:GetDescendants()) do
+							if d:IsA("BasePart") then
+								local okP, tr = pcall(function() return d.Transparency end)
+								local okS, sz = pcall(function() return d.Size end)
+								local visible = okP and (tonumber(tr) or 0) < 0.95
+								local notHuge = okS and sz and math.max(sz.X, sz.Y, sz.Z) < 30
+								if visible and notHuge then
+									local t = d.Position.Y + d.Size.Y * 0.5
+									if topY == nil or t > topY then topY = t end
+								end
+							end
+						end
+						if not topY then
+							local bbCF, bbSize = genObj:GetBoundingBox()
+							topY = bbCF.Position.Y + bbSize.Y * 0.5
+						end
+						offY = math.clamp(topY - corePart.Position.Y + 0.45, 1.2, 2.8)
 					end)
 					if st.lastOffY == nil or math.abs(st.lastOffY - offY) >= 0.1 then
 						st.lastOffY = offY
