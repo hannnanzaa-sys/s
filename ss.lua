@@ -628,7 +628,7 @@ local FeatureState = {
 	FakePerkPerfectLanding  = false,
 	FakePerkAdrenalineRush  = false,
 	AutoRun                 = false,
-	AutoParryFreeEnable     = true,
+	AutoParryFreeEnable     = false,
 	AutoDodgeCrouch         = false,
 	AutoDodgeSpear          = false,
 	AutoDodgeCrouchRange    = 40,
@@ -1225,7 +1225,7 @@ do
 			FakePerkPerfectLanding = FeatureState.FakePerkPerfectLanding == true,
 			FakePerkAdrenalineRush = FeatureState.FakePerkAdrenalineRush == true,
 			AutoRun = FeatureState.AutoRun == true,
-			AutoParryFreeEnable = FeatureState.AutoParryFreeEnable ~= false,
+			AutoParryFreeEnable = FeatureState.AutoParryFreeEnable == true,
 			AutoDodgeCrouch = FeatureState.AutoDodgeCrouch == true,
 			AutoDodgeSpear = FeatureState.AutoDodgeSpear == true,
 			AutoDodgeCrouchRange = safeClamp(tonumber(FeatureState.AutoDodgeCrouchRange) or 40, 5, 120),
@@ -1481,7 +1481,7 @@ do
 		FeatureState.FakePerkPerfectLanding = (data.FakePerkPerfectLanding == true)
 		FeatureState.FakePerkAdrenalineRush = (data.FakePerkAdrenalineRush == true)
 		FeatureState.AutoRun = (data.AutoRun == true) or (data.AutoRunPC == true) or (data.AutoRunMobile == true)
-		FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable ~= false)
+		FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
 		FeatureState.AutoDodgeCrouch = (data.AutoDodgeCrouch == true)
 		FeatureState.AutoDodgeSpear = (data.AutoDodgeSpear == true)
 		FeatureState.AutoDodgeCrouchRange = safeClamp(tonumber(data.AutoDodgeCrouchRange) or 40, 5, 120)
@@ -1586,7 +1586,7 @@ do
 		invokeCallback("Survivor / FP_AdrenalineRush", FeatureState.FakePerkAdrenalineRush)
 		invokeCallback("Survivor / FakePerks", FeatureState.FakePerksEnable)
 		invokeCallback("Survivor / AutoRun", FeatureState.AutoRun == true)
-		invokeCallback("Survivor / AutoParryFree", FeatureState.AutoParryFreeEnable ~= false)
+		invokeCallback("Survivor / AutoParryFree", FeatureState.AutoParryFreeEnable == true)
 		invokeCallback("Survivor / AutoDodgeCrouchRange", FeatureState.AutoDodgeCrouchRange)
 		invokeCallback("Survivor / AutoDodgeCrouchHold", FeatureState.AutoDodgeCrouchHold)
 		invokeCallback("Survivor / AutoDodgeSpearStep", FeatureState.AutoDodgeSpearStep)
@@ -17830,7 +17830,7 @@ HanxAutoParry = (function()
 	end
 
 	SharedEnv.HanxAutoParry = API
-	FeatureState.AutoParryFreeEnable = (FeatureState.AutoParryFreeEnable ~= false)
+	FeatureState.AutoParryFreeEnable = (FeatureState.AutoParryFreeEnable == true)
 	if FeatureState.AutoParryFreeEnable then
 		API.SetFree(true)
 	end
@@ -21917,7 +21917,7 @@ local function buildSurvivor()
 	end
 
 	Callbacks["Survivor / AutoParryFree"] = function(v)
-		FeatureState.AutoParryFreeEnable = (v ~= false)
+		FeatureState.AutoParryFreeEnable = (v == true)
 		if HanxAutoParry then HanxAutoParry.SetFree(FeatureState.AutoParryFreeEnable) end
 	end
 	Callbacks["Survivor / AutoRun"] = function(v)
@@ -23956,6 +23956,21 @@ local function buildSurvivor()
 		end,
 	})
 
+	local autoParrySec = sectionCard(GUIRefs.LeftColumn, "AUTO PARRY")
+	addFeatureRow(autoParrySec, {
+		Title = "Free",
+		Subtitle = "Auto parry serangan killer pakai Parrying Dagger",
+		Icon = "shield",
+		Key = "Survivor / AutoParryFree",
+		Vip = false,
+		SyncKey = "AutoParryFreeEnable",
+		GetState = function() return FeatureState.AutoParryFreeEnable == true end,
+		OnToggle = function(v)
+			FeatureState.AutoParryFreeEnable = (v == true)
+			if HanxAutoParry then HanxAutoParry.SetFree(FeatureState.AutoParryFreeEnable) end
+		end,
+	})
+
 	local fakePerkSec = sectionCard(GUIRefs.LeftColumn, "FAKE PERKS")
 	addFeatureRow(fakePerkSec, {
 		Title = "Fake Perks",
@@ -24280,6 +24295,7 @@ local function buildSurvivor()
 	addModuleRow({ autoDodgeCrouchSec }, { autoDodgeSpearSec })
 	addModuleRow({ antiSlowSec }, { vaultSec })
 	addModuleRow({}, { invisSecR }) -- Invis hanya di kolom kanan, di atas FAKE PERKS
+	addModuleRow({ autoParrySec }, {})
 	addModuleRow({ noFallSec }, { fakePerkSec })
 	addModuleRow({ genFreeSec }, { palletSec })
 	addModuleRow({}, { trapSec })
