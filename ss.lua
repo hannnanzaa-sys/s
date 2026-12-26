@@ -25146,8 +25146,11 @@ local function showWelcomeToast(isVip)
 	if unloaded then return end
 	local pg = LP:FindFirstChildOfClass("PlayerGui")
 	if not pg then return end
-	local old = pg:FindFirstChild("HanxWelcomeToast")
-	if old then pcall(function() old:Destroy() end) end
+	local host = GUIParent or pg
+	for _, c in ipairs({ host, pg }) do
+		local old = c:FindFirstChild("HanxWelcomeToast")
+		if old then pcall(function() old:Destroy() end) end
+	end
 
 	local TweenService = game:GetService("TweenService")
 	local cam = workspace.CurrentCamera
@@ -25161,9 +25164,10 @@ local function showWelcomeToast(isVip)
 	local sg = Instance.new("ScreenGui")
 	sg.Name = "HanxWelcomeToast"
 	sg.ResetOnSpawn = false
-	sg.DisplayOrder = 999
+	sg.DisplayOrder = 9999
 	sg.IgnoreGuiInset = true
-	sg.Parent = pg
+	sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	sg.Parent = host
 
 	local holder = Instance.new("Frame")
 	holder.Size = UDim2.fromOffset(toastW, toastH)
