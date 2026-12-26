@@ -17250,7 +17250,9 @@ HanxAutoParry = (function()
 		return (os.clock() - lastCarriedAt) < TUNE.CarryGraceSec
 	end
 	-- pantau tiap frame supaya waktu lepas tercatat walau tidak ada serangan
-	track(RunService.Heartbeat:Connect(function() carryBlocked() end))
+	track(RunService.Heartbeat:Connect(function()
+		if API.Enabled then carryBlocked() end
+	end))
 
 
 	local function ExecuteLegitParry(killerRoot)
@@ -25372,7 +25374,7 @@ end)()
 end)()
 
 ;(function()
-	-- salju pecah di titik yang dipencet (bukan geser, bukan pindah tab). visual doang.
+	-- salju pecah di titik yang dipencet (bukan geser). pakai pool biar gak bikin instance tiap tap.
 	local screen = GUIRefs and GUIRefs.ScreenGui
 	local panel = GUIRefs and GUIRefs.Root
 	if not screen or not panel then return end
@@ -25388,42 +25390,48 @@ end)()
 		ZIndex = 200,
 	}, screen)
 
+	local POOL_SIZE = 16
+	local PER_TAP = 12
+	local pool = {}
+	for i = 1, POOL_SIZE do
+		local f = make("Frame", {
+			Name = "Flake",
+			BackgroundColor3 = Color3.fromRGB(245, 250, 255),
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(4, 4),
+			Active = false,
+			ZIndex = 200,
+		}, layer)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
+		pool[i] = f
+	end
+	local nextIdx = 1
+
 	local function insidePanel(x, y)
-		if not panel.Parent then return false end
+		if not panel.Parent or not panel.Visible or not screen.Enabled then return false end
 		local p, s = panel.AbsolutePosition, panel.AbsoluteSize
 		return x >= p.X and x <= p.X + s.X and y >= p.Y and y <= p.Y + s.Y
 	end
 
 	local function burstAt(x, y)
 		local ox, oy = layer.AbsolutePosition.X, layer.AbsolutePosition.Y
-		for _ = 1, 14 do
+		for _ = 1, PER_TAP do
+			local f = pool[nextIdx]
+			nextIdx = nextIdx % POOL_SIZE + 1
 			local size = math.random(3, 6)
 			local startX = x - ox - size / 2
 			local startY = y - oy - size / 2
-			local f = make("Frame", {
-				Name = "Flake",
-				BackgroundColor3 = Color3.fromRGB(245, 250, 255),
-				BackgroundTransparency = 0.05,
-				BorderSizePixel = 0,
-				Size = UDim2.fromOffset(size, size),
-				Position = UDim2.fromOffset(startX, startY),
-				Active = false,
-				ZIndex = 200,
-			}, layer)
-			make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
 			local ang = math.random() * math.pi * 2
 			local dist = 18 + math.random() * 34
 			local dur = 0.5 + math.random() * 0.4
-			local target = UDim2.fromOffset(startX + math.cos(ang) * dist, startY + math.sin(ang) * dist + 8)
-			pcall(function()
-				TweenService:Create(f, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-					Position = target,
-					BackgroundTransparency = 1,
-				}):Play()
-			end)
-			task.delay(dur + 0.05, function()
-				if f.Parent then pcall(function() f:Destroy() end) end
-			end)
+			f.Size = UDim2.fromOffset(size, size)
+			f.Position = UDim2.fromOffset(startX, startY)
+			f.BackgroundTransparency = 0.05
+			TweenService:Create(f, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+				Position = UDim2.fromOffset(startX + math.cos(ang) * dist, startY + math.sin(ang) * dist + 8),
+				BackgroundTransparency = 1,
+			}):Play()
 		end
 	end
 
@@ -25510,25 +25518,23 @@ end)()
 			local now = os.clock()
 			local dt = math.min(now - last, 0.1)
 			last = now
-			for _, fl in ipairs(flakes) do
-				pcall(function()
+			if root.Visible then
+				for _, fl in ipairs(flakes) do
 					fl.y = fl.y + fl.speed * dt
 					if fl.y > 1 then
 						fl.y = -0.02
 						fl.x = math.random()
 					end
 					fl.f.Position = UDim2.new(fl.x + math.sin(now * 0.8 + fl.sway) * fl.amp, 0, fl.y, 0)
-				end)
-			end
-			local garland = root:FindFirstChild("XmasLayer")
-			if garland then
-				for i, bulb in ipairs(garland:GetChildren()) do
-					pcall(function()
+				end
+				local garland = root:FindFirstChild("XmasLayer")
+				if garland then
+					for i, bulb in ipairs(garland:GetChildren()) do
 						bulb.BackgroundTransparency = 0.1 + 0.5 * (0.5 + 0.5 * math.sin(now * 2.5 + i * 0.9))
-					end)
+					end
 				end
 			end
-			task.wait(1 / 30)
+			task.wait(1 / 20)
 		end
 		if tree.Parent then pcall(function() tree:Destroy() end) end
 	end)
