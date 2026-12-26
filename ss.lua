@@ -1,4 +1,4 @@
--- HANX HUB v4 - FLOATING ICON DRAGGABLE + SAVE VIP + TOF VIP FULL SLIDERS & INSTANT RELOAD INSIDE OMNI-AIM 
+-- HANX HUB v4 - FLOATING ICON DRAGGABLE + SAVE VIP + TOF VIP FULL SLIDERS & INSTANT RELOAD INSIDE OMNI-AIM
 --=====HANX HUB V4 CORE & SERVICES FREE======----
 local Players           = game:GetService("Players")
 local RunService        = game:GetService("RunService")
@@ -23681,7 +23681,6 @@ local function buildSurvivor()
 		},
 	})
 
-	local invisSec = HanxBuildInvisCard(GUIRefs.LeftColumn)
 	local invisSecR = HanxBuildInvisCard(GUIRefs.RightColumn)
 
 	-- Baris berpasangan: FREE kiri, VIP kanan. Fitur tanpa pasangan ditaruh di baris terakhir.
@@ -23689,10 +23688,11 @@ local function buildSurvivor()
 	addModuleRow({ apFreeSec }, { apVipSec })
 	addModuleRow({ autoDodgeCrouchSec }, { autoDodgeSpearSec })
 	addModuleRow({ antiSlowSec }, { vaultSec })
+	addModuleRow({}, { invisSecR }) -- Invis hanya di kolom kanan, di atas FAKE PERKS
 	addModuleRow({ noFallSec }, { fakePerkSec })
 	addModuleRow({ genFreeSec }, { palletSec })
-	addModuleRow({ invisSec }, { trapSec })
-	addModuleRow({ moveSec }, { invisSecR })
+	addModuleRow({}, { trapSec })
+	addModuleRow({ moveSec }, {})
 end
 
 -- Navigasi + UI floating + event runtime dibungkus fungsi sendiri agar local register
