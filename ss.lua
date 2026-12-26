@@ -10408,10 +10408,10 @@ local function SC_TriggerAction(line, snapRot)
     if action and action.Parent then
         if typeof(firesignal) == "function" then
             fired = pcall(function()
-                firesignal(action.MouseButton1Down)
+                pcall(function() firesignal(action.MouseButton1Down) end)
                 task.wait(0.03)
-                firesignal(action.MouseButton1Up)
-                firesignal(action.Activated)
+                pcall(function() firesignal(action.MouseButton1Up) end)
+                pcall(function() firesignal(action.Activated) end)
             end)
         elseif action:IsA("GuiButton") then
             fired = pcall(function() action:Activate() end)
@@ -10485,12 +10485,20 @@ end
 -- ===== loop utama: Legit / Instant) =====
 track(RunService.RenderStepped:Connect(function(dt)
     pcall(function()
-        local on = STATE.Enabled == true
+        local on = (STATE.Enabled == true) and (FeatureState.GenSkill == true)
+        if STATE.Enabled and not FeatureState.GenSkill then
+            STATE.Enabled = false
+            resetSC()
+        end
         if SC.lastApplySpeed ~= on then
             SC.lastApplySpeed = on
             applySpeed(on)
         end
-        if not on then return end
+        if not on then
+            SC.Locked = nil
+            SC.Busy = false
+            return
+        end
         installHook()
 
         local check = getCheck()
@@ -10554,7 +10562,9 @@ end))
 
 local function setEnabled(state)
     STATE.Enabled = state == true
+    SC.lastApplySpeed = STATE.Enabled
     resetSC()
+    applySpeed(STATE.Enabled)
     if STATE.Enabled then
         pcall(installHook)
     end
@@ -10579,6 +10589,11 @@ SharedEnv.HanxGenSkill_SetMode = setMode
 	Callbacks["Survivor / GenSkill"] = function(v)
 		FeatureState.GenSkill = (v == true)
 		setEnabled(FeatureState.GenSkill)
+		if not FeatureState.GenSkill then
+			STATE.Enabled = false
+			resetSC()
+			applySpeed(false)
+		end
 	end
 	Callbacks["Survivor / GenLegit"] = function(v)
 		if v == true then
