@@ -161,247 +161,182 @@ local HanxSplashGui
 local HanxSplashCloseApi = nil
 pcall(function()
 	if not GUIParent then return end
+	local TweenService = game:GetService("TweenService")
+	local MINT = Color3.fromRGB(110, 240, 195)
+	local SKY = Color3.fromRGB(130, 190, 255)
+	local MUTED = Color3.fromRGB(128, 140, 170)
+
 	local sg = Instance.new("ScreenGui")
 	sg.Name = "HanxHubSplash"
 	sg.IgnoreGuiInset = true
 	sg.ResetOnSpawn = false
 	sg.DisplayOrder = 1000
 
-	local bg = Instance.new("Frame")
-	bg.Size = UDim2.fromScale(1, 1)
-	bg.BackgroundColor3 = Color3.fromRGB(6, 7, 14)
-	bg.BackgroundTransparency = 0.1
-	bg.BorderSizePixel = 0
-	bg.Parent = sg
-	local bgGrad = Instance.new("UIGradient")
-	bgGrad.Rotation = 120
-	bgGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(16, 10, 28)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(8, 12, 22)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(10, 24, 20)),
-	})
-	bgGrad.Parent = bg
+	local root = Instance.new("CanvasGroup")
+	root.Size = UDim2.fromScale(1, 1)
+	root.BackgroundColor3 = Color3.fromRGB(5, 6, 12)
+	root.BackgroundTransparency = 0.2
+	root.BorderSizePixel = 0
+	root.GroupTransparency = 1
+	root.Parent = sg
 
-	-- salju tipis di latar (visual doang)
-	local snowLayer = Instance.new("Frame")
-	snowLayer.Size = UDim2.fromScale(1, 1)
-	snowLayer.BackgroundTransparency = 1
-	snowLayer.BorderSizePixel = 0
-	snowLayer.ClipsDescendants = true
-	snowLayer.Parent = sg
-	local flakes = {}
-	for i = 1, 18 do
-		local size = math.random(2, 4)
-		local f = Instance.new("Frame")
-		f.Size = UDim2.fromOffset(size, size)
-		f.BackgroundColor3 = Color3.fromRGB(235, 245, 255)
-		f.BackgroundTransparency = 0.35 + math.random() * 0.35
-		f.BorderSizePixel = 0
-		f.Parent = snowLayer
-		local fc0 = Instance.new("UICorner"); fc0.CornerRadius = UDim.new(1, 0); fc0.Parent = f
-		flakes[i] = {
-			f = f,
-			x = math.random(),
-			y = math.random(),
-			speed = 0.02 + math.random() * 0.03,
-			sway = math.random() * 6.28,
-			amp = 0.008 + math.random() * 0.012,
-		}
-	end
-
+	-- kartu kaca: gradient halus, sudut lembut, tanpa border tebal
 	local card = Instance.new("Frame")
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
 	card.Position = UDim2.fromScale(0.5, 0.5)
-	card.Size = UDim2.new(0.86, 0, 0, 196)
-	card.BackgroundColor3 = Color3.fromRGB(18, 20, 34)
-	card.BackgroundTransparency = 0.08
+	card.Size = UDim2.fromOffset(304, 188)
+	card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	card.BorderSizePixel = 0
-	card.ClipsDescendants = true
-	card.Parent = sg
-	local cardLim = Instance.new("UISizeConstraint")
-	cardLim.MaxSize = Vector2.new(380, 196)
-	cardLim.MinSize = Vector2.new(280, 196)
-	cardLim.Parent = card
-	local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 26); cc.Parent = card
+	card.Parent = root
+	local cardScale = Instance.new("UIScale")
+	cardScale.Scale = 0.9
+	cardScale.Parent = card
+	local cardCorner = Instance.new("UICorner"); cardCorner.CornerRadius = UDim.new(0, 26); cardCorner.Parent = card
 	local cardGrad = Instance.new("UIGradient")
-	cardGrad.Rotation = 90
-	cardGrad.Color = ColorSequence.new(Color3.fromRGB(26, 28, 46), Color3.fromRGB(12, 14, 26))
+	cardGrad.Rotation = 115
+	cardGrad.Color = ColorSequence.new(Color3.fromRGB(30, 33, 52), Color3.fromRGB(12, 14, 24))
 	cardGrad.Parent = card
+	local cardStroke = Instance.new("UIStroke")
+	cardStroke.Color = Color3.fromRGB(255, 255, 255)
+	cardStroke.Transparency = 0.82
+	cardStroke.Thickness = 1
+	cardStroke.Parent = card
 
-	local st = Instance.new("UIStroke")
-	st.Color = Color3.fromRGB(255, 255, 255)
-	st.Thickness = 1.5
-	st.Transparency = 0.3
-	st.Parent = card
-	local stGrad = Instance.new("UIGradient")
-	stGrad.Rotation = 0
-	stGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(220, 70, 80)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(80, 200, 120)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(240, 195, 90)),
-	})
-	stGrad.Parent = st
+	-- logo dengan cincin gradient yang berputar pelan (satu tween)
+	local ring = Instance.new("Frame")
+	ring.AnchorPoint = Vector2.new(0.5, 0)
+	ring.Position = UDim2.new(0.5, 0, 0, 24)
+	ring.Size = UDim2.fromOffset(72, 72)
+	ring.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	ring.BorderSizePixel = 0
+	ring.Parent = card
+	local ringCorner = Instance.new("UICorner"); ringCorner.CornerRadius = UDim.new(1, 0); ringCorner.Parent = ring
+	local ringGrad = Instance.new("UIGradient")
+	ringGrad.Color = ColorSequence.new(MINT, SKY, MINT)
+	ringGrad.Parent = ring
 
-	-- header: logo + judul
-	local logo = Instance.new("Frame")
-	logo.Size = UDim2.fromOffset(58, 58)
-	logo.Position = UDim2.new(0, 20, 0, 20)
-	logo.BackgroundColor3 = Color3.fromRGB(24, 28, 44)
-	logo.BorderSizePixel = 0
-	logo.Parent = card
-	local lc = Instance.new("UICorner"); lc.CornerRadius = UDim.new(0, 18); lc.Parent = logo
-	local ls = Instance.new("UIStroke")
-	ls.Color = Color3.fromRGB(104, 225, 190)
-	ls.Thickness = 1.2
-	ls.Transparency = 0.5
-	ls.Parent = logo
+	local core = Instance.new("Frame")
+	core.AnchorPoint = Vector2.new(0.5, 0.5)
+	core.Position = UDim2.fromScale(0.5, 0.5)
+	core.Size = UDim2.new(1, -4, 1, -4)
+	core.BackgroundColor3 = Color3.fromRGB(16, 18, 30)
+	core.BorderSizePixel = 0
+	core.Parent = ring
+	local coreCorner = Instance.new("UICorner"); coreCorner.CornerRadius = UDim.new(1, 0); coreCorner.Parent = core
 
-	local btxt = Instance.new("ImageLabel")
-	btxt.Size = UDim2.fromScale(1, 1)
-	btxt.BackgroundTransparency = 1
-	btxt.Image = HANX_ASSETS.logo_id
-	btxt.ImageColor3 = Color3.fromRGB(255, 255, 255)
-	btxt.ScaleType = Enum.ScaleType.Fit
-	btxt.Parent = logo
-	local bpad = Instance.new("UIPadding")
-	bpad.PaddingTop = UDim.new(0, 9); bpad.PaddingBottom = UDim.new(0, 9)
-	bpad.PaddingLeft = UDim.new(0, 9); bpad.PaddingRight = UDim.new(0, 9)
-	bpad.Parent = logo
+	local logo = Instance.new("ImageLabel")
+	logo.AnchorPoint = Vector2.new(0.5, 0.5)
+	logo.Position = UDim2.fromScale(0.5, 0.5)
+	logo.Size = UDim2.fromOffset(50, 50)
+	logo.BackgroundTransparency = 1
+	logo.Image = HANX_ASSETS.logo_id
+	logo.ScaleType = Enum.ScaleType.Fit
+	logo.Parent = core
 
-	local lb = Instance.new("TextLabel")
-	lb.Position = UDim2.new(0, 92, 0, 24)
-	lb.Size = UDim2.new(1, -112, 0, 26)
-	lb.BackgroundTransparency = 1
-	lb.Font = Enum.Font.GothamBlack
-	lb.TextSize = 22
-	lb.TextXAlignment = Enum.TextXAlignment.Left
-	lb.TextColor3 = Color3.fromRGB(255, 255, 255)
-	lb.Text = "HANX HUB"
-	lb.Parent = card
-	local lbg = Instance.new("UIGradient")
-	lbg.Color = ColorSequence.new(Color3.fromRGB(245, 255, 250), Color3.fromRGB(150, 235, 255))
-	lbg.Parent = lb
+	local title = Instance.new("TextLabel")
+	title.Position = UDim2.new(0, 0, 0, 106)
+	title.Size = UDim2.new(1, 0, 0, 26)
+	title.BackgroundTransparency = 1
+	title.Font = Enum.Font.GothamBlack
+	title.TextSize = 20
+	title.TextColor3 = Color3.fromRGB(255, 255, 255)
+	title.Text = "HANX HUB"
+	title.Parent = card
+	local titleGrad = Instance.new("UIGradient")
+	titleGrad.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), SKY)
+	titleGrad.Parent = title
 
 	local sub = Instance.new("TextLabel")
-	sub.Position = UDim2.new(0, 92, 0, 52)
-	sub.Size = UDim2.new(1, -112, 0, 16)
+	sub.Position = UDim2.new(0, 0, 0, 132)
+	sub.Size = UDim2.new(1, 0, 0, 14)
 	sub.BackgroundTransparency = 1
 	sub.Font = Enum.Font.GothamMedium
-	sub.TextSize = 11
-	sub.TextXAlignment = Enum.TextXAlignment.Left
-	sub.TextColor3 = Color3.fromRGB(150, 162, 188)
+	sub.TextSize = 10
+	sub.TextColor3 = MUTED
 	sub.Text = "Loading your toolkit"
 	sub.Parent = card
 
-	-- garis tipis merah-hijau-emas di bawah header
-	local topGlow = Instance.new("Frame")
-	topGlow.Size = UDim2.new(1, -44, 0, 1)
-	topGlow.Position = UDim2.new(0, 22, 0, 94)
-	topGlow.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	topGlow.BackgroundTransparency = 0.6
-	topGlow.BorderSizePixel = 0
-	topGlow.Parent = card
-	local tg = Instance.new("UIGradient")
-	tg.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(220, 70, 80)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(80, 200, 120)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(240, 195, 90)),
-	})
-	tg.Parent = topGlow
-
-	-- chip tahap: CORE -> MODULES -> UI
+	-- tiga chip tahap, menyala berurutan
 	local chipNames = { "CORE", "MODULES", "UI" }
 	local chips = {}
+	local chipW, chipGap = 78, 8
+	local chipStart = (304 - (#chipNames * chipW + (#chipNames - 1) * chipGap)) / 2
 	for i, name in ipairs(chipNames) do
 		local chip = Instance.new("Frame")
-		chip.Size = UDim2.fromOffset(84, 20)
-		chip.Position = UDim2.new(0, 22 + (i - 1) * 92, 0, 108)
-		chip.BackgroundColor3 = Color3.fromRGB(30, 34, 52)
-		chip.BackgroundTransparency = 0.1
+		chip.Position = UDim2.fromOffset(chipStart + (i - 1) * (chipW + chipGap), 154)
+		chip.Size = UDim2.fromOffset(chipW, 18)
+		chip.BackgroundColor3 = Color3.fromRGB(34, 38, 56)
 		chip.BorderSizePixel = 0
 		chip.Parent = card
-		local chc = Instance.new("UICorner"); chc.CornerRadius = UDim.new(1, 0); chc.Parent = chip
-		local chl = Instance.new("TextLabel")
-		chl.Size = UDim2.fromScale(1, 1)
-		chl.BackgroundTransparency = 1
-		chl.Font = Enum.Font.GothamBold
-		chl.TextSize = 9
-		chl.TextColor3 = Color3.fromRGB(120, 130, 160)
-		chl.Text = name
-		chl.Parent = chip
-		chips[i] = { frame = chip, label = chl }
+		local cc2 = Instance.new("UICorner"); cc2.CornerRadius = UDim.new(1, 0); cc2.Parent = chip
+		local lbl = Instance.new("TextLabel")
+		lbl.Size = UDim2.fromScale(1, 1)
+		lbl.BackgroundTransparency = 1
+		lbl.Font = Enum.Font.GothamBold
+		lbl.TextSize = 8
+		lbl.TextColor3 = MUTED
+		lbl.Text = name
+		lbl.Parent = chip
+		chips[i] = { frame = chip, label = lbl }
 	end
 
-	local statusLbl = Instance.new("TextLabel")
-	statusLbl.Position = UDim2.new(0, 22, 0, 138)
-	statusLbl.Size = UDim2.new(1, -110, 0, 16)
-	statusLbl.BackgroundTransparency = 1
-	statusLbl.Font = Enum.Font.GothamMedium
-	statusLbl.TextSize = 11
-	statusLbl.TextXAlignment = Enum.TextXAlignment.Left
-	statusLbl.TextColor3 = Color3.fromRGB(155, 168, 195)
-	statusLbl.Text = "Preparing interface"
-	statusLbl.Parent = card
+	local function setChip(idx)
+		for i, c in ipairs(chips) do
+			local on = i <= idx
+			c.frame.BackgroundColor3 = on and MINT or Color3.fromRGB(34, 38, 56)
+			c.label.TextColor3 = on and Color3.fromRGB(10, 14, 24) or MUTED
+		end
+	end
 
-	local pct = Instance.new("TextLabel")
-	pct.Position = UDim2.new(1, -86, 0, 128)
-	pct.Size = UDim2.fromOffset(64, 26)
-	pct.BackgroundTransparency = 1
-	pct.Font = Enum.Font.GothamBlack
-	pct.TextSize = 20
-	pct.TextXAlignment = Enum.TextXAlignment.Right
-	pct.TextColor3 = Color3.fromRGB(150, 245, 205)
-	pct.Text = "0%"
-	pct.Parent = card
-
+	-- bar progres tipis dengan kepala bercahaya
 	local track = Instance.new("Frame")
-	track.Position = UDim2.new(0, 22, 0, 162)
-	track.Size = UDim2.new(1, -44, 0, 8)
-	track.BackgroundColor3 = Color3.fromRGB(27, 32, 47)
+	track.Position = UDim2.new(0, 24, 0, 182)
+	track.Size = UDim2.new(1, -48, 0, 4)
+	track.BackgroundColor3 = Color3.fromRGB(34, 38, 56)
 	track.BorderSizePixel = 0
-	track.ClipsDescendants = true
 	track.Parent = card
 	local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(1, 0); tc.Parent = track
-
 	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(0.04, 1)
-	fill.BackgroundColor3 = Color3.fromRGB(110, 240, 195)
+	fill.Size = UDim2.fromScale(0.02, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
 	fill.BorderSizePixel = 0
 	fill.Parent = track
 	local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(1, 0); fc.Parent = fill
 	local fg = Instance.new("UIGradient")
-	fg.Color = ColorSequence.new(Color3.fromRGB(230, 70, 80), Color3.fromRGB(80, 200, 120), Color3.fromRGB(240, 195, 90))
+	fg.Color = ColorSequence.new(MINT, SKY)
 	fg.Parent = fill
 
-	local shine = Instance.new("Frame")
-	shine.Size = UDim2.new(0, 70, 1, 0)
-	shine.Position = UDim2.new(0, -90, 0, 0)
-	shine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	shine.BackgroundTransparency = 0.2
-	shine.BorderSizePixel = 0
-	shine.Parent = fill
-	local shg = Instance.new("UIGradient")
-	shg.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255))
-	shg.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.5, 0.25),
-		NumberSequenceKeypoint.new(1, 1),
-	})
-	shg.Parent = shine
+	local statusLbl = Instance.new("TextLabel")
+	statusLbl.Position = UDim2.new(0, 24, 0, 194)
+	statusLbl.Size = UDim2.new(1, -90, 0, 12)
+	statusLbl.BackgroundTransparency = 1
+	statusLbl.Font = Enum.Font.GothamMedium
+	statusLbl.TextSize = 9
+	statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+	statusLbl.TextColor3 = MUTED
+	statusLbl.Text = "Preparing interface"
+	statusLbl.Parent = card
+
+	local pct = Instance.new("TextLabel")
+	pct.Position = UDim2.new(1, -90, 0, 194)
+	pct.Size = UDim2.fromOffset(66, 12)
+	pct.BackgroundTransparency = 1
+	pct.Font = Enum.Font.GothamBlack
+	pct.TextSize = 10
+	pct.TextXAlignment = Enum.TextXAlignment.Right
+	pct.TextColor3 = MINT
+	pct.Text = "0%"
+	pct.Parent = card
 
 	sg.Parent = GUIParent
 	HanxSplashGui = sg
 
-	-- masuk: kartu membesar pelan + fade
+	-- masuk: kartu naik dengan easing lembut, root fade-in
 	pcall(function()
-		card.BackgroundTransparency = 1
-		st.Transparency = 1
-		card.Size = UDim2.new(0.86, 0, 0, 176)
-		TweenService:Create(card, TweenInfo.new(0.45, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-			BackgroundTransparency = 0.08,
-			Size = UDim2.new(0.86, 0, 0, 196),
-		}):Play()
-		TweenService:Create(st, TweenInfo.new(0.45), { Transparency = 0.3 }):Play()
+		TweenService:Create(root, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 0 }):Play()
+		TweenService:Create(cardScale, TweenInfo.new(0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), { Scale = 1 }):Play()
+		TweenService:Create(ringGrad, TweenInfo.new(3.2, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1), { Rotation = 360 }):Play()
+		TweenService:Create(cardGrad, TweenInfo.new(6, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), { Rotation = 160 }):Play()
 	end)
 
 	local closed = false
@@ -410,133 +345,43 @@ pcall(function()
 		closed = true
 		if not sg or not sg.Parent then return end
 		pcall(function()
-			local out = TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			TweenService:Create(bg, out, { BackgroundTransparency = 1 }):Play()
-			TweenService:Create(card, out, { BackgroundTransparency = 1, Size = UDim2.new(0.86, 0, 0, 176) }):Play()
-			TweenService:Create(st, TweenInfo.new(0.35), { Transparency = 1 }):Play()
-			TweenService:Create(lb, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-			TweenService:Create(sub, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-			TweenService:Create(statusLbl, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-			TweenService:Create(pct, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-			TweenService:Create(btxt, TweenInfo.new(0.3), { ImageTransparency = 1 }):Play()
-			TweenService:Create(logo, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
-			TweenService:Create(ls, TweenInfo.new(0.3), { Transparency = 1 }):Play()
-			TweenService:Create(track, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
-			TweenService:Create(fill, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
-			TweenService:Create(topGlow, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
-			for _, c in ipairs(chips) do
-				TweenService:Create(c.frame, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
-				TweenService:Create(c.label, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
-			end
+			TweenService:Create(cardScale, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.94 }):Play()
+			TweenService:Create(root, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 1 }):Play()
 		end)
-		task.delay(0.45, function()
+		task.delay(0.35, function()
 			if HanxSplashGui == sg then HanxSplashGui = nil end
 			pcall(function() sg:Destroy() end)
 		end)
 	end
 	HanxSplashCloseApi = closeSplash
 
-	-- progress halus per frame sampai 100% dalam ~1.8 detik. chip tahap ikut nyala.
-	local function setChip(idx)
-		for i, c in ipairs(chips) do
-			local on = (i <= idx)
-			pcall(function()
-				TweenService:Create(c.frame, TweenInfo.new(0.25), {
-					BackgroundColor3 = on and Color3.fromRGB(110, 240, 195) or Color3.fromRGB(30, 34, 52),
-				}):Play()
-				TweenService:Create(c.label, TweenInfo.new(0.25), {
-					TextColor3 = on and Color3.fromRGB(12, 16, 26) or Color3.fromRGB(120, 130, 160),
-				}):Play()
-			end)
-		end
-	end
-	task.spawn(function()
-		local startT = os.clock()
-		local dur = 1.8
-		local lastPct = -1
-		local lastStage = ""
-		while not closed and sg.Parent do
-			local t = math.clamp((os.clock() - startT) / dur, 0, 1)
-			local eased = 1 - (1 - t) ^ 3
-			fill.Size = UDim2.fromScale(math.max(0.03, eased), 1)
-			local pv = math.floor(eased * 100)
-			if pv ~= lastPct then
-				lastPct = pv
-				pct.Text = pv .. "%"
-			end
-			local stage = "Preparing interface"
-			local chipIdx = 1
-			if t >= 0.4 and t < 0.75 then stage = "Building menu"; chipIdx = 2
-			elseif t >= 0.75 and t < 1 then stage = "Almost ready"; chipIdx = 3 end
-			if stage ~= lastStage then
-				lastStage = stage
-				statusLbl.Text = stage
-				setChip(chipIdx)
-			end
-			if t >= 1 then break end
-			RunService.RenderStepped:Wait()
-		end
-		if not closed and sg.Parent then
-			fill.Size = UDim2.fromScale(1, 1)
-			pct.Text = "100%"
-			statusLbl.Text = "Ready!"
-			setChip(3)
-		end
+	-- progres 1.8 detik: satu tween untuk bar, teks dan chip ganti per tahap
+	pcall(function()
+		TweenService:Create(fill, TweenInfo.new(1.8, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Size = UDim2.fromScale(1, 1),
+		}):Play()
 	end)
-
-	-- kilau bar bergerak
-	task.spawn(function()
-		while not closed and sg.Parent do
-			shine.Position = UDim2.new(0, -90, 0, 0)
-			local tw = TweenService:Create(shine, TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Position = UDim2.new(1, 10, 0, 0) })
-			tw:Play()
-			tw.Completed:Wait()
-			if closed then break end
-			task.wait(0.2)
-		end
+	setChip(1)
+	task.delay(0.7, function()
+		if closed then return end
+		statusLbl.Text = "Building menu"
+		setChip(2)
 	end)
-
-	-- border gradient berputar pelan
-	task.spawn(function()
-		while not closed and sg.Parent do
-			pcall(function()
-				stGrad.Rotation = (stGrad.Rotation + 2) % 360
-			end)
-			task.wait(1 / 30)
-		end
+	task.delay(1.3, function()
+		if closed then return end
+		statusLbl.Text = "Almost ready"
+		setChip(3)
 	end)
-
-	-- logo: denyut halus
-	task.spawn(function()
-		while not closed and sg.Parent do
-			pcall(function()
-				TweenService:Create(ls, TweenInfo.new(1.0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Transparency = 0.15 }):Play()
-			end)
-			task.wait(1.0)
-			if closed then break end
-			pcall(function()
-				TweenService:Create(ls, TweenInfo.new(1.0, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Transparency = 0.7 }):Play()
-			end)
-			task.wait(1.0)
-		end
+	task.delay(1.8, function()
+		if closed then return end
+		statusLbl.Text = "Ready!"
+		pct.Text = "100%"
 	end)
-
-	-- salju turun pelan di latar
 	task.spawn(function()
-		local last = os.clock()
-		while not closed and sg.Parent do
-			local now = os.clock()
-			local dt = math.min(now - last, 0.1)
-			last = now
-			for _, fl in ipairs(flakes) do
-				fl.y = fl.y + fl.speed * dt
-				if fl.y > 1 then
-					fl.y = -0.02
-					fl.x = math.random()
-				end
-				fl.f.Position = UDim2.new(fl.x + math.sin(now * 0.8 + fl.sway) * fl.amp, 0, fl.y, 0)
-			end
-			task.wait(1 / 20)
+		for i = 1, 10 do
+			task.wait(0.18)
+			if closed or not sg.Parent then break end
+			pct.Text = tostring(i * 10) .. "%"
 		end
 	end)
 end)
@@ -25834,7 +25679,7 @@ end)()
 	}, screen)
 
 	local POOL_SIZE = 30
-	local PER_TAP = 6
+	local PER_TAP = 4
 	local pool = {}
 	for i = 1, POOL_SIZE do
 		local f = make("Frame", {
@@ -25853,6 +25698,8 @@ end)()
 	local nextIdx = 1
 	local live = {}
 	local clock = 0
+	local stepConn = nil
+	local step
 
 	local function insidePanel(x, y)
 		if not panel.Parent or not panel.Visible or not screen.Enabled then return false end
@@ -25875,16 +25722,21 @@ end)()
 				fall = 38 + i * 3,
 				sway = i * 1.3,
 				t = 0,
-				dur = 0.85,
+				dur = 0.6,
 			}
 			f.Size = UDim2.fromOffset(size, size)
 			f.BackgroundTransparency = 0.1
 			f.Visible = true
 		end
+		-- heartbeat hanya hidup selama ada partikel, jadi idle tidak makan frame
+		if not stepConn then stepConn = RunService.Heartbeat:Connect(step) end
 	end
 
-	RunService.Heartbeat:Connect(function(dt)
-		if next(live) == nil then return end
+	step = function(dt)
+		if next(live) == nil then
+			if stepConn then stepConn:Disconnect(); stepConn = nil end
+			return
+		end
 		clock += dt
 		for f, p in pairs(live) do
 			p.t += dt
@@ -25898,7 +25750,7 @@ end)()
 				f.BackgroundTransparency = 0.1 + 0.9 * (k * k)
 			end
 		end
-	end)
+	end
 
 	UIS.InputBegan:Connect(function(input)
 		local t = input.UserInputType
@@ -25947,7 +25799,7 @@ end)()
 		ZIndex = 48,
 	}, root)
 	local flakes = {}
-	for i = 1, 26 do
+	for i = 1, 16 do
 		local size = math.random(2, 5)
 		local f = make("Frame", {
 			Name = "Flake",
@@ -26019,7 +25871,7 @@ end)()
 					end
 				end
 			end
-			task.wait(1 / 20)
+			task.wait(1 / 15)
 		end
 		if tree.Parent then pcall(function() tree:Destroy() end) end
 	end)
