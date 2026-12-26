@@ -10536,27 +10536,30 @@ track(RunService.RenderStepped:Connect(function(dt)
             if SC.Busy then return end
             local success = false
             if STATE.Mode == "Normal" then
-                -- Normal: ikut jarum seperti Perfect, tapi tekan di luar zona putih (bukan perfect).
+                -- Normal: ikut jarum seperti Perfect, tapi tekan di pinggir zona (bukan titik putih perfect).
                 local sR = (gr + SC_CENTER - SC_HALF) % 360
                 local eR = (gr + SC_CENTER + SC_HALF) % 360
                 local dirStep = 1
-                if prev and dt and dt > 0 then
-                    local ds = ((lr - prev + 180) % 360) - 180
-                    if math.abs(ds) < 120 and ds < 0 then dirStep = -1 end
-                elseif prev then
+                if prev then
                     local ds = ((lr - prev + 180) % 360) - 180
                     if ds < 0 then dirStep = -1 end
+                elseif line.Rotation >= 180 then
+                    dirStep = -1
                 end
-                local outOff = SC_HALF + 2.5
-                local win = (gr + SC_CENTER + (dirStep >= 0 and -outOff or outOff)) % 360
-                local band = 1.8
+                local edgeOff = math.max(SC_HALF - 2.0, 1)
+                local win = (gr + SC_CENTER + (dirStep >= 0 and -edgeOff or edgeOff)) % 360
+                local band = 2.6
                 local successN = math.abs(((lr - win + 180) % 360) - 180) <= band
                 if not successN and prev and dt and dt > 0 then
                     local step = ((lr - prev + 180) % 360) - 180
                     if math.abs(step) < 120 then
-                        local d = ((win - prev + 180) % 360) - 180
-                        if step >= 0 then successN = d >= 0 and d <= step
-                        else successN = d <= 0 and d >= step end
+                        local ahead = lr + (step / dt) * 0.03
+                        successN = math.abs(((ahead - win + 180) % 360) - 180) <= band
+                        if not successN then
+                            local d = ((win - prev + 180) % 360) - 180
+                            if step >= 0 then successN = d >= 0 and d <= step
+                            else successN = d <= 0 and d >= step end
+                        end
                     end
                 end
                 if successN then
@@ -12480,7 +12483,7 @@ local function updateGeneratorESP(root, now)
 					pcall(function()
 						local bbCF, bbSize = genObj:GetBoundingBox()
 						local topY = bbCF.Position.Y + bbSize.Y * 0.5
-						offY = math.clamp(topY - corePart.Position.Y + 1.6, 2.0, 12.0)
+						offY = math.clamp(topY - corePart.Position.Y + 0.5, 0.8, 6.0)
 					end)
 					if st.lastOffY == nil or math.abs(st.lastOffY - offY) >= 0.1 then
 						st.lastOffY = offY
