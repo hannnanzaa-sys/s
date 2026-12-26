@@ -1300,6 +1300,8 @@ do
 					Vault = hv.Vault == true,
 					SCP = hv.SCP == true,
 					BearTrap = hv.BearTrap == true,
+					GiftEsp = hv.GiftEsp == true,
+					GiftColor = col(hv.GiftColor),
 					Distance = tonumber(hv.Distance) or 500,
 					Transparency = tonumber(hv.Transparency) or 0.7,
 					SurvivorColor = col(hv.SurvivorColor),
@@ -1734,6 +1736,8 @@ do
 			invokeCallback("Visuals / VaultESP", viz.Vault == true)
 			invokeCallback("Visuals / SCPESP", viz.SCP == true)
 			invokeCallback("Visuals / BearTrapESP", viz.BearTrap == true)
+			local c8 = toCol(viz.GiftColor); if c8 then invokeCallback("Visuals / C_Gift", c8) end
+			invokeCallback("Visuals / GiftESP", viz.GiftEsp == true)
 			invokeCallback("Visuals / SurvivorESP", viz.SurvivorEsp == true)
 			invokeCallback("Visuals / KillerESP", viz.KillerEsp == true)
 		else
@@ -10578,26 +10582,30 @@ do
             oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
                 local method = getnamecallmethod()
                 if not (type(checkcaller) == "function" and checkcaller()) and typeof(self) == "Instance" then
-                    if method == "Play" then
-                        local cls = self.ClassName
-                        if (cls == "Sound" or cls == "AudioPlayer") and soundOn and muteOriginalNeeded() then
-                            noteStart(self)
-                            handleSound(self, "play")
-                        end
-                    elseif method == "FireServer" then
-                        local rName = self.Name
-                        if rName == "SkillCheckResultEvent" or rName == "Skillcheckvalidated"
-                            or rName == "KingScourgeHit" or rName == "SkillCheckFailEvent" then
-                            local okArg = ...
-                            if type(okArg) ~= "boolean" then okArg = true end
-                            if rName == "SkillCheckFailEvent" then
-                                local sc = SharedEnv and SharedEnv.HanxGenSkillSC
-                                local st = sc and sc.State
-                                okArg = (st and st.Enabled and st.Mode == "Instant") and true or false
+                    local firstArg = ...
+                    pcall(function()
+                        if method == "Play" then
+                            local cls = self.ClassName
+                            if (cls == "Sound" or cls == "AudioPlayer") and soundOn and muteOriginalNeeded() then
+                                noteStart(self)
+                                handleSound(self, "play")
                             end
-                            onHitSignal(okArg, false)
+                        elseif method == "FireServer" then
+                            local rName = self.Name
+                            if rName == "SkillCheckResultEvent" or rName == "Skillcheckvalidated"
+                                or rName == "KingScourgeHit" or rName == "SkillCheckFailEvent" then
+                                local okArg = firstArg
+                                if type(okArg) ~= "boolean" then okArg = true end
+                                if rName == "SkillCheckFailEvent" then
+                                    local sc = SharedEnv and SharedEnv.HanxGenSkillSC
+                                    local st = sc and sc.State
+                                    okArg = (st and st.Enabled and st.Mode == "Instant") and true or false
+                                end
+                                onHitSignal(okArg, false)
+                            end
                         end
-                    end
+                
+                    end)
                 end
                 return oldNamecall(self, ...)
             end))
@@ -10606,45 +10614,47 @@ do
         pcall(function()
             local oldNewIndex
             oldNewIndex = hookmetamethod(game, "__newindex", newcclosure(function(self, key, value)
-                if not (type(checkcaller) == "function" and checkcaller()) and soundOn and muteOriginalNeeded() and typeof(self) == "Instance" then
-                    local cls = self.ClassName
-                    if cls == "Sound" then
-                        if key == "SoundId" then
-                            local d = digits(value)
-                            if d ~= "" and d ~= digits(DBD_ID) then
-                                if (blocked[d] ~= nil and inGreatWindow(os.clock())) or isSkillContext(self) then
-                                    markOriginal(value)
-                                    if originals[self] == nil then
-                                        originals[self] = { id = tostring(value), volume = self.Volume }
+                pcall(function()
+                    if not (type(checkcaller) == "function" and checkcaller()) and soundOn and muteOriginalNeeded() and typeof(self) == "Instance" then
+                        local cls = self.ClassName
+                        if cls == "Sound" then
+                            if key == "SoundId" then
+                                local d = digits(value)
+                                if d ~= "" and d ~= digits(DBD_ID) then
+                                    if (blocked[d] ~= nil and inGreatWindow(os.clock())) or isSkillContext(self) then
+                                        markOriginal(value)
+                                        if originals[self] == nil then
+                                            originals[self] = { id = tostring(value), volume = self.Volume }
+                                        end
+                                        mutedInsts[self] = true
+                                        pcall(function() oldNewIndex(self, "Volume", 0) end)
                                     end
-                                    mutedInsts[self] = true
-                                    pcall(function() oldNewIndex(self, "Volume", 0) end)
                                 end
+                            elseif key == "Playing" and value == true then
+                                noteStart(self)
+                                handleSound(self, "play")
                             end
-                        elseif key == "Playing" and value == true then
-                            noteStart(self)
-                            handleSound(self, "play")
-                        end
-                    elseif cls == "AudioPlayer" then
-                        if key == "Playing" and value == true then
-                            noteStart(self)
-                            handleSound(self, "play")
-                        elseif key == "Asset" or key == "AssetId" then
-                            local d = digits(value)
-                            if d ~= "" and d ~= digits(DBD_ID) then
-                                if (blocked[d] ~= nil and inGreatWindow(os.clock())) or isSkillContext(self) then
-                                    markOriginal(value)
-                                    if originals[self] == nil then
-                                        local ok, vol = pcall(function() return self.Volume end)
-                                        originals[self] = { id = tostring(value), volume = ok and vol or nil }
+                        elseif cls == "AudioPlayer" then
+                            if key == "Playing" and value == true then
+                                noteStart(self)
+                                handleSound(self, "play")
+                            elseif key == "Asset" or key == "AssetId" then
+                                local d = digits(value)
+                                if d ~= "" and d ~= digits(DBD_ID) then
+                                    if (blocked[d] ~= nil and inGreatWindow(os.clock())) or isSkillContext(self) then
+                                        markOriginal(value)
+                                        if originals[self] == nil then
+                                            local ok, vol = pcall(function() return self.Volume end)
+                                            originals[self] = { id = tostring(value), volume = ok and vol or nil }
+                                        end
+                                        mutedInsts[self] = true
+                                        pcall(function() oldNewIndex(self, "Volume", 0) end)
                                     end
-                                    mutedInsts[self] = true
-                                    pcall(function() oldNewIndex(self, "Volume", 0) end)
                                 end
                             end
                         end
                     end
-                end
+                end)
                 return oldNewIndex(self, key, value)
             end))
         end)
@@ -10813,13 +10823,21 @@ end
 
 -- ===== hook remote skill check () — hanya aktif saat Auto SkillCheck ON + mode Instant =====
 -- Dipasang sekali per executor session; state dibaca dari SharedEnv.HanxGenSkillSC.
+local HOOK_VERSION = 2 -- v2: hook dibungkus newcclosure (v1 memakai Lua closure biasa)
 local function installHook()
-    if SharedEnv.HanxGenSkillHooked then return end
-    if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then return end
+    if SharedEnv.HanxGenSkillHooked then
+        if SharedEnv.HanxGenSkillHookVersion ~= HOOK_VERSION and not SharedEnv.HanxGenSkillHookWarned then
+            SharedEnv.HanxGenSkillHookWarned = true
+            warn("[HanxGenSkill] hook lama (tanpa newcclosure) masih terpasang di sesi ini. Rejoin game lalu execute ulang supaya hook baru yang dipakai.")
+        end
+        return
+    end
+    if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" or type(newcclosure) ~= "function" then return end
     SharedEnv.HanxGenSkillHooked = true
+    SharedEnv.HanxGenSkillHookVersion = HOOK_VERSION
     local okHook = pcall(function()
         local oldNamecall
-        oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+        oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
             local method = getnamecallmethod()
             if method == "FireServer" and not (type(checkcaller) == "function" and checkcaller()) then
                 local sc = SharedEnv.HanxGenSkillSC
@@ -10853,9 +10871,9 @@ local function installHook()
                 end
             end
             return oldNamecall(self, ...)
-        end)
+        end))
     end)
-    if not okHook then SharedEnv.HanxGenSkillHooked = nil end
+    if not okHook then SharedEnv.HanxGenSkillHooked = nil; SharedEnv.HanxGenSkillHookVersion = nil end
 end
 
 -- ===== Check Speed (slider hub) =====
@@ -10916,7 +10934,7 @@ track(RunService.RenderStepped:Connect(function(dt)
             applySpeed(on)
         end
         if not on then return end
-        installHook()
+        if STATE.Mode == "Instant" then installHook() end
 
         local check = getCheck()
         if not check then
@@ -11048,7 +11066,7 @@ end))
 local function setEnabled(state)
     STATE.Enabled = state == true
     resetSC()
-    if STATE.Enabled then
+    if STATE.Enabled and STATE.Mode == "Instant" then
         pcall(installHook)
     end
 end
@@ -11056,6 +11074,9 @@ end
 local function setMode(mode)
     STATE.Mode = normGenMode(mode)
     resetSC()
+    if STATE.Enabled and STATE.Mode == "Instant" then
+        pcall(installHook)
+    end
 end
 
 getgenv().HanxGenSkill_SetEnabled = setEnabled
@@ -12168,6 +12189,10 @@ local HanxFullVisuals = {
 	CachedSCP        = {},
 	CachedPallet     = {},
 	CachedTrap       = {},
+	CachedGift       = {},
+	GiftEsp          = false,
+	GiftColor        = Color3.fromRGB(255, 140, 30),
+	GiftLastScan     = 0,
 	WindowObjects    = {},
 	TrapHighlights   = setmetatable({}, { __mode = "k" }),
 
@@ -13351,6 +13376,68 @@ local function updateBearTrapPass(root, now)
 	end
 end
 
+-- ===== ESP KADO (event) =====
+-- "Gift" = nama objek yang terbaca di build yang sedang dimainkan (26 Des 2026)
+HanxFullVisuals.IsGift = function(obj)
+	if obj.Name ~= "Gift" or not (obj:IsA("Model") or obj:IsA("BasePart")) then return false end
+	local node = obj.Parent
+	while node and node ~= Workspace do
+		if node.Name == "Gift" or node:IsA("Tool") or node:FindFirstChildOfClass("Humanoid") then
+			return false
+		end
+		node = node.Parent
+	end
+	return node == Workspace
+end
+
+HanxFullVisuals.ScanGift = function()
+	for _, d in ipairs(Workspace:GetDescendants()) do
+		if HanxFullVisuals.IsGift(d) then HanxFullVisuals.CachedGift[d] = true end
+	end
+end
+
+HanxFullVisuals.ClearGift = function()
+	for obj in pairs(HanxFullVisuals.CachedGift) do removeESP(obj) end
+end
+
+-- Roblox membatasi jumlah Highlight, jadi hanya kado terdekat yang ditandai
+HanxFullVisuals.UpdateGift = function(root)
+	if not HanxFullVisuals.GiftEsp or not root then return end
+	if (os.clock() - HanxFullVisuals.GiftLastScan) >= (FeatureState.SlowMode and 15 or 6) then
+		HanxFullVisuals.GiftLastScan = os.clock()
+		HanxFullVisuals.ScanGift()
+	end
+	local list = {}
+	for obj in pairs(HanxFullVisuals.CachedGift) do
+		if not obj.Parent or not HanxFullVisuals.IsGift(obj) then
+			removeESP(obj)
+			HanxFullVisuals.CachedGift[obj] = nil
+		else
+			local pos
+			if obj:IsA("BasePart") then
+				pos = obj.Position
+			else
+				local part = obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)
+				pos = part and part.Position
+			end
+			local dist = pos and (pos - root.Position).Magnitude
+			if dist and dist <= HanxFullVisuals.Distance then
+				list[#list + 1] = { obj = obj, dist = dist }
+			else
+				removeESP(obj)
+			end
+		end
+	end
+	table.sort(list, function(a, b) return a.dist < b.dist end)
+	for i, e in ipairs(list) do
+		if i <= 15 then
+			createESP(e.obj, HanxFullVisuals.GiftColor)
+		else
+			removeESP(e.obj)
+		end
+	end
+end
+
 local function ensureVisualRuntime()
 	if HanxFullVisuals.Initialized then return end
 	HanxFullVisuals.Initialized = true
@@ -13359,6 +13446,9 @@ local function ensureVisualRuntime()
 		if isVisualStale() then return end
 		if HanxFullVisuals.CacheReady or HanxFullVisuals.Pallet or HanxFullVisuals.SCP or HanxFullVisuals.BearTrap then
 			cacheObject(obj)
+		end
+		if HanxFullVisuals.GiftEsp and obj.Name == "Gift" and HanxFullVisuals.IsGift(obj) then
+			HanxFullVisuals.CachedGift[obj] = true
 		end
 		if obj.Name == "VaultTrigger" and HanxFullVisuals.Vault then
 			task.defer(function()
@@ -13373,6 +13463,7 @@ local function ensureVisualRuntime()
 		HanxFullVisuals.CachedSCP[obj] = nil
 		HanxFullVisuals.CachedPallet[obj] = nil
 		HanxFullVisuals.CachedTrap[obj] = nil
+		HanxFullVisuals.CachedGift[obj] = nil
 		removeESP(obj)
 		if HanxFullVisuals.TrapHighlights[obj] then
 			destroySafe(HanxFullVisuals.TrapHighlights[obj])
@@ -13409,6 +13500,7 @@ local function ensureVisualRuntime()
 
 		local now = os.clock()
 		if not root then return end
+		pcall(HanxFullVisuals.UpdateGift, root)
 
 		local anyObj = HanxFullVisuals.Pallet or HanxFullVisuals.Vault or HanxFullVisuals.SCP or HanxFullVisuals.BearTrap or HanxFullVisuals.GeneratorEsp
 		if not anyObj then return end
@@ -13927,6 +14019,16 @@ Callbacks["Visuals / BearTrapESP"] = function(v)
 		clearAllBearTrapESP()
 	end
 end
+Callbacks["Visuals / GiftESP"] = function(v)
+	ensureVisualRuntime()
+	HanxFullVisuals.GiftEsp = (v == true)
+	if HanxFullVisuals.GiftEsp then
+		HanxFullVisuals.GiftLastScan = 0
+	else
+		HanxFullVisuals.ClearGift()
+	end
+end
+Callbacks["Visuals / C_Gift"] = function(c) if typeof(c) == "Color3" then HanxFullVisuals.GiftColor = c end end
 Callbacks["Visuals / PlayerMaxDist"] = function(v) HanxFullVisuals.PlayerMaxDist = safeClamp(tonumber(v) or 500, 50, 2000) end
 Callbacks["Visuals / ObjectDistance"] = function(v) HanxFullVisuals.Distance = safeClamp(tonumber(v) or 500, 50, 1000) end
 Callbacks["Visuals / FillTransparency"] = function(v) HanxFullVisuals.Transparency = safeClamp(tonumber(v) or 0.7, 0.1, 0.95) end
@@ -13949,12 +14051,17 @@ Callbacks["Visuals / C_BearTrap"] = function(c) if typeof(c) == "Color3" then Ha
 local function buildVisuals()
 	ensureVisualRuntime()
 
+	-- satu fitur ESP per kartu, dipasangkan kiri-kanan supaya sejajar
 	local vSurv = sectionCard(GUIRefs.LeftColumn, "SURVIVOR")
-	local vKiller = sectionCard(GUIRefs.LeftColumn, "KILLER")
+	local vKiller = sectionCard(GUIRefs.RightColumn, "KILLER")
+	local vGen = sectionCard(GUIRefs.LeftColumn, "GENERATOR")
+	local vGift = sectionCard(GUIRefs.RightColumn, "KADO EVENT")
+	local vPallet = sectionCard(GUIRefs.LeftColumn, "PALLET")
+	local vVault = sectionCard(GUIRefs.RightColumn, "VAULT")
+	local vSCP = sectionCard(GUIRefs.LeftColumn, "SCP")
+	local vTrap = sectionCard(GUIRefs.RightColumn, "BEAR TRAP")
 	local vPlayer = sectionCard(GUIRefs.LeftColumn, "PLAYER & TAG")
-	local vGen = sectionCard(GUIRefs.RightColumn, "GENERATOR")
-	local vObj = sectionCard(GUIRefs.RightColumn, "OBJECTS")
-	local vTrap = sectionCard(GUIRefs.RightColumn, "TRAP & RANGE")
+	local vSet = sectionCard(GUIRefs.RightColumn, "PENGATURAN ESP")
 
 	addFeatureRow(vSurv, {
 		Title = "Survivor ESP",
@@ -14037,7 +14144,7 @@ local function buildVisuals()
 		GetState = function() return HanxFullVisuals.OutlineOnly end,
 		OnToggle = function(v) HanxFullVisuals.OutlineOnly = (v == true) end,
 	})
-	addVisualSliderControl(vPlayer, {
+	addVisualSliderControl(vSet, {
 		Title = "Player Max Distance",
 		Min = 50,
 		Max = 2000,
@@ -14072,7 +14179,7 @@ local function buildVisuals()
 		Callback = function(col) HanxFullVisuals.GenColor = col end,
 	})
 
-	addFeatureRow(vObj, {
+	addFeatureRow(vPallet, {
 		Title = "ESP Pallet",
 		Subtitle = "Highlight pallet",
 		Icon = "eye",
@@ -14088,14 +14195,14 @@ local function buildVisuals()
 			end
 		end,
 	})
-	addSpectrumBoxColorControl(vObj, {
+	addSpectrumBoxColorControl(vPallet, {
 		Title = "Pallet Color",
 		Default = HanxFullVisuals.Colors.Pallet,
 		Get = function() return HanxFullVisuals.Colors.Pallet end,
 		Callback = function(col) HanxFullVisuals.Colors.Pallet = col end,
 	})
 
-	addFeatureRow(vObj, {
+	addFeatureRow(vVault, {
 		Title = "ESP Vault",
 		Subtitle = "Highlight vault",
 		Icon = "eye",
@@ -14112,7 +14219,7 @@ local function buildVisuals()
 			end
 		end,
 	})
-	addSpectrumBoxColorControl(vObj, {
+	addSpectrumBoxColorControl(vVault, {
 		Title = "Vault Color",
 		Default = HanxFullVisuals.Colors.Window,
 		Get = function() return HanxFullVisuals.Colors.Window end,
@@ -14125,7 +14232,7 @@ local function buildVisuals()
 		end,
 	})
 
-	addFeatureRow(vObj, {
+	addFeatureRow(vSCP, {
 		Title = "ESP SCP",
 		Subtitle = "Highlight SCP objects",
 		Icon = "flame",
@@ -14141,7 +14248,7 @@ local function buildVisuals()
 			end
 		end,
 	})
-	addSpectrumBoxColorControl(vObj, {
+	addSpectrumBoxColorControl(vSCP, {
 		Title = "SCP Color",
 		Default = HanxFullVisuals.Colors.SCP,
 		Get = function() return HanxFullVisuals.Colors.SCP end,
@@ -14172,7 +14279,7 @@ local function buildVisuals()
 		Callback = function(col) HanxFullVisuals.Colors.BearTrap = col end,
 	})
 
-	addVisualSliderControl(vTrap, {
+	addVisualSliderControl(vSet, {
 		Title = "Object Distance",
 		Min = 50,
 		Max = 1000,
@@ -14182,7 +14289,7 @@ local function buildVisuals()
 		Get = function() return HanxFullVisuals.Distance end,
 		Callback = function(v) HanxFullVisuals.Distance = tonumber(v) or 500 end,
 	})
-	addVisualSliderControl(vTrap, {
+	addVisualSliderControl(vSet, {
 		Title = "Fill Transparency",
 		Min = 0.1,
 		Max = 0.95,
@@ -14193,9 +14300,27 @@ local function buildVisuals()
 		Callback = function(v) HanxFullVisuals.Transparency = tonumber(v) or 0.7 end,
 	})
 
+	addFeatureRow(vGift, {
+		Title = "ESP Kado",
+		Subtitle = "Highlight kado event",
+		Icon = "eye",
+		Key = "Visuals / GiftESP",
+		Vip = false,
+		GetState = function() return HanxFullVisuals.GiftEsp end,
+		OnToggle = function(v) Callbacks["Visuals / GiftESP"](v == true) end,
+	})
+	addSpectrumBoxColorControl(vGift, {
+		Title = "Kado Color",
+		Default = HanxFullVisuals.GiftColor,
+		Get = function() return HanxFullVisuals.GiftColor end,
+		Callback = function(col) HanxFullVisuals.GiftColor = col end,
+	})
+
 	addModuleRow({ vSurv }, { vKiller })
-	addModuleRow({ vPlayer }, { vTrap })
-	addModuleRow({ vObj }, { vGen })
+	addModuleRow({ vGen }, { vGift })
+	addModuleRow({ vPallet }, { vVault })
+	addModuleRow({ vSCP }, { vTrap })
+	addModuleRow({ vPlayer }, { vSet })
 end
 
 
