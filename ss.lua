@@ -366,7 +366,7 @@ local FeatureState = {
 	TrapSkill          = false,
 	TrapSkillMode      = "Legit",
 	GenSkill           = false,
-	GenSkillMode       = "Legit",
+	GenSkillMode       = "Perfect",
 	GenSkillSpeed      = 1,
 	AutoPallet         = false,
 	AutoPalletDistance = 9,
@@ -1013,7 +1013,7 @@ do
 			TrapSkill = FeatureState.TrapSkill == true,
 			TrapSkillMode = (FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
 			GenSkill = FeatureState.GenSkill == true,
-			GenSkillMode = (FeatureState.GenSkillMode == "Instant") and "Instant" or "Legit",
+			GenSkillMode = (function(m) if m == "Instant" then return "Instant" elseif m == "Normal" then return "Normal" else return "Perfect" end end)(FeatureState.GenSkillMode),
 			GenSkillSpeed = safeClamp(math.floor((tonumber(FeatureState.GenSkillSpeed) or 1) + 0.5), 1, 3),
 			AutoPallet = FeatureState.AutoPallet == true,
 			AutoPalletDistance = safeClamp(tonumber(FeatureState.AutoPalletDistance) or 9, 5, 60),
@@ -1274,7 +1274,7 @@ do
 		FeatureState.TrapSkill = (data.TrapSkill == true)
 		FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
 		-- mode lama (Normal/Perfect) otomatis jadi Legit; engine sekarang : Legit | Instant
-		FeatureState.GenSkillMode = (string.upper(tostring(data.GenSkillMode or "Legit")) == "INSTANT") and "Instant" or "Legit"
+		FeatureState.GenSkillMode = (function(m) m = string.upper(tostring(m or "PERFECT")) if m == "INSTANT" then return "Instant" elseif m == "NORMAL" then return "Normal" else return "Perfect" end end)(data.GenSkillMode)
 		FeatureState.GenSkill = (data.GenSkill == true)
 		FeatureState.GenSkillSpeed = safeClamp(math.floor((tonumber(data.GenSkillSpeed) or 1) + 0.5), 1, 3)
 		FeatureState.AutoPallet = (data.AutoPallet == true)
@@ -1369,8 +1369,10 @@ do
 		invokeCallback("Misc / SkipLoading", FeatureState.SkipLoading)
 		if FeatureState.GenSkillMode == "Instant" then
 			invokeCallback("Survivor / GenInstant", true)
+		elseif FeatureState.GenSkillMode == "Normal" then
+			invokeCallback("Survivor / GenNormal", true)
 		else
-			invokeCallback("Survivor / GenLegit", true)
+			invokeCallback("Survivor / GenPerfect", true)
 		end
 		invokeCallback("Survivor / GenSkillSpeed", FeatureState.GenSkillSpeed)
 		invokeCallback("Survivor / GenSkill", FeatureState.GenSkill)
@@ -10281,10 +10283,12 @@ local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 if SharedEnv.HanxGenSkillStop then pcall(SharedEnv.HanxGenSkillStop) end
 
 local function normGenMode(m)
-    return (m == "Instant") and "Instant" or "Legit"
+    if m == "Instant" then return "Instant" end
+    if m == "Normal" then return "Normal" end
+    return "Perfect"
 end
 
-local STATE = { Enabled = false, Mode = "Legit", Speed = 1 }
+local STATE = { Enabled = false, Mode = "Perfect", Speed = 1 }
 SharedEnv.HanxGenSkill = STATE
 STATE.Enabled = FeatureState.GenSkill == true
 STATE.Mode = normGenMode(FeatureState.GenSkillMode)
@@ -10530,21 +10534,58 @@ track(RunService.RenderStepped:Connect(function(dt)
             local prev = SC.PrevRot
             SC.PrevRot = lr
             if SC.Busy then return end
-            local sR = (gr + SC_CENTER - SC_HALF) % 360
-            local eR = (gr + SC_CENTER + SC_HALF) % 360
-            local success = (sR > eR and (lr >= sR or lr <= eR)) or (lr >= sR and lr <= eR)
-            if not success and prev and dt and dt > 0 then
-                local step = ((lr - prev + 180) % 360) - 180
-                if math.abs(step) < 120 then
-                    local win = (gr + SC_CENTER) % 360
-                    if SC_LEAD > 0 then
-                        local ahead = lr + (step / dt) * SC_LEAD
-                        success = math.abs(((ahead - win + 180) % 360) - 180) <= SC_HALF
-                    end
-                    if not success then
+            local success = false
+            if STATE.Mode == "Normal" then
+                -- Normal: ikut jarum seperti Perfect, tapi tekan di luar zona putih (bukan perfect).
+                local sR = (gr + SC_CENTER - SC_HALF) % 360
+                local eR = (gr + SC_CENTER + SC_HALF) % 360
+                local dirStep = 1
+                if prev and dt and dt > 0 then
+                    local ds = ((lr - prev + 180) % 360) - 180
+                    if math.abs(ds) < 120 and ds < 0 then dirStep = -1 end
+                elseif prev then
+                    local ds = ((lr - prev + 180) % 360) - 180
+                    if ds < 0 then dirStep = -1 end
+                end
+                local outOff = SC_HALF + 2.5
+                local win = (gr + SC_CENTER + (dirStep >= 0 and -outOff or outOff)) % 360
+                local band = 1.8
+                local successN = math.abs(((lr - win + 180) % 360) - 180) <= band
+                if not successN and prev and dt and dt > 0 then
+                    local step = ((lr - prev + 180) % 360) - 180
+                    if math.abs(step) < 120 then
                         local d = ((win - prev + 180) % 360) - 180
-                        if step >= 0 then success = d >= 0 and d <= step
-                        else success = d <= 0 and d >= step end
+                        if step >= 0 then successN = d >= 0 and d <= step
+                        else successN = d <= 0 and d >= step end
+                    end
+                end
+                if successN then
+                    SC.Busy = true
+                    task.spawn(function()
+                        SC_Click()
+                        task.wait(0.05)
+                        SC.Busy = false
+                    end)
+                end
+                return
+            else
+                -- Perfect: logika lama (tengah zona perfect).
+                local sR = (gr + SC_CENTER - SC_HALF) % 360
+                local eR = (gr + SC_CENTER + SC_HALF) % 360
+                success = (sR > eR and (lr >= sR or lr <= eR)) or (lr >= sR and lr <= eR)
+                if not success and prev and dt and dt > 0 then
+                    local step = ((lr - prev + 180) % 360) - 180
+                    if math.abs(step) < 120 then
+                        local win = (gr + SC_CENTER) % 360
+                        if SC_LEAD > 0 then
+                            local ahead = lr + (step / dt) * SC_LEAD
+                            success = math.abs(((ahead - win + 180) % 360) - 180) <= SC_HALF
+                        end
+                        if not success then
+                            local d = ((win - prev + 180) % 360) - 180
+                            if step >= 0 then success = d >= 0 and d <= step
+                            else success = d <= 0 and d >= step end
+                        end
                     end
                 end
             end
@@ -10595,16 +10636,26 @@ SharedEnv.HanxGenSkill_SetMode = setMode
 			applySpeed(false)
 		end
 	end
-	Callbacks["Survivor / GenLegit"] = function(v)
+	Callbacks["Survivor / GenNormal"] = function(v)
 		if v == true then
-			setGenMode("Legit")
-		elseif FeatureState.GenSkillMode == "Legit" then
-			-- satu mode harus tetap aktif: matikan Legit = pindah ke Instant
-			setGenMode("Instant")
+			setGenMode("Normal")
+		elseif FeatureState.GenSkillMode == "Normal" then
+			setGenMode("Perfect")
 		else
 			pcall(refreshToggleVisuals)
 		end
 	end
+	Callbacks["Survivor / GenPerfect"] = function(v)
+		if v == true then
+			setGenMode("Perfect")
+		elseif FeatureState.GenSkillMode == "Perfect" then
+			setGenMode("Normal")
+		else
+			pcall(refreshToggleVisuals)
+		end
+	end
+	-- Alias lama
+	Callbacks["Survivor / GenLegit"] = Callbacks["Survivor / GenPerfect"]
 	Callbacks["Survivor / GenInstant"] = function(v)
 		if v == true then
 			setGenMode("Instant")
@@ -12166,7 +12217,7 @@ local function createGenProgressLabel(corePart)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Hanx_GenProgress"
 	gui.Adornee = corePart
-	gui.Size = UDim2.fromOffset(148, 26)
+	gui.Size = UDim2.fromOffset(126, 18)
 	gui.AlwaysOnTop = true
 	gui.LightInfluence = 0
 	gui.MaxDistance = 500
@@ -12176,8 +12227,8 @@ local function createGenProgressLabel(corePart)
 	local bar = Instance.new("Frame")
 	bar.Name = "Bar"
 	bar.Size = UDim2.fromScale(1, 1)
-	bar.BackgroundColor3 = Color3.fromRGB(4, 11, 24)
-	bar.BackgroundTransparency = 0.08
+	bar.BackgroundColor3 = Color3.fromRGB(8, 15, 26)
+	bar.BackgroundTransparency = 0.22
 	bar.BorderSizePixel = 0
 	bar.Parent = gui
 	local bc = Instance.new("UICorner")
@@ -12185,8 +12236,8 @@ local function createGenProgressLabel(corePart)
 	bc.Parent = bar
 	local barStroke = Instance.new("UIStroke")
 	barStroke.Color = GEN_LBL_GREEN
-	barStroke.Thickness = 1.6
-	barStroke.Transparency = 0.05
+	barStroke.Thickness = 1.1
+	barStroke.Transparency = 0.35
 	barStroke.Parent = bar
 
 	local fill = Instance.new("Frame")
@@ -12203,24 +12254,24 @@ local function createGenProgressLabel(corePart)
 	grad.Color = GEN_LBL_FILL
 	grad.Parent = fill
 	local fillStroke = Instance.new("UIStroke")
-	fillStroke.Color = Color3.fromRGB(170, 255, 230)
-	fillStroke.Thickness = 1
-	fillStroke.Transparency = 0.45
+	fillStroke.Color = Color3.fromRGB(200, 255, 240)
+	fillStroke.Thickness = 0.8
+	fillStroke.Transparency = 0.55
 	fillStroke.Parent = fill
 
 	local streak = Instance.new("Frame")
 	streak.Name = "Streak"
 	streak.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
-	streak.BackgroundTransparency = 0.1
+	streak.BackgroundTransparency = 0.72
 	streak.BorderSizePixel = 0
-	streak.Size = UDim2.new(0.22, 0, 1, 0)
+	streak.Size = UDim2.new(0.12, 0, 1, 0)
 	streak.Position = UDim2.new(-0.3, 0, 0, 0)
 	streak.ZIndex = 3
 	streak.Parent = bar
 	local sg = Instance.new("UIGradient")
 	sg.Transparency = NumberSequence.new({
 		NumberSequenceKeypoint.new(0, 1),
-		NumberSequenceKeypoint.new(0.5, 0.74),
+		NumberSequenceKeypoint.new(0.5, 0.15),
 		NumberSequenceKeypoint.new(1, 1),
 	})
 	sg.Parent = streak
@@ -12230,16 +12281,16 @@ local function createGenProgressLabel(corePart)
 	lbl.BackgroundTransparency = 1
 	lbl.Size = UDim2.fromScale(1, 1)
 	lbl.Text = "0%"
-	lbl.TextColor3 = Color3.fromRGB(246, 255, 250)
+	lbl.TextColor3 = Color3.fromRGB(240, 255, 250)
 	lbl.TextStrokeColor3 = Color3.fromRGB(2, 10, 20)
-	lbl.TextStrokeTransparency = 0.35
-	lbl.TextSize = 12
+	lbl.TextStrokeTransparency = 0.55
+	lbl.TextSize = 11
 	lbl.TextScaled = true
-	lbl.Font = Enum.Font.GothamBlack
+	lbl.Font = Enum.Font.GothamBold
 	lbl.ZIndex = 4
 	lbl.Parent = bar
 	local lblSize = Instance.new("UITextSizeConstraint")
-	lblSize.MaxTextSize = 12
+	lblSize.MaxTextSize = 11
 	lblSize.MinTextSize = 6
 	lblSize.Parent = lbl
 
@@ -12284,7 +12335,7 @@ local function updateGeneratorLabels(dt)
 				local sc = math.clamp(26 / math.max(dist, 14), 0.36, 1.0)
 				if st.lastScale < 0 or math.abs(sc - st.lastScale) >= 0.02 then
 					st.lastScale = sc
-					gui.Size = UDim2.fromOffset(math.floor(148 * sc + 0.5), math.floor(26 * sc + 0.5))
+					gui.Size = UDim2.fromOffset(math.floor(126 * sc + 0.5), math.floor(18 * sc + 0.5))
 				end
 			end
 			if not st.failed then
@@ -12301,24 +12352,26 @@ local function updateGeneratorLabels(dt)
 			end
 			st.pulse += dt
 			local done = (not st.failed) and st.completed and st.target >= 100 and st.shown >= 99.5
-			local pulse = 0.5 + 0.5 * math.sin(st.pulse * (done and 2.4 or 3.6))
+			local pulse = 0.5 + 0.5 * math.sin(st.pulse * (done and 2.2 or 3.2))
 			st.fill.Size = UDim2.fromScale(safeClamp(st.shown / 100, 0, 1), 1)
 			if st.failed then
 				st.grad.Color = GEN_LBL_FAIL_FILL
 				st.barStroke.Color = GEN_LBL_FAIL
-				st.barStroke.Transparency = 0.05 + pulse * 0.12
+				st.barStroke.Transparency = 0.12 + pulse * 0.14
 				st.fillStroke.Color = GEN_LBL_FAIL
-				st.fillStroke.Transparency = 0.35
+				st.fillStroke.Transparency = 0.4
 				st.streak.Visible = false
 			else
 				st.grad.Color = done and GEN_LBL_FILL_DONE or GEN_LBL_FILL
-				st.barStroke.Color = done and Color3.fromRGB(140, 255, 215) or GEN_LBL_GREEN
-				st.barStroke.Transparency = done and (pulse * 0.08) or (0.04 + pulse * 0.16)
-				st.fillStroke.Color = done and Color3.fromRGB(210, 255, 245) or Color3.fromRGB(170, 255, 230)
-				st.fillStroke.Transparency = done and (0.12 + pulse * 0.14) or 0.45
+				st.barStroke.Color = done and Color3.fromRGB(150, 255, 220) or GEN_LBL_GREEN
+				st.barStroke.Transparency = done and (0.06 + pulse * 0.18) or (0.3 + pulse * 0.16)
+				st.barStroke.Thickness = done and (1.2 + pulse * 0.5) or 1.1
+				st.fillStroke.Color = done and Color3.fromRGB(225, 255, 248) or Color3.fromRGB(200, 255, 240)
+				st.fillStroke.Transparency = done and (0.15 + pulse * 0.2) or 0.55
 				st.streak.Visible = true
-				st.phase = (st.phase + dt * (done and 0.42 or 0.3)) % 1.35
-				st.streak.Position = UDim2.new(st.phase - 0.45, 0, 0, 0)
+				st.streak.BackgroundTransparency = done and 0.55 or 0.72
+				st.phase = (st.phase + dt * (done and 0.55 or 0.4)) % 1.45
+				st.streak.Position = UDim2.new(st.phase - 0.5, 0, 0, 0)
 			end
 			local txt
 			if st.failed then
@@ -12337,6 +12390,9 @@ local function updateGeneratorLabels(dt)
 			if txt ~= st.lastText then
 				st.lastText = txt
 				st.lbl.Text = txt
+				if done then
+					st.lbl.TextColor3 = Color3.fromRGB(230, 255, 246)
+				end
 			end
 		end
 	end
@@ -12420,7 +12476,16 @@ local function updateGeneratorESP(root, now)
 						HanxFullVisuals.GenLabels[genObj] = gui
 					end
 					st.corePart = corePart
-					gui.StudsOffsetWorldSpace = Vector3.new(0, (corePart.Size.Y * 0.5) + 2.0, 0)
+					local offY = 2.4
+					pcall(function()
+						local bbCF, bbSize = genObj:GetBoundingBox()
+						local topY = bbCF.Position.Y + bbSize.Y * 0.5
+						offY = math.clamp(topY - corePart.Position.Y + 1.6, 2.0, 12.0)
+					end)
+					if st.lastOffY == nil or math.abs(st.lastOffY - offY) >= 0.1 then
+						st.lastOffY = offY
+						gui.StudsOffsetWorldSpace = Vector3.new(0, offY, 0)
+					end
 					gui.MaxDistance = math.max(80, HanxFullVisuals.Distance)
 					local failed = isGeneratorFailedStrict(genObj)
 					local done = isGeneratorDoneStrict(genObj)
@@ -23416,7 +23481,7 @@ local function buildSurvivor()
 	local genFreeSec = sectionCard(GUIRefs.LeftColumn, "SKILL CHECK GENERATOR")
 	addFeatureRow(genFreeSec, {
 		Title = "Auto SkillCheck Generator",
-		Subtitle = "Legit • Instant • FREE",
+		Subtitle = "Normal • Perfect • Instant • FREE",
 		Icon = "wrench",
 		Key = "Survivor / GenSkill",
 		Vip = false,
@@ -23425,10 +23490,17 @@ local function buildSurvivor()
 		Controls = {
 			{
 				Type = "toggle",
-				Label = "Mode Legit",
+				Label = "Mode Normal",
+				Default = false,
+				Key = "Survivor / GenNormal",
+				GetState = function() return FeatureState.GenSkillMode == "Normal" end,
+			},
+			{
+				Type = "toggle",
+				Label = "Mode Perfect",
 				Default = true,
-				Key = "Survivor / GenLegit",
-				GetState = function() return (FeatureState.GenSkillMode or "Legit") == "Legit" end,
+				Key = "Survivor / GenPerfect",
+				GetState = function() return (FeatureState.GenSkillMode or "Perfect") == "Perfect" end,
 			},
 			{
 				Type = "toggle",
