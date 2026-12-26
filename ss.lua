@@ -628,7 +628,6 @@ local FeatureState = {
 	FakePerkPerfectLanding  = false,
 	FakePerkAdrenalineRush  = false,
 	AutoRun                 = false,
-	AutoParryFreeEnable     = false,
 	AutoDodgeCrouch         = false,
 	AutoDodgeSpear          = false,
 	AutoDodgeCrouchRange    = 40,
@@ -1225,7 +1224,6 @@ do
 			FakePerkPerfectLanding = FeatureState.FakePerkPerfectLanding == true,
 			FakePerkAdrenalineRush = FeatureState.FakePerkAdrenalineRush == true,
 			AutoRun = FeatureState.AutoRun == true,
-			AutoParryFreeEnable = FeatureState.AutoParryFreeEnable == true,
 			AutoDodgeCrouch = FeatureState.AutoDodgeCrouch == true,
 			AutoDodgeSpear = FeatureState.AutoDodgeSpear == true,
 			AutoDodgeCrouchRange = safeClamp(tonumber(FeatureState.AutoDodgeCrouchRange) or 40, 5, 120),
@@ -1481,7 +1479,6 @@ do
 		FeatureState.FakePerkPerfectLanding = (data.FakePerkPerfectLanding == true)
 		FeatureState.FakePerkAdrenalineRush = (data.FakePerkAdrenalineRush == true)
 		FeatureState.AutoRun = (data.AutoRun == true) or (data.AutoRunPC == true) or (data.AutoRunMobile == true)
-		FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
 		FeatureState.AutoDodgeCrouch = (data.AutoDodgeCrouch == true)
 		FeatureState.AutoDodgeSpear = (data.AutoDodgeSpear == true)
 		FeatureState.AutoDodgeCrouchRange = safeClamp(tonumber(data.AutoDodgeCrouchRange) or 40, 5, 120)
@@ -1586,7 +1583,6 @@ do
 		invokeCallback("Survivor / FP_AdrenalineRush", FeatureState.FakePerkAdrenalineRush)
 		invokeCallback("Survivor / FakePerks", FeatureState.FakePerksEnable)
 		invokeCallback("Survivor / AutoRun", FeatureState.AutoRun == true)
-		invokeCallback("Survivor / AutoParryFree", FeatureState.AutoParryFreeEnable == true)
 		invokeCallback("Survivor / AutoDodgeCrouchRange", FeatureState.AutoDodgeCrouchRange)
 		invokeCallback("Survivor / AutoDodgeCrouchHold", FeatureState.AutoDodgeCrouchHold)
 		invokeCallback("Survivor / AutoDodgeSpearStep", FeatureState.AutoDodgeSpearStep)
@@ -3554,7 +3550,8 @@ local function addFeatureRow(parentSection, opts)
 	local defaultOn = (opts.Default == true)
 	local subControls = opts.Controls or {}
 
-	local enabled = false
+	local alwaysOn = (opts.AlwaysOn == true)
+	local enabled = alwaysOn
 
 	local card = make("Frame", {
 		Name = "Row_" .. string.gsub(titleText, "%W", ""),
@@ -3731,6 +3728,7 @@ local function addFeatureRow(parentSection, opts)
 	end))
 	local powerStroke = stroke(powerBtn, Theme.Stroke, 1, 0.4)
 	local powerGlow = stroke(powerBtn, Theme.Accent, 2, 1)
+	if alwaysOn then powerRow.Visible = false end
 	local powerKnob = make("Frame", {
 		BackgroundColor3 = WHITE,
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -3800,6 +3798,7 @@ local function addFeatureRow(parentSection, opts)
 	refreshStateVisual()
 
 	local function setEnabled(v, silent)
+		if alwaysOn then v = true end
 		if not canUse() then
 			if not silent then pulseLockedCard(card, pillIcon) end
 			enabled = false
@@ -16688,15 +16687,10 @@ Callbacks["Config / AutoLoadToggle"] = function(v)
 	ConfigManager.SetAutoLoad(v == true, slotName)
 end
 
+
 -- ============================================================================
 -- -- AUTO PARRY FREE -- cached ParryController + AnimationPlayed + Heartbeat scanner
--- (tanpa GUI, tanpa print)
 -- ============================================================================
-FeatureState.SlowMode = FeatureState.SlowMode or false
-if type(getgenv) == "function" then
-	getgenv().HanxSharedEnv = getgenv().HanxSharedEnv or SharedEnv or {}
-	SharedEnv = getgenv().HanxSharedEnv
-end
 HanxAutoParry = (function()
 	local Players = game:GetService("Players")
 	local RunService = game:GetService("RunService")
@@ -16708,12 +16702,13 @@ HanxAutoParry = (function()
 	end
 
 	local API = {
-		FreeOn = false,
+		FreeOn = true,
+		RingOn = true,
 		Enabled = false,
 		Alive = true,
 	}
 	-- Range stud, TimingMs hanya dipakai untuk anim yang belum dipelajari
-	local CFG = { Range = 9, TimingMs = 0 }
+	local CFG = { Range = 9, TimingMs = 0, RangeAuto = true, TimingAuto = true }
 	local conns = {}
 	local function track(c) conns[#conns + 1] = c; return c end
 	local DBG = { LastAnimId = "", LastAnimAt = 0, LastSuccessAt = 0, LastSuccessAnim = "", LastSuccessTp = -1, Attempts = 0, LastAttemptAt = 0, SeenAnims = {}, LastErr = "" }
@@ -16730,15 +16725,13 @@ HanxAutoParry = (function()
 		AimDecideSec = 0.15,    -- killer harus sudah mengarah ke kita dalam jeda ini sejak anim mulai
 		FakeConfirmSec = 0,     -- tunggu anim hidup selama ini sebelum parry (0 = agresif)
 		RelockSec = 0.18,       -- jarak minimum antar parry
-		LearnByPriority = true, -- true = semua anim prioritas Action dianggap serangan (boros dagger)
+		LearnByPriority = false, -- true = semua anim prioritas Action dianggap serangan (boros dagger)
 		MaxSamples = 9,
 		StrictAttackIds = true, -- true = hanya ID serangan di ATTACK_IDS
 		CarryGraceSec = 2.0,    -- tanpa parry selama ini setelah lepas dari gendongan
 		CarryRadius = 3.0,      -- jarak datar (stud) yang dianggap digendong
 		CarryLift = 1.0,        -- tinggi minimum di atas root killer (stud)
-		LogAttributes = true,   -- deteksi atribut tetap aktif (tidak ditampilkan)
 		PointBlankMinDot = -0.5, -- sedekat apa pun, killer yang membelakangi = fake
-		LogSwings = true,       -- deteksi ayunan tetap aktif (tidak ditampilkan)
 		AutoRangeSpeed = 16,    -- stud/detik untuk tambahan range dari ping
 		AutoRangeMax = 5,       -- batas tambahan range dari ping (stud)
 		JitterK = 1.5,          -- seberapa besar lonjakan ping ikut dikompensasi
@@ -16774,7 +16767,7 @@ HanxAutoParry = (function()
 		["129669521834246"] = true, -- Put Away Spear
 	}
 	local DISCOVERED_ATTACK_IDS = {}
-	-- Pool serangan per killer
+	-- Pool serangan per killer dari sawit_deobf_by_tian.lua; build game tidak diketahui
 	local ATTACK_IDS = {}
 	for id in string.gmatch(table.concat({
 		"129626174716003,113691709436161", -- Slasher
@@ -17142,28 +17135,28 @@ HanxAutoParry = (function()
 		end
 		if fireParryRemote() then fired = true end
 		if not fired then
-			pcall(function()
-				local pg = LP:FindFirstChildOfClass("PlayerGui")
-				local mob = pg and (pg:FindFirstChild("Survivor-mob") or pg:FindFirstChild("Survivor"))
-				local ctl = mob and mob:FindFirstChild("Controls")
-				local btn = ctl and (ctl:FindFirstChild("Gui-mob") or ctl:FindFirstChild("action"))
-				if btn then
-					if type(firesignal) == "function" then
-						pcall(function() firesignal(btn.MouseButton1Down) end)
-						task.defer(function() pcall(function() firesignal(btn.MouseButton1Up) end) end)
-						fired = true
-					elseif type(getconnections) == "function" then
-						for _, ev in ipairs({ "MouseButton1Down", "MouseButton1Up" }) do
-							local okC, cs = pcall(getconnections, btn[ev])
-							if okC and type(cs) == "table" then
-								for _, cn in ipairs(cs) do
-									pcall(function() cn:Fire(); fired = true end)
-								end
+		pcall(function()
+			local pg = LP:FindFirstChildOfClass("PlayerGui")
+			local mob = pg and (pg:FindFirstChild("Survivor-mob") or pg:FindFirstChild("Survivor"))
+			local ctl = mob and mob:FindFirstChild("Controls")
+			local btn = ctl and (ctl:FindFirstChild("Gui-mob") or ctl:FindFirstChild("action"))
+			if btn then
+				if type(firesignal) == "function" then
+					pcall(function() firesignal(btn.MouseButton1Down) end)
+					task.defer(function() pcall(function() firesignal(btn.MouseButton1Up) end) end)
+					fired = true
+				elseif type(getconnections) == "function" then
+					for _, ev in ipairs({ "MouseButton1Down", "MouseButton1Up" }) do
+						local okC, cs = pcall(getconnections, btn[ev])
+						if okC and type(cs) == "table" then
+							for _, cn in ipairs(cs) do
+								pcall(function() cn:Fire(); fired = true end)
 							end
 						end
 					end
 				end
-			end)
+			end
+		end)
 		end
 		if not fired then
 			pcall(function()
@@ -17218,7 +17211,7 @@ HanxAutoParry = (function()
 		return nil
 	end
 
-	-- Nama atribut gendong BELUM diketahui
+	-- Nama atribut gendong BELUM diketahui; isi dari log "[Parry][attr]", mis. { "NamaAtribut" }
 	local CARRY_ATTRIBUTES = {}
 	local lastCarriedAt = -math.huge
 
@@ -17258,6 +17251,7 @@ HanxAutoParry = (function()
 	end
 	-- pantau tiap frame supaya waktu lepas tercatat walau tidak ada serangan
 	track(RunService.Heartbeat:Connect(function() carryBlocked() end))
+
 
 	local function ExecuteLegitParry(killerRoot)
 		if carryBlocked() then DBG.LastErr = "digendong / baru lepas"; return false end
@@ -17424,7 +17418,9 @@ HanxAutoParry = (function()
 				end
 			end
 		end
-		if count ~= 1 then return end
+		if count ~= 1 then
+			return
+		end
 		local list = hitSamples[found.id] or {}
 		hitSamples[found.id] = list
 		list[#list + 1] = found
@@ -17513,7 +17509,7 @@ HanxAutoParry = (function()
 					targetTp = computeFireTp(data.tp, ping * TUNE.RttScale, TUNE.LeadMs / 1000, speed)
 				else
 					-- anim belum dipelajari: pakai slider Timing
-					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000) - ping)
+					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000) - (cfg.TimingAuto and ping or 0))
 				end
 				-- bulatkan ke frame terdekat
 				if tp + frameDt * speed * 0.5 >= targetTp then
@@ -17522,7 +17518,7 @@ HanxAutoParry = (function()
 					if toFlat.Magnitude > 0.1 and velEst then
 						closing = (velEst - myHRP.AssemblyLinearVelocity):Dot(toFlat.Unit)
 					end
-					local pingAdd = autoRange(ping, TUNE.AutoRangeSpeed, TUNE.AutoRangeMax)
+					local pingAdd = cfg.RangeAuto and autoRange(ping, TUNE.AutoRangeSpeed, TUNE.AutoRangeMax) or 0
 					local horizon, reach = ping + TUNE.SwingSec, cfg.Range + pingAdd
 					local lastTp = TUNE.MaxFireTp
 					if data then
@@ -17551,6 +17547,7 @@ HanxAutoParry = (function()
 			pendingTracks[track] = nil
 		end)
 	end
+
 
 	local hookedAnimators = setmetatable({}, { __mode = "k" })
 	local function hookAnimator(anim, char)
@@ -17723,7 +17720,7 @@ HanxAutoParry = (function()
 		local char = LP.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if not (API.Enabled and hrp and hum and hum.Health > 0) then
+		if not (API.RingOn and API.Enabled and hrp and hum and hum.Health > 0) then
 			if ringFolder then hideRing() end
 			return
 		end
@@ -17753,6 +17750,9 @@ HanxAutoParry = (function()
 	end
 	function API.SetFreeRange(v) CFG.Range = math.clamp(tonumber(v) or 9, 1, 30) end
 	function API.SetFreeTiming(ms) CFG.TimingMs = math.clamp(tonumber(ms) or 0, 0, 400) end
+	function API.SetRing(v) API.RingOn = (v == true); if not API.RingOn then pcall(hideRing) end end
+	function API.SetRangeAuto(v) CFG.RangeAuto = (v == true) end
+	function API.SetTimingAuto(v) CFG.TimingAuto = (v == true) end
 	function API.GetClientCount()
 		return #cachedParryControllers
 	end
@@ -17830,10 +17830,6 @@ HanxAutoParry = (function()
 	end
 
 	SharedEnv.HanxAutoParry = API
-	FeatureState.AutoParryFreeEnable = (FeatureState.AutoParryFreeEnable == true)
-	if FeatureState.AutoParryFreeEnable then
-		API.SetFree(true)
-	end
 	return API
 end)()
 
@@ -21916,9 +21912,25 @@ local function buildSurvivor()
 		if HanxMoonwalk then HanxMoonwalk.SetV1Intensity(v) end
 	end
 
-	Callbacks["Survivor / AutoParryFree"] = function(v)
-		FeatureState.AutoParryFreeEnable = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetFree(FeatureState.AutoParryFreeEnable) end
+	Callbacks["Survivor / AutoParryFreeRing"] = function(v)
+		FeatureState.AutoParryFreeRing = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetRing(FeatureState.AutoParryFreeRing) end
+	end
+	Callbacks["Survivor / AutoParryFreeRange"] = function(v)
+		FeatureState.AutoParryFreeRange = safeClamp(tonumber(v) or 9, 1, 30)
+		if HanxAutoParry then HanxAutoParry.SetFreeRange(FeatureState.AutoParryFreeRange) end
+	end
+	Callbacks["Survivor / AutoParryFreeRangeAuto"] = function(v)
+		FeatureState.AutoParryFreeRangeAuto = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetRangeAuto(FeatureState.AutoParryFreeRangeAuto) end
+	end
+	Callbacks["Survivor / AutoParryFreeTiming"] = function(v)
+		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(v) or 0, 0, 400)
+		if HanxAutoParry then HanxAutoParry.SetFreeTiming(FeatureState.AutoParryFreeTiming) end
+	end
+	Callbacks["Survivor / AutoParryFreeTimingAuto"] = function(v)
+		FeatureState.AutoParryFreeTimingAuto = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetTimingAuto(FeatureState.AutoParryFreeTimingAuto) end
 	end
 	Callbacks["Survivor / AutoRun"] = function(v)
 		FeatureState.AutoRun = (v == true)
@@ -23830,6 +23842,29 @@ local function buildSurvivor()
 
 
 	-- UI Cards (semua default OFF, kolom kiri = FREE, kolom kanan = VIP)
+	local apFreeSec = sectionCard(GUIRefs.LeftColumn, "AUTO PARRY (FREE)")
+	addFeatureRow(apFreeSec, {
+		Title = "Auto Parry (Free)",
+		Subtitle = "Auto parry when killer attacks • always on",
+		Icon = "shield",
+		Key = "Survivor / AutoParryFree",
+		Vip = false,
+		AlwaysOn = true,
+		GetState = function() return true end,
+		Controls = {
+			{ Type = "toggle", Label = "Ring Visual", Default = true, Key = "Survivor / AutoParryFreeRing",
+			  GetState = function() return FeatureState.AutoParryFreeRing ~= false end },
+			{ Type = "slider", Label = "Parry Range", Min = 1, Max = 30, Default = 9, Suffix = " studs",
+			  Key = "Survivor / AutoParryFreeRange", GetState = function() return FeatureState.AutoParryFreeRange or 9 end },
+			{ Type = "toggle", Label = "Auto Range (Ping)", Default = true, Key = "Survivor / AutoParryFreeRangeAuto",
+			  GetState = function() return FeatureState.AutoParryFreeRangeAuto ~= false end },
+			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 0, Suffix = " ms",
+			  Key = "Survivor / AutoParryFreeTiming", GetState = function() return FeatureState.AutoParryFreeTiming or 0 end },
+			{ Type = "toggle", Label = "Auto Timing (Ping)", Default = true, Key = "Survivor / AutoParryFreeTimingAuto",
+			  GetState = function() return FeatureState.AutoParryFreeTimingAuto ~= false end },
+		},
+	})
+
 	local freeSec = sectionCard(GUIRefs.LeftColumn, "TWIST OF FATE (FREE)")
 	addFeatureRow(freeSec, {
 		Title = "TOF FOV Aim",
@@ -23953,21 +23988,6 @@ local function buildSurvivor()
 		OnToggle = function(v)
 			FeatureState.NoFallDamage = (v == true)
 			if HanxNoFallDamage then HanxNoFallDamage.Set(FeatureState.NoFallDamage) end
-		end,
-	})
-
-	local autoParrySec = sectionCard(GUIRefs.LeftColumn, "AUTO PARRY")
-	addFeatureRow(autoParrySec, {
-		Title = "Free",
-		Subtitle = "Auto parry serangan killer pakai Parrying Dagger",
-		Icon = "shield",
-		Key = "Survivor / AutoParryFree",
-		Vip = false,
-		SyncKey = "AutoParryFreeEnable",
-		GetState = function() return FeatureState.AutoParryFreeEnable == true end,
-		OnToggle = function(v)
-			FeatureState.AutoParryFreeEnable = (v == true)
-			if HanxAutoParry then HanxAutoParry.SetFree(FeatureState.AutoParryFreeEnable) end
 		end,
 	})
 
@@ -24291,11 +24311,11 @@ local function buildSurvivor()
 	local invisSecR = HanxBuildInvisCard(GUIRefs.RightColumn)
 
 	-- Baris berpasangan: FREE kiri, VIP kanan. Fitur tanpa pasangan ditaruh di baris terakhir.
+	addModuleRow({ apFreeSec }, {})
 	addModuleRow({ freeSec }, { vipSec })
 	addModuleRow({ autoDodgeCrouchSec }, { autoDodgeSpearSec })
 	addModuleRow({ antiSlowSec }, { vaultSec })
 	addModuleRow({}, { invisSecR }) -- Invis hanya di kolom kanan, di atas FAKE PERKS
-	addModuleRow({ autoParrySec }, {})
 	addModuleRow({ noFallSec }, { fakePerkSec })
 	addModuleRow({ genFreeSec }, { palletSec })
 	addModuleRow({}, { trapSec })
