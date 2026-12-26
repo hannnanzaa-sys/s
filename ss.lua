@@ -565,8 +565,9 @@ local FeatureState = {
 	TrapSkill          = false,
 	TrapSkillMode      = "Legit",
 	GenSkill           = false,
-	GenSkillMode       = "Perfect",
+	GenSkillMode       = "Normal",
 	GenSkillSpeed      = 1,
+	GenSoundMode       = "DBD",
 	AutoPallet         = false,
 	AutoPalletDistance = 9,
 	VaultEnabled       = false,
@@ -1214,6 +1215,7 @@ do
 			GenSkill = FeatureState.GenSkill == true,
 			GenSkillMode = (function(m) if m == "Instant" then return "Instant" elseif m == "Normal" then return "Normal" else return "Perfect" end end)(FeatureState.GenSkillMode),
 			GenSkillSpeed = safeClamp(math.floor((tonumber(FeatureState.GenSkillSpeed) or 1) + 0.5), 1, 3),
+			GenSoundMode = (FeatureState.GenSoundMode == "Normal") and "Normal" or "DBD",
 			AutoPallet = FeatureState.AutoPallet == true,
 			AutoPalletDistance = safeClamp(tonumber(FeatureState.AutoPalletDistance) or 9, 5, 60),
 			AutoParryFreeEnable = FeatureState.AutoParryFreeEnable == true,
@@ -1476,6 +1478,7 @@ do
 		FeatureState.GenSkillMode = (function(m) m = string.upper(tostring(m or "PERFECT")) if m == "INSTANT" then return "Instant" elseif m == "NORMAL" then return "Normal" else return "Perfect" end end)(data.GenSkillMode)
 		FeatureState.GenSkill = (data.GenSkill == true)
 		FeatureState.GenSkillSpeed = safeClamp(math.floor((tonumber(data.GenSkillSpeed) or 1) + 0.5), 1, 3)
+		FeatureState.GenSoundMode = (string.upper(tostring(data.GenSoundMode or "")) == "NORMAL") and "Normal" or "DBD"
 		FeatureState.AutoPallet = (data.AutoPallet == true)
 		FeatureState.AutoPalletDistance = safeClamp(tonumber(data.AutoPalletDistance) or 9, 5, 60)
 		FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
@@ -1574,6 +1577,7 @@ do
 			invokeCallback("Survivor / GenPerfect", true)
 		end
 		invokeCallback("Survivor / GenSkillSpeed", FeatureState.GenSkillSpeed)
+		invokeCallback("Survivor / GenSoundMode", FeatureState.GenSoundMode)
 		invokeCallback("Survivor / GenSkill", FeatureState.GenSkill)
 		invokeCallback("Survivor / AutoPalletDistance", FeatureState.AutoPalletDistance)
 		invokeCallback("Survivor / AutoPallet", FeatureState.AutoPallet)
@@ -4124,6 +4128,76 @@ local function addFeatureRow(parentSection, opts)
 					pcall(function() tween(knob, { Size = UDim2.fromOffset(16, 16) }, 0.12) end)
 				end
 			end))
+		elseif ctrl.Type == "choice" then
+			local options = ctrl.Options or {}
+			local curVal = (ctrl.GetState and ctrl.GetState()) or ctrl.Default
+			local cRow = make("Frame", {
+				BackgroundColor3 = Theme.Section,
+				BackgroundTransparency = 0.12,
+				Size = UDim2.new(1, 0, 0, 32),
+				LayoutOrder = idx,
+			}, drawer)
+			corner(cRow, 10)
+			pad(cRow, 10, 10, 0, 0)
+			stroke(cRow, Theme.Stroke, 1, 0.45)
+			make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, -124, 1, 0),
+				Text = safeToString(ctrl.Label, "Option"),
+				TextColor3 = WHITE,
+				TextSize = fsz(10.5),
+				Font = Enum.Font.GothamSemibold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextTruncate = Enum.TextTruncate.AtEnd,
+			}, cRow)
+			local holder = make("Frame", {
+				BackgroundTransparency = 1,
+				AnchorPoint = Vector2.new(1, 0.5),
+				Position = UDim2.new(1, 0, 0.5, 0),
+				Size = UDim2.fromOffset(math.max(#options, 1) * 58, 22),
+			}, cRow)
+			local choiceBtns = {}
+			local function drawChoice()
+				for i, b in ipairs(choiceBtns) do
+					local sel = options[i].Value == curVal
+					b.BackgroundColor3 = sel and Theme.Accent or Theme.Off
+					b.TextColor3 = sel and WHITE or Color3.fromRGB(190, 195, 210)
+				end
+			end
+			for i, opt in ipairs(options) do
+				local b = make("TextButton", {
+					AutoButtonColor = false,
+					BackgroundColor3 = Theme.Off,
+					Position = UDim2.fromOffset((i - 1) * 58, 0),
+					Size = UDim2.fromOffset(54, 22),
+					Text = safeToString(opt.Label, tostring(opt.Value)),
+					TextColor3 = Color3.fromRGB(190, 195, 210),
+					TextSize = fsz(9.5),
+					Font = Enum.Font.GothamSemibold,
+				}, holder)
+				corner(b, 99)
+				choiceBtns[i] = b
+				trackConn(b.MouseButton1Click:Connect(function()
+					if not canUse() then
+						pulseLockedCard(card, pillIcon)
+						return
+					end
+					curVal = opt.Value
+					drawChoice()
+					invokeCallback(ctrl.Key, opt.Value)
+					for _, refresh in ipairs(toggleRefreshers) do
+						pcall(refresh)
+					end
+				end))
+			end
+			drawChoice()
+			table.insert(toggleRefreshers, function()
+				local now = ctrl.GetState and ctrl.GetState()
+				if now ~= nil and now ~= curVal then
+					curVal = now
+					drawChoice()
+				end
+			end)
 		elseif ctrl.Type == "color" then
 			local presets = ctrl.Presets or {
 				Color3.fromRGB(36, 160, 255),
@@ -10149,6 +10223,7 @@ end
       - me-stop + mute bunyi great asli (pas tap kena),
       - memutar suara DBD (rbxassetid://131858408278304) pas tap kena.
     Blok suara berdiri sendiri (do ... end), tidak memakai variabel logic Auto Skill Check.
+    Suara Normal dan Suara DBD dipisah lewat toggle di kartu hub.
 --]]
 
 -- ===== MODUL SUARA: pengganti suara skillcheck ke DBD =====
@@ -10168,6 +10243,11 @@ do
     local GUI_NAMES          = { "SkillCheckPromptGui", "SkillCheckPromptGui-con" }
 
     local soundOn       = true
+    local sndState      = SharedEnv.HanxSkillSound or { Normal = (FeatureState.GenSoundMode == "Normal"), Dbd = (FeatureState.GenSoundMode ~= "Normal") }
+    SharedEnv.HanxSkillSound = sndState
+    local function normalSoundOn() return sndState.Normal ~= false end
+    local function dbdSoundOn() return sndState.Dbd ~= false end
+    local function muteOriginalNeeded() return dbdSoundOn() or not normalSoundOn() end
     local skillGui      = nil
     local promptVisible = false
     local promptSince   = 0
@@ -10253,7 +10333,7 @@ do
     end
 
     local function playDbd()
-        if not soundOn then return end
+        if not soundOn or not dbdSoundOn() then return end
         local now = os.clock()
         if (now - lastDbdAt) < 0.08 then return end
         lastDbdAt = now
@@ -10268,6 +10348,7 @@ do
     -- Matikan suara asli (stop + mute)
     local function handleSound(inst, source)
         if not soundOn then return end
+        if not muteOriginalNeeded() then return end
         if isDbdId(inst) then return end
         local skill = isSkillSound(inst) or (isBlockedId(inst) and inGreatWindow(os.clock()))
         if not skill and not mutedInsts[inst] then return end
@@ -10320,6 +10401,7 @@ do
     -- Bunyi DBD hanya saat tap/hit skillcheck (hasil keluar), bukan saat prompt muncul.
     local function onHitSignal(isSuccess, fromClient)
         if not soundOn or not isSuccess then return end
+        if not muteOriginalNeeded() then return end
         local now = os.clock()
         local minGap = fromClient and 0.8 or 0.15
         if (now - lastHitAt) < minGap then return end
@@ -10363,7 +10445,7 @@ do
     game.DescendantAdded:Connect(register)
 
     RunService.Heartbeat:Connect(function()
-        if not soundOn then return end
+        if not soundOn or not muteOriginalNeeded() then return end
         for inst in pairs(registry) do
             if inst ~= dbdPlayer then
                 local playing = false
@@ -10415,7 +10497,7 @@ do
                 if not (type(checkcaller) == "function" and checkcaller()) and typeof(self) == "Instance" then
                     if method == "Play" then
                         local cls = self.ClassName
-                        if (cls == "Sound" or cls == "AudioPlayer") and soundOn then
+                        if (cls == "Sound" or cls == "AudioPlayer") and soundOn and muteOriginalNeeded() then
                             noteStart(self)
                             handleSound(self, "play")
                         end
@@ -10441,7 +10523,7 @@ do
         pcall(function()
             local oldNewIndex
             oldNewIndex = hookmetamethod(game, "__newindex", newcclosure(function(self, key, value)
-                if not (type(checkcaller) == "function" and checkcaller()) and soundOn and typeof(self) == "Instance" then
+                if not (type(checkcaller) == "function" and checkcaller()) and soundOn and muteOriginalNeeded() and typeof(self) == "Instance" then
                     local cls = self.ClassName
                     if cls == "Sound" then
                         if key == "SoundId" then
@@ -10503,11 +10585,11 @@ if SharedEnv.HanxGenSkillStop then pcall(SharedEnv.HanxGenSkillStop) end
 
 local function normGenMode(m)
     if m == "Instant" then return "Instant" end
-    if m == "Normal" then return "Normal" end
-    return "Perfect"
+    if m == "Legit" or m == "Perfect" then return "Legit" end
+    return "Normal" -- default
 end
 
-local STATE = { Enabled = false, Mode = "Perfect", Speed = 1 }
+local STATE = { Enabled = false, Mode = "Normal", Speed = 1 }
 SharedEnv.HanxGenSkill = STATE
 STATE.Enabled = FeatureState.GenSkill == true
 STATE.Mode = normGenMode(FeatureState.GenSkillMode)
@@ -10521,8 +10603,8 @@ local SC_TouchID = 8822
 local SC_CENTER = 113.00
 local SC_HALF = 7
 local SC_LEAD = 0
-local SC_INSTANT_OFFSET = 109   -- titik complete (untuk mode Instant, jarum langsung loncat ke titik ini)
-local SC_TRIGGER_DELAY = 0.35   -- jeda minimal antar trigger (cegah tombol kepencet berulang)
+local SC_INSTANT_OFFSET = SC_CENTER -- Instant: tengah zona perfect (bukan 109)
+local SC_TRIGGER_DELAY = 0.035  -- jeda minimal antar trigger (untuk mencegah double trigger)
 local GUI_NAMES = { "SkillCheckPromptGui", "SkillCheckPromptGui-con" }
 
 local SC = {
@@ -10530,6 +10612,8 @@ local SC = {
     Locked = nil,
     PrevRot = nil,
     LastTrigger = 0,
+    InstantFired = false,
+    InstantPrompt = nil,
     rootCache = nil,
     rootAt = 0,
     -- speed
@@ -10627,35 +10711,68 @@ local function SC_TriggerAction(line, snapRot)
     SC.LastTrigger = now
     if snapRot and line and line.Parent then line.Rotation = snapRot end
     local action = SC_GetAction()
-    local fired = false
     if action and action.Parent then
         if typeof(firesignal) == "function" then
-            fired = pcall(function()
-                pcall(function() firesignal(action.MouseButton1Down) end)
-                task.wait(0.03)
-                pcall(function() firesignal(action.MouseButton1Up) end)
-                pcall(function() firesignal(action.Activated) end)
-            end)
+            pcall(function() firesignal(action.MouseButton1Down) end)
         elseif action:IsA("GuiButton") then
-            fired = pcall(function() action:Activate() end)
+            pcall(function() action:Activate() end)
         end
     end
-    if not fired then
-        task.spawn(function()
-            pcall(function()
-                VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
-                task.wait(0.01)
-                VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
-            end)
+    task.spawn(function()
+        pcall(function()
+            VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+            task.wait(0.01)
+            VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
         end)
-    end
+    end)
     return true
 end
 
--- Hook remote dimatikan: menahan / mengubah event skillcheck buatan game bikin repair macet.
--- Mode Instant cukup lewat tombol aksi + jarum dikunci di posisi complete.
+-- ===== hook remote skill check () — hanya aktif saat Auto SkillCheck ON + mode Instant =====
+-- Dipasang sekali per executor session; state dibaca dari SharedEnv.HanxGenSkillSC.
 local function installHook()
-    return
+    if SharedEnv.HanxGenSkillHooked then return end
+    if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then return end
+    SharedEnv.HanxGenSkillHooked = true
+    local okHook = pcall(function()
+        local oldNamecall
+        oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+            local method = getnamecallmethod()
+            if method == "FireServer" and not (type(checkcaller) == "function" and checkcaller()) then
+                local sc = SharedEnv.HanxGenSkillSC
+                local st = sc and sc.State
+                if st and st.Enabled and st.Mode == "Instant" then
+                    local okN, rName = pcall(function() return self.Name end)
+                    if okN then
+                        if rName == "SkillCheckFailEvent" then
+                            -- Instant: jangan kirim fail; paksa success lewat ResultEvent bila ada
+                            local parent = self.Parent
+                            local valid = parent and (parent:FindFirstChild("Skillcheckvalidated") or parent:FindFirstChild("SkillCheckResultEvent"))
+                            if valid then
+                                if setnamecallmethod then pcall(setnamecallmethod, method) end
+                                return oldNamecall(valid, true)
+                            end
+                            return nil -- swallow fail (tidak meledak)
+                        elseif rName == "SkillCheckResultEvent" or rName == "Skillcheckvalidated" then
+                            local args = { ... }
+                            args[1] = true
+                            if setnamecallmethod then pcall(setnamecallmethod, method) end
+                            return oldNamecall(self, table.unpack(args))
+                        elseif rName == "KingScourgeHit" then
+                            local args = { ... }
+                            for i, v in ipairs(args) do
+                                if type(v) == "boolean" then args[i] = true end
+                            end
+                            if setnamecallmethod then pcall(setnamecallmethod, method) end
+                            return oldNamecall(self, table.unpack(args))
+                        end
+                    end
+                end
+            end
+            return oldNamecall(self, ...)
+        end)
+    end)
+    if not okHook then SharedEnv.HanxGenSkillHooked = nil end
 end
 
 -- ===== Check Speed (slider hub) =====
@@ -10703,31 +10820,28 @@ local function resetSC()
     SC.Busy = false
     SC.Locked = nil
     SC.PrevRot = nil
+    SC.InstantFired = false
+    SC.InstantPrompt = nil
 end
 
 -- ===== loop utama: Legit / Instant) =====
 track(RunService.RenderStepped:Connect(function(dt)
     pcall(function()
-        local on = (STATE.Enabled == true) and (FeatureState.GenSkill == true)
-        if STATE.Enabled and not FeatureState.GenSkill then
-            STATE.Enabled = false
-            resetSC()
-        end
+        local on = STATE.Enabled == true
         if SC.lastApplySpeed ~= on then
             SC.lastApplySpeed = on
             applySpeed(on)
         end
-        if not on then
-            SC.Locked = nil
-            SC.Busy = false
-            return
-        end
+        if not on then return end
         installHook()
 
         local check = getCheck()
         if not check then
             SC.PrevRot = nil
             SC.Locked = nil
+            SC.InstantFired = false
+            SC.InstantPrompt = nil
+            SC.Busy = false
             return
         end
         if isTrapCheck(check) then return end -- skill check trap ditangani card TRAP
@@ -10736,79 +10850,103 @@ track(RunService.RenderStepped:Connect(function(dt)
         if not line or not goal then return end
 
         if STATE.Mode == "Instant" then
-            -- jarum dikunci di titik complete selama proses hit
-            if SC.Locked ~= nil then line.Rotation = SC.Locked end
-            if SC.Busy then return end
-            SC.Busy = true
-            local completeRot = ((tonumber(goal.Rotation) or 0) + SC_INSTANT_OFFSET) % 360
-            SC.Locked = completeRot
-            SC_TriggerAction(line, completeRot)
-            task.delay(0.08, function()
-                SC.Locked = nil
+            -- Instant (dari logic trap + hook remote force success):
+            -- 1) Jangan spam: one-shot per prompt
+            -- 2) Snap jarum ke TENGAH zona perfect (goal+SC_CENTER) sekali
+            -- 3) Tekan action 1x; hook SkillCheckResultEvent memaksa true
+            -- 4) Tahan lock sampai prompt hilang (cegah fail visual)
+            if SC.InstantPrompt ~= check then
+                SC.InstantPrompt = check
+                SC.InstantFired = false
                 SC.Busy = false
+                SC.Locked = nil
+            end
+            local completeRot = ((tonumber(goal.Rotation) or 0) + SC_CENTER) % 360
+            SC.Locked = completeRot
+            pcall(function() line.Rotation = completeRot end)
+            if SC.InstantFired or SC.Busy then
+                return
+            end
+            SC.Busy = true
+            SC.InstantFired = true
+            task.spawn(function()
+                -- 2 frame supaya Rotation terbaca client sebelum tekan
+                for _ = 1, 2 do RunService.RenderStepped:Wait() end
+                if not (STATE.Enabled and STATE.Mode == "Instant") then
+                    SC.Busy = false
+                    return
+                end
+                pcall(function()
+                    if line and line.Parent then line.Rotation = completeRot end
+                end)
+                SC_TriggerAction(line, completeRot)
+                -- backup Space/mobile click
+                pcall(SC_Click)
+                task.delay(0.12, function() SC.Busy = false end)
             end)
-        else
+            return
+        elseif STATE.Mode == "Normal" then
+            -- Normal (default): lewati titik putih perfect, tekan di tepi zona sukses.
+            -- Masih SUCCESS (tidak meledak), tapi bukan perfect center.
             local lr = line.Rotation % 360
             local gr = goal.Rotation % 360
             local prev = SC.PrevRot
             SC.PrevRot = lr
             if SC.Busy then return end
-            local success = false
-            if STATE.Mode == "Normal" then
-                -- Normal: ikut jarum seperti Perfect, tapi tekan di pinggir zona (bukan titik putih perfect).
-                local sR = (gr + SC_CENTER - SC_HALF) % 360
-                local eR = (gr + SC_CENTER + SC_HALF) % 360
-                local dirStep = 1
-                if prev then
-                    local ds = ((lr - prev + 180) % 360) - 180
-                    if ds < 0 then dirStep = -1 end
-                elseif line.Rotation >= 180 then
-                    dirStep = -1
-                end
-                -- Perfect mencet di tengah zona putih. Normal mencet SETELAH lewat zona putih dikit.
-                local edgeOff = SC_HALF + 0.2
-                local win = (gr + SC_CENTER + (dirStep >= 0 and edgeOff or -edgeOff)) % 360
-                local band = 2.0
-                local successN = math.abs(((lr - win + 180) % 360) - 180) <= band
-                if not successN and prev and dt and dt > 0 then
-                    local step = ((lr - prev + 180) % 360) - 180
-                    if math.abs(step) < 120 then
-                        local ahead = lr + (step / dt) * 0.03
-                        successN = math.abs(((ahead - win + 180) % 360) - 180) <= band
-                        if not successN then
-                            local d = ((win - prev + 180) % 360) - 180
-                            if step >= 0 then successN = d >= 0 and d <= step
-                            else successN = d <= 0 and d >= step end
-                        end
+            local dirStep = 1
+            if prev then
+                local ds = ((lr - prev + 180) % 360) - 180
+                if ds < 0 then dirStep = -1 end
+            elseif line.Rotation >= 180 then
+                dirStep = -1
+            end
+            -- Tepi zona putih (setelah lewat center): SC_HALF + 0.5 dari center
+            local edgeOff = SC_HALF + 0.5
+            local win = (gr + SC_CENTER + (dirStep >= 0 and edgeOff or -edgeOff)) % 360
+            local band = 2.2
+            local successN = math.abs(((lr - win + 180) % 360) - 180) <= band
+            if not successN and prev and dt and dt > 0 then
+                local step = ((lr - prev + 180) % 360) - 180
+                if math.abs(step) < 120 then
+                    local ahead = lr + (step / dt) * 0.03
+                    successN = math.abs(((ahead - win + 180) % 360) - 180) <= band
+                    if not successN then
+                        local d = ((win - prev + 180) % 360) - 180
+                        if step >= 0 then successN = d >= 0 and d <= step
+                        else successN = d <= 0 and d >= step end
                     end
                 end
-                if successN then
-                    SC.Busy = true
-                    task.spawn(function()
-                        SC_Click()
-                        task.wait(0.05)
-                        SC.Busy = false
-                    end)
-                end
-                return
-            else
-                -- Perfect: logika lama (tengah zona perfect).
-                local sR = (gr + SC_CENTER - SC_HALF) % 360
-                local eR = (gr + SC_CENTER + SC_HALF) % 360
-                success = (sR > eR and (lr >= sR or lr <= eR)) or (lr >= sR and lr <= eR)
-                if not success and prev and dt and dt > 0 then
-                    local step = ((lr - prev + 180) % 360) - 180
-                    if math.abs(step) < 120 then
-                        local win = (gr + SC_CENTER) % 360
-                        if SC_LEAD > 0 then
-                            local ahead = lr + (step / dt) * SC_LEAD
-                            success = math.abs(((ahead - win + 180) % 360) - 180) <= SC_HALF
-                        end
-                        if not success then
-                            local d = ((win - prev + 180) % 360) - 180
-                            if step >= 0 then success = d >= 0 and d <= step
-                            else success = d <= 0 and d >= step end
-                        end
+            end
+            if successN then
+                SC.Busy = true
+                task.spawn(function()
+                    SC_Click()
+                    task.wait(0.05)
+                    SC.Busy = false
+                end)
+            end
+        else
+            -- Legit / Perfect: tekan di TENGAH zona putih
+            local lr = line.Rotation % 360
+            local gr = goal.Rotation % 360
+            local prev = SC.PrevRot
+            SC.PrevRot = lr
+            if SC.Busy then return end
+            local sR = (gr + SC_CENTER - SC_HALF) % 360
+            local eR = (gr + SC_CENTER + SC_HALF) % 360
+            local success = (sR > eR and (lr >= sR or lr <= eR)) or (lr >= sR and lr <= eR)
+            if not success and prev and dt and dt > 0 then
+                local step = ((lr - prev + 180) % 360) - 180
+                if math.abs(step) < 120 then
+                    local win = (gr + SC_CENTER) % 360
+                    if SC_LEAD > 0 then
+                        local ahead = lr + (step / dt) * SC_LEAD
+                        success = math.abs(((ahead - win + 180) % 360) - 180) <= SC_HALF
+                    end
+                    if not success then
+                        local d = ((win - prev + 180) % 360) - 180
+                        if step >= 0 then success = d >= 0 and d <= step
+                        else success = d <= 0 and d >= step end
                     end
                 end
             end
@@ -10826,9 +10964,7 @@ end))
 
 local function setEnabled(state)
     STATE.Enabled = state == true
-    SC.lastApplySpeed = STATE.Enabled
     resetSC()
-    applySpeed(STATE.Enabled)
     if STATE.Enabled then
         pcall(installHook)
     end
@@ -10839,46 +10975,45 @@ local function setMode(mode)
     resetSC()
 end
 
+getgenv().HanxGenSkill_SetEnabled = setEnabled
+getgenv().HanxGenSkill_SetMode = setMode
 SharedEnv.HanxGenSkill_SetEnabled = setEnabled
 SharedEnv.HanxGenSkill_SetMode = setMode
 
 	-- ===== Bridge hub (toggle, mode, speed, save/load) =====
 	local function setGenMode(mode)
 		mode = normGenMode(mode)
-		FeatureState.GenSkillMode = mode
+		FeatureState.GenSkillMode = (mode == "Legit") and "Perfect" or mode
 		if STATE.Mode ~= mode then setMode(mode) end
 		pcall(refreshToggleVisuals)
 	end
 
 	Callbacks["Survivor / GenSkill"] = function(v)
 		FeatureState.GenSkill = (v == true)
-		setEnabled(FeatureState.GenSkill)
-		if not FeatureState.GenSkill then
-			STATE.Enabled = false
-			resetSC()
-			applySpeed(false)
+		if FeatureState.GenSkill then
+			setGenMode("Normal")
 		end
+		setEnabled(FeatureState.GenSkill)
 	end
 	Callbacks["Survivor / GenNormal"] = function(v)
 		if v == true then
 			setGenMode("Normal")
 		elseif FeatureState.GenSkillMode == "Normal" then
-			setGenMode("Perfect")
+			setGenMode("Legit")
 		else
 			pcall(refreshToggleVisuals)
 		end
 	end
-	Callbacks["Survivor / GenPerfect"] = function(v)
+	Callbacks["Survivor / GenLegit"] = function(v)
 		if v == true then
-			setGenMode("Perfect")
-		elseif FeatureState.GenSkillMode == "Perfect" then
+			setGenMode("Legit")
+		elseif FeatureState.GenSkillMode == "Legit" then
 			setGenMode("Normal")
 		else
 			pcall(refreshToggleVisuals)
 		end
 	end
-	-- Alias lama
-	Callbacks["Survivor / GenLegit"] = Callbacks["Survivor / GenPerfect"]
+	Callbacks["Survivor / GenPerfect"] = Callbacks["Survivor / GenLegit"]
 	Callbacks["Survivor / GenInstant"] = function(v)
 		if v == true then
 			setGenMode("Instant")
@@ -12703,7 +12838,7 @@ local function updateGeneratorESP(root, now)
 					pcall(function()
 						local bbCF, bbSize = genObj:GetBoundingBox()
 						local topY = bbCF.Position.Y + bbSize.Y * 0.5
-						offY = math.clamp(topY - corePart.Position.Y + 0.5, 0.8, 6.0)
+						offY = math.clamp(topY - corePart.Position.Y + 0.6, 2.0, 3.4)
 					end)
 					if st.lastOffY == nil or math.abs(st.lastOffY - offY) >= 0.1 then
 						st.lastOffY = offY
@@ -23714,16 +23849,16 @@ local function buildSurvivor()
 			{
 				Type = "toggle",
 				Label = "Mode Normal",
-				Default = false,
+				Default = true,
 				Key = "Survivor / GenNormal",
-				GetState = function() return FeatureState.GenSkillMode == "Normal" end,
+				GetState = function() return (FeatureState.GenSkillMode or "Normal") == "Normal" end,
 			},
 			{
 				Type = "toggle",
 				Label = "Mode Perfect",
-				Default = true,
+				Default = false,
 				Key = "Survivor / GenPerfect",
-				GetState = function() return (FeatureState.GenSkillMode or "Perfect") == "Perfect" end,
+				GetState = function() return FeatureState.GenSkillMode == "Perfect" end,
 			},
 			{
 				Type = "toggle",
@@ -23741,6 +23876,17 @@ local function buildSurvivor()
 				Suffix = "x",
 				Key = "Survivor / GenSkillSpeed",
 				GetState = function() return FeatureState.GenSkillSpeed or 1 end,
+			},
+			{
+				Type = "choice",
+				Label = "Suara Skillcheck",
+				Default = "DBD",
+				Key = "Survivor / GenSoundMode",
+				Options = {
+					{ Label = "Normal", Value = "Normal" },
+					{ Label = "DBD", Value = "DBD" },
+				},
+				GetState = function() return FeatureState.GenSoundMode == "Normal" and "Normal" or "DBD" end,
 			},
 		},
 	})
