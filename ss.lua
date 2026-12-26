@@ -1338,6 +1338,19 @@ do
 			AutoDodgeCrouchHold = safeClamp(tonumber(FeatureState.AutoDodgeCrouchHold) or 1.2, 0.2, 4),
 			AutoDodgeSpearStep = safeClamp(tonumber(FeatureState.AutoDodgeSpearStep) or 8, 3, 20),
 			AutoDodgeSpearHold = safeClamp(tonumber(FeatureState.AutoDodgeSpearHold) or 1, 0.3, 3),
+			AutoParryFreeEnable = FeatureState.AutoParryFreeEnable == true,
+			AutoParryFreeRing = FeatureState.AutoParryFreeRing ~= false,
+			AutoParryFreeRange = safeClamp(tonumber(FeatureState.AutoParryFreeRange) or 9, 1, 30),
+			AutoParryFreeRangeAuto = FeatureState.AutoParryFreeRangeAuto ~= false,
+			AutoParryFreeTiming = safeClamp(tonumber(FeatureState.AutoParryFreeTiming) or 0, 0, 400),
+			AutoParryFreeTimingAuto = FeatureState.AutoParryFreeTimingAuto ~= false,
+			AutoParryVipEnable = FeatureState.AutoParryVipEnable == true,
+			AutoParryVipRange = safeClamp(tonumber(FeatureState.AutoParryVipRange) or 9, 1, 30),
+			AutoParryVipRangeAuto = FeatureState.AutoParryVipRangeAuto ~= false,
+			AutoParryVipTiming = safeClamp(tonumber(FeatureState.AutoParryVipTiming) or 0, 0, 400),
+			AutoParryVipTimingAuto = FeatureState.AutoParryVipTimingAuto ~= false,
+			AutoParryVipHitbox = FeatureState.AutoParryVipHitbox == true,
+			AutoParryVipMode = (FeatureState.AutoParryVipMode == "Aman" or FeatureState.AutoParryVipMode == "Agresif") and FeatureState.AutoParryVipMode or "Seimbang",
 			Visuals = (function()
 				local hv = SharedEnv.HanxFullVisuals
 				if type(hv) ~= "table" then return nil end
@@ -1593,6 +1606,34 @@ do
 		FeatureState.AutoDodgeCrouchHold = safeClamp(tonumber(data.AutoDodgeCrouchHold) or 1.2, 0.2, 4)
 		FeatureState.AutoDodgeSpearStep = safeClamp(tonumber(data.AutoDodgeSpearStep) or 8, 3, 20)
 		FeatureState.AutoDodgeSpearHold = safeClamp(tonumber(data.AutoDodgeSpearHold) or 1, 0.3, 3)
+
+		FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
+		FeatureState.AutoParryFreeRing = (data.AutoParryFreeRing ~= false)
+		FeatureState.AutoParryFreeRange = safeClamp(tonumber(data.AutoParryFreeRange) or 9, 1, 30)
+		FeatureState.AutoParryFreeRangeAuto = (data.AutoParryFreeRangeAuto ~= false)
+		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(data.AutoParryFreeTiming) or 0, 0, 400)
+		FeatureState.AutoParryFreeTimingAuto = (data.AutoParryFreeTimingAuto ~= false)
+		FeatureState.AutoParryVipEnable = (data.AutoParryVipEnable == true)
+		FeatureState.AutoParryVipRange = safeClamp(tonumber(data.AutoParryVipRange) or 9, 1, 30)
+		FeatureState.AutoParryVipRangeAuto = (data.AutoParryVipRangeAuto ~= false)
+		FeatureState.AutoParryVipTiming = safeClamp(tonumber(data.AutoParryVipTiming) or 0, 0, 400)
+		FeatureState.AutoParryVipTimingAuto = (data.AutoParryVipTimingAuto ~= false)
+		FeatureState.AutoParryVipHitbox = (data.AutoParryVipHitbox == true)
+		FeatureState.AutoParryVipMode = (data.AutoParryVipMode == "Aman" or data.AutoParryVipMode == "Agresif") and data.AutoParryVipMode or "Seimbang"
+
+		invokeCallback("Survivor / AutoParryFreeRing", FeatureState.AutoParryFreeRing)
+		invokeCallback("Survivor / AutoParryFreeRange", FeatureState.AutoParryFreeRange)
+		invokeCallback("Survivor / AutoParryFreeRangeAuto", FeatureState.AutoParryFreeRangeAuto)
+		invokeCallback("Survivor / AutoParryFreeTiming", FeatureState.AutoParryFreeTiming)
+		invokeCallback("Survivor / AutoParryFreeTimingAuto", FeatureState.AutoParryFreeTimingAuto)
+		invokeCallback("Survivor / AutoParryVipRange", FeatureState.AutoParryVipRange)
+		invokeCallback("Survivor / AutoParryVipRangeAuto", FeatureState.AutoParryVipRangeAuto)
+		invokeCallback("Survivor / AutoParryVipTiming", FeatureState.AutoParryVipTiming)
+		invokeCallback("Survivor / AutoParryVipTimingAuto", FeatureState.AutoParryVipTimingAuto)
+		invokeCallback("Survivor / AutoParryVipHitbox", FeatureState.AutoParryVipHitbox)
+		invokeCallback("Survivor / AutoParryVipMode", FeatureState.AutoParryVipMode)
+		invokeCallback("Survivor / AutoParryFree", FeatureState.AutoParryFreeEnable)
+		invokeCallback("Survivor / AutoParryVip", FeatureState.AutoParryVipEnable)
 
 		invokeCallback("Visuals / ESP", FeatureState.PlayerESP)
 		invokeCallback("Visuals / KillerOutline", FeatureState.KillerOutline)
@@ -16545,42 +16586,41 @@ local function buildConfig()
 
 	local presetCard = make("Frame", {
 		BackgroundColor3 = Theme.Control,
-		BackgroundTransparency = 0.28,
+		BackgroundTransparency = 0.2,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 232),
+		Size = UDim2.new(1, 0, 0, 254),
 	}, cLeft)
-	corner(presetCard, 14)
-	stroke(presetCard, Theme.Stroke, 1, 0.42)
-	pad(presetCard, 10, 10, 10, 10)
+	corner(presetCard, 16)
+	stroke(presetCard, Theme.Stroke, 1, 0.5)
+	pad(presetCard, 12, 12, 12, 12)
 
-	make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 0),
-		Size = UDim2.new(1, 0, 0, 16),
-		Text = "Config Name",
-		TextColor3 = WHITE,
-		TextSize = fsz(11),
-		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Left,
+	-- garis aksen tipis di atas kartu
+	local accentLine = make("Frame", {
+		BackgroundColor3 = Theme.Accent,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(14, 0),
+		Size = UDim2.new(1, -28, 0, 2),
 	}, presetCard)
+	corner(accentLine, 2)
+	make("UIGradient", { Color = ColorSequence.new(Theme.Accent, Theme.AccentDeep) }, accentLine)
 
 	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 17),
-		Size = UDim2.new(1, 0, 0, 13),
-		Text = "Type a name, then Save or Load it.",
+		Position = UDim2.fromOffset(0, 4),
+		Size = UDim2.new(1, 0, 0, 14),
+		Text = "NAMA CONFIG",
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.8),
-		Font = Enum.Font.Gotham,
+		TextSize = fsz(8.6),
+		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, presetCard)
 
 	local slotInput = make("TextBox", {
 		ClearTextOnFocus = false,
 		BackgroundColor3 = Theme.Section,
-		BackgroundTransparency = 0.22,
-		Position = UDim2.fromOffset(0, 34),
-		Size = UDim2.new(1, 0, 0, 30),
+		BackgroundTransparency = 0.1,
+		Position = UDim2.fromOffset(0, 22),
+		Size = UDim2.new(1, 0, 0, 34),
 		PlaceholderText = "default / survivor / killer...",
 		PlaceholderColor3 = Theme.Muted,
 		Text = FeatureState.ActiveSlotName or "default",
@@ -16588,61 +16628,75 @@ local function buildConfig()
 		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
 	}, presetCard)
-	corner(slotInput, 9)
+	corner(slotInput, 999)
 	stroke(slotInput, Theme.Stroke, 1, 0.4)
+	pad(slotInput, 14, 14, 0, 0)
 
 	local saveBtn = make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = Theme.Accent,
-		Position = UDim2.fromOffset(0, 70),
-		Size = UDim2.new(0.49, -2, 0, 30),
-		Text = "Save Config",
+		Position = UDim2.fromOffset(0, 66),
+		Size = UDim2.new(0.5, -4, 0, 34),
+		Text = "Save",
 		TextColor3 = WHITE,
 		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
 	}, presetCard)
-	corner(saveBtn, 9)
+	corner(saveBtn, 999)
+	make("UIGradient", { Color = ColorSequence.new(Theme.Accent, Theme.AccentDeep), Rotation = 90 }, saveBtn)
 
 	local loadBtn = make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = Theme.AccentDeep,
-		Position = UDim2.new(0.51, 2, 0, 70),
-		Size = UDim2.new(0.49, -2, 0, 30),
-		Text = "Load Config",
+		BackgroundColor3 = Theme.Section,
+		BackgroundTransparency = 0.1,
+		Position = UDim2.new(0.5, 4, 0, 66),
+		Size = UDim2.new(0.5, -4, 0, 34),
+		Text = "Load",
 		TextColor3 = WHITE,
 		TextSize = fsz(10.5),
 		Font = Enum.Font.GothamBold,
 	}, presetCard)
-	corner(loadBtn, 9)
-	stroke(loadBtn, Theme.Stroke, 1, 0.35)
+	corner(loadBtn, 999)
+	stroke(loadBtn, Theme.Accent, 1, 0.45)
 
 	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 105),
+		Position = UDim2.fromOffset(0, 104),
 		Size = UDim2.new(1, 0, 0, 12),
-		Text = "Saves all features, sliders, colors & modes",
+		Text = "Menyimpan semua fitur, slider, warna & mode",
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.6),
+		TextSize = fsz(8.4),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, presetCard)
 
 	make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 123),
-		Size = UDim2.new(1, 0, 0, 14),
-		Text = "Saved Slots (tap one to Load):",
+		Position = UDim2.fromOffset(0, 128),
+		Size = UDim2.new(0.6, 0, 0, 14),
+		Text = "SLOT TERSIMPAN",
 		TextColor3 = Theme.Muted,
-		TextSize = fsz(9.5),
-		Font = Enum.Font.GothamSemibold,
+		TextSize = fsz(8.6),
+		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
+	}, presetCard)
+
+	local slotCountLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.new(0.6, 0, 0, 128),
+		Size = UDim2.new(0.4, 0, 0, 14),
+		Text = "",
+		TextColor3 = Theme.Muted,
+		TextSize = fsz(8.4),
+		Font = Enum.Font.GothamMedium,
+		TextXAlignment = Enum.TextXAlignment.Right,
 	}, presetCard)
 
 	local slotChipsRow = make("ScrollingFrame", {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, 140),
-		Size = UDim2.new(1, 0, 0, 26),
+		Position = UDim2.fromOffset(0, 146),
+		Size = UDim2.new(1, 0, 0, 30),
 		ScrollBarThickness = 2,
 		ScrollBarImageColor3 = Theme.Stroke,
 		CanvasSize = UDim2.new(),
@@ -16650,26 +16704,41 @@ local function buildConfig()
 	}, presetCard)
 	listLayout(slotChipsRow, Enum.FillDirection.Horizontal, 6)
 
+	-- status pill
+	local statusPill = make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(10, 12, 20),
+		BackgroundTransparency = 0.2,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(0, 184),
+		Size = UDim2.new(1, 0, 0, 24),
+	}, presetCard)
+	corner(statusPill, 999)
+	local statusDot = make("Frame", {
+		BackgroundColor3 = Theme.Muted,
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(10, 9),
+		Size = UDim2.fromOffset(6, 6),
+	}, statusPill)
+	corner(statusDot, 999)
 	local cfgStatusLbl = make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 170),
-		Size = UDim2.new(1, 0, 0, 26),
-		Text = "",
-		TextColor3 = Color3.fromRGB(150, 150, 175),
-		TextSize = fsz(9.2),
-		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextWrapped = true,
-	}, presetCard)
-
-	local slotInfoLbl = make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 200),
-		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.fromOffset(22, 0),
+		Size = UDim2.new(1, -30, 1, 0),
 		Text = "",
 		TextColor3 = Theme.Muted,
 		TextSize = fsz(8.8),
+		Font = Enum.Font.GothamMedium,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, statusPill)
+
+	local slotInfoLbl = make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(0, 216),
+		Size = UDim2.new(1, 0, 0, 14),
+		Text = "",
+		TextColor3 = Theme.Muted,
+		TextSize = fsz(8.6),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -16677,13 +16746,17 @@ local function buildConfig()
 
 	local function setStatus(msg, ok)
 		cfgStatusLbl.Text = safeToString(msg, "")
-		cfgStatusLbl.TextColor3 = ok and Color3.fromRGB(126, 224, 156) or Color3.fromRGB(255, 120, 120)
+		local col = ok and Color3.fromRGB(126, 224, 156) or Color3.fromRGB(255, 120, 120)
+		cfgStatusLbl.TextColor3 = col
+		statusDot.BackgroundColor3 = col
 		pcall(langApplyLabel, cfgStatusLbl)
 	end
 
 	local function refreshSlotInfo()
-		local autoTxt = FeatureState.AutoLoadEnabled and "ON" or "OFF"
-		slotInfoLbl.Text = "Active slot: " .. safeToString(FeatureState.ActiveSlotName, "default") .. " • Auto Load: " .. autoTxt
+		local autoOn = FeatureState.AutoLoadEnabled == true
+		slotInfoLbl.Text = "Slot aktif: " .. safeToString(FeatureState.ActiveSlotName, "default")
+			.. "  •  Auto Load: " .. (autoOn and "NYALA" or "MATI")
+		slotInfoLbl.TextColor3 = autoOn and Color3.fromRGB(126, 224, 156) or Theme.Muted
 		pcall(langApplyLabel, slotInfoLbl)
 	end
 
@@ -16699,16 +16772,17 @@ local function buildConfig()
 			local isSelected = (slotName == FeatureState.ActiveSlotName)
 			local chip = make("TextButton", {
 				AutoButtonColor = false,
-				BackgroundColor3 = isSelected and Theme.Accent or (hasData and Theme.Control or Theme.Section),
-				Size = UDim2.fromOffset(84, 24),
-				Text = (isSelected and "● " or "") .. slotName,
-				TextColor3 = hasData and WHITE or Theme.Muted,
+				BackgroundColor3 = isSelected and Theme.Accent or (hasData and Theme.Section or Color3.fromRGB(18, 20, 30)),
+				BackgroundTransparency = isSelected and 0 or 0.15,
+				Size = UDim2.fromOffset(math.max(70, 14 + #slotName * 8), 28),
+				Text = slotName,
+				TextColor3 = (hasData or isSelected) and WHITE or Theme.Muted,
 				TextSize = fsz(9.5),
 				Font = Enum.Font.GothamBold,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, slotChipsRow)
-			corner(chip, 7)
-			stroke(chip, Theme.Stroke, 1, isSelected and 0.15 or 0.45)
+			corner(chip, 999)
+			stroke(chip, isSelected and Theme.Accent or Theme.Stroke, 1, isSelected and 0.1 or 0.5)
 
 			trackConn(chip.MouseButton1Click:Connect(function()
 				slotInput.Text = slotName
@@ -16720,11 +16794,12 @@ local function buildConfig()
 				end
 			end))
 		end
+		slotCountLbl.Text = tostring(savedCount) .. " tersimpan"
 		if savedCount == 0 then
 			local emptyLbl = make("TextLabel", {
 				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 0, 20),
-				Text = "No saved slots yet. Tap Save Config first.",
+				Size = UDim2.new(1, 0, 1, 0),
+				Text = "Belum ada slot. Tekan Save dulu.",
 				TextColor3 = Theme.Muted,
 				TextSize = fsz(8.8),
 				Font = Enum.Font.Gotham,
@@ -16811,12 +16886,15 @@ HanxAutoParry = (function()
 
 	local API = {
 		FreeOn = false,
+		VipOn = false,
 		RingOn = true,
 		Enabled = false,
 		Alive = true,
 	}
-	-- Range stud, TimingMs hanya dipakai untuk anim yang belum dipelajari
-	local CFG = { Range = 9, TimingMs = 0, RangeAuto = true, TimingAuto = true }
+	local T = {
+		free = { Range = 9, TimingMs = 0, Hitbox = false, RangeAuto = true, TimingAuto = true },
+		vip  = { Range = 9, TimingMs = 0, Hitbox = false, PingExtraMs = 0, Mode = "Seimbang", RangeAuto = true, TimingAuto = true },
+	}
 	local conns = {}
 	local function track(c) conns[#conns + 1] = c; return c end
 	local DBG = { LastAnimId = "", LastAnimAt = 0, LastSuccessAt = 0, LastSuccessAnim = "", LastSuccessTp = -1, Attempts = 0, LastAttemptAt = 0, SeenAnims = {}, LastErr = "" }
@@ -16850,13 +16928,24 @@ HanxAutoParry = (function()
 	local HIT_DATA = {}
 	local hitSamples = {}
 
+	-- Aturan per tier; nilai yang tidak ditulis di sini diambil dari TUNE
+	local function rules(t) return setmetatable(t, { __index = TUNE }) end
+	local VIP_MODES = {
+		Aman     = rules({ Learned = true, MinAimDot = 0.35, AimDecideSec = 0.10, PointBlank = 0,   MaxFireTp = 0.30 }),
+		Seimbang = rules({ Learned = true, MinAimDot = 0.0,  AimDecideSec = 0.15, PointBlank = 4.0, MaxFireTp = 0.35 }),
+		Agresif  = rules({ Learned = true, MinAimDot = -0.3, AimDecideSec = 0.20, PointBlank = 5.0, MaxFireTp = 0.50 }),
+	}
+	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
 	local LEARN_MIN_SAMPLES = 3
 
 	local function activeTier()
-		return API.FreeOn and "free" or nil
+		if API.VipOn and isVipUnlocked() then return "vip" end
+		if API.FreeOn then return "free" end
+		return nil
 	end
 	local function curCfg()
-		return API.FreeOn and CFG or nil
+		local t = activeTier()
+		return t and T[t] or nil
 	end
 
 	-- ID animasi serangan killer: daftar lengkap + deteksi anim baru otomatis
@@ -17134,7 +17223,20 @@ HanxAutoParry = (function()
 	end)
 
 	local function pingEff()
-		return math.min(net.srtt + net.jitter * TUNE.JitterK, TUNE.MaxPingComp)
+		local c = curCfg()
+		local extra = c and ((c.PingExtraMs or 0) / 1000) or 0
+		return math.min(net.srtt + net.jitter * TUNE.JitterK, TUNE.MaxPingComp) + extra
+	end
+
+	local KILLER_ASSUMED_SPEED = 26
+	local MAX_PING_BONUS = 14
+	local function pingBonus()
+		return math.clamp(pingEff() * KILLER_ASSUMED_SPEED, 0, MAX_PING_BONUS)
+	end
+	local function effectiveRange()
+		local c = curCfg()
+		local base = c and c.Range or 5
+		return base + pingBonus()
 	end
 
 	-- jarak 360 derajat: titik terdekat badan killer
@@ -17151,13 +17253,94 @@ HanxAutoParry = (function()
 		return best
 	end
 
-	-- bagian badan yang dicek
+	-- ===== HITBOX DETECT (VIP) =====
+	local HITBOX_PAD = Vector3.new(2.2, 1.8, 2.2)
 	local BODY_BOX_PARTS = {
 		"HumanoidRootPart", "Head", "UpperTorso", "LowerTorso", "Torso",
 		"LeftUpperArm", "RightUpperArm", "LeftLowerArm", "RightLowerArm", "LeftHand", "RightHand",
 		"LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot",
 		"Left Arm", "Right Arm", "Left Leg", "Right Leg",
 	}
+	local function getBodyBounds(char, root)
+		local minX, minY, minZ = math.huge, math.huge, math.huge
+		local maxX, maxY, maxZ = -math.huge, -math.huge, -math.huge
+		local found = false
+		for _, n in ipairs(BODY_BOX_PARTS) do
+			local part = char:FindFirstChild(n)
+			if part and part:IsA("BasePart") then
+				local cf, sz = part.CFrame, part.Size * 0.5
+				local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+				local ex = math.abs(r.X) * sz.X + math.abs(u.X) * sz.Y + math.abs(l.X) * sz.Z
+				local ey = math.abs(r.Y) * sz.X + math.abs(u.Y) * sz.Y + math.abs(l.Y) * sz.Z
+				local ez = math.abs(r.Z) * sz.X + math.abs(u.Z) * sz.Y + math.abs(l.Z) * sz.Z
+				local pos = cf.Position
+				minX = math.min(minX, pos.X - ex); maxX = math.max(maxX, pos.X + ex)
+				minY = math.min(minY, pos.Y - ey); maxY = math.max(maxY, pos.Y + ey)
+				minZ = math.min(minZ, pos.Z - ez); maxZ = math.max(maxZ, pos.Z + ez)
+				found = true
+			end
+		end
+		if not found then
+			local pos = root.Position
+			minX, maxX = pos.X - 1.8, pos.X + 1.8
+			minY, maxY = pos.Y - 3.0, pos.Y + 2.6
+			minZ, maxZ = pos.Z - 1.8, pos.Z + 1.8
+		end
+		local px, py, pz = HITBOX_PAD.X * 0.5, HITBOX_PAD.Y * 0.5, HITBOX_PAD.Z * 0.5
+		return Vector3.new(minX - px, minY - py, minZ - pz), Vector3.new(maxX + px, maxY + py, maxZ + pz)
+	end
+
+	local function sweptHitboxHit(myChar, myRoot, killerRoot, kVel)
+		local bMin, bMax = getBodyBounds(myChar, myRoot)
+		local horizon = math.clamp(pingEff() * 0.85 + 0.03, 0.03, 0.14)
+		local posRaw = killerRoot.Position
+		local posPred = posRaw + (kVel * horizon)
+		local look = killerRoot.CFrame.LookVector
+		local lookFlat = Vector3.new(look.X, 0, look.Z)
+		if lookFlat.Magnitude > 0.05 then
+			posPred = posPred + (lookFlat.Unit * math.clamp(kVel.Magnitude * 0.03, 0.15, 1.2))
+		end
+		local maxBoxDist = math.clamp(3.6 + pingEff() * 2.0, 3.6, 4.8)
+		for si = 0, 8 do
+			local pt = posRaw:Lerp(posPred, si / 8)
+			local clamped = Vector3.new(
+				math.clamp(pt.X, bMin.X, bMax.X),
+				math.clamp(pt.Y, bMin.Y, bMax.Y),
+				math.clamp(pt.Z, bMin.Z, bMax.Z)
+			)
+			if (pt - clamped).Magnitude <= maxBoxDist then return true end
+		end
+		return false
+	end
+
+	local function threatInRange(myRoot, killerRoot, killerChar)
+		local d = killerDistance(myRoot, killerChar)
+		local range = effectiveRange()
+		if d <= range then return true end
+
+		local okV, v = pcall(function() return killerRoot.AssemblyLinearVelocity end)
+		if okV and v then
+			local toMe = myRoot.Position - killerRoot.Position
+			local flat = Vector3.new(toMe.X, 0, toMe.Z)
+			if flat.Magnitude > 0.1 then
+				local approach = Vector3.new(v.X, 0, v.Z):Dot(flat.Unit)
+				if approach > 0 and (d - math.min(approach * 0.12, 4)) <= range then
+					return true
+				end
+			end
+		end
+
+		local c = curCfg()
+		if c and c.Hitbox then
+			local rawDist = (killerRoot.Position - myRoot.Position).Magnitude
+			local myChar = LP.Character
+			if myChar and rawDist <= range + 3.5 then
+				local okH, hit = pcall(sweptHitboxHit, myChar, myRoot, killerRoot, (okV and v) or Vector3.zero)
+				if okH and hit then return true end
+			end
+		end
+		return false
+	end
 
 	local lastParryAttempt = 0
 	local lastTry = 0
@@ -17578,7 +17761,8 @@ HanxAutoParry = (function()
 				if not cfg then break end
 				local isPlay, tp, len = readTrack(track)
 				if not isPlay then break end
-				local data = HIT_DATA[trackAnimId]
+				local rule = VIP_MODES[T.vip.Mode]
+				local data = rule.Learned and HIT_DATA[trackAnimId] or nil
 				if data and data.n and data.n < LEARN_MIN_SAMPLES then data = nil end
 				local maxTp = data and math.max(1.25, data.tp + 0.1) or 1.25
 				if (os.clock() - startT) > maxTp + 0.35 then break end
@@ -17602,8 +17786,8 @@ HanxAutoParry = (function()
 				-- diputuskan di awal ayunan: menoleh belakangan = fake hit
 				if not aimedEarly then
 					local startGap, startDot = bodyThreat(myChar, myHRP, kHRP)
-					local early = (now - startT) <= TUNE.AimDecideSec + math.min(net.jitter, 0.1)
-					if early and (startDot >= TUNE.MinAimDot or (startGap <= TUNE.PointBlank and startDot >= TUNE.PointBlankMinDot)) then
+					local early = (now - startT) <= rule.AimDecideSec + math.min(net.jitter, 0.1)
+					if early and (startDot >= rule.MinAimDot or (startGap <= rule.PointBlank and startDot >= rule.PointBlankMinDot)) then
 						aimedEarly = true
 					elseif not early then
 						handledTracks[track] = true -- dibuka lagi saat anim diputar ulang
@@ -17616,7 +17800,7 @@ HanxAutoParry = (function()
 				local speed = trackSpeed(track)
 				local targetTp
 				if data then
-					targetTp = computeFireTp(data.tp, ping * TUNE.RttScale, TUNE.LeadMs / 1000, speed)
+					targetTp = computeFireTp(data.tp, ping * rule.RttScale, rule.LeadMs / 1000, speed)
 				else
 					-- anim belum dipelajari: pakai slider Timing
 					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000) - (cfg.TimingAuto and ping or 0))
@@ -17628,19 +17812,20 @@ HanxAutoParry = (function()
 					if toFlat.Magnitude > 0.1 and velEst then
 						closing = (velEst - myHRP.AssemblyLinearVelocity):Dot(toFlat.Unit)
 					end
-					local pingAdd = cfg.RangeAuto and autoRange(ping, TUNE.AutoRangeSpeed, TUNE.AutoRangeMax) or 0
-					local horizon, reach = ping + TUNE.SwingSec, cfg.Range + pingAdd
-					local lastTp = TUNE.MaxFireTp
+					local pingAdd = cfg.RangeAuto and autoRange(ping, rule.AutoRangeSpeed, rule.AutoRangeMax) or 0
+					local horizon, reach = ping + rule.SwingSec, cfg.Range + pingAdd
+					local lastTp = rule.MaxFireTp
 					if data then
 						horizon = math.max(0, data.tp - tp) / speed + ping
-						reach = math.max(cfg.Range, data.reach + TUNE.ReachPad) + pingAdd
+						reach = math.max(cfg.Range, data.reach + rule.ReachPad) + pingAdd
 						lastTp = data.tp + 0.1
 					end
-					DBG.RangeBonus = pingAdd + rangeBonus(closing, horizon, TUNE.MaxRangeBonus)
+					DBG.RangeBonus = pingAdd + rangeBonus(closing, horizon, rule.MaxRangeBonus)
 					local connects = aimedEarly and tp <= lastTp
-						and (os.clock() - startT) >= TUNE.FakeConfirmSec
+						and (os.clock() - startT) >= rule.FakeConfirmSec
 						and not isCancelled(track)
-						and (attackReachesMe(gap, aimDot, closing, horizon, reach, TUNE))
+						and (attackReachesMe(gap, aimDot, closing, horizon, reach, rule)
+							or (cfg.Hitbox and aimDot >= rule.MinAimDot and threatInRange(myHRP, kHRP, char)))
 					if connects then
 						DBG.Attempts = DBG.Attempts + 1
 						DBG.LastAttemptAt = os.clock()
@@ -17657,7 +17842,6 @@ HanxAutoParry = (function()
 			pendingTracks[track] = nil
 		end)
 	end
-
 
 	local hookedAnimators = setmetatable({}, { __mode = "k" })
 	local function hookAnimator(anim, char)
@@ -17790,13 +17974,14 @@ HanxAutoParry = (function()
 	local RING_NAME = "HanxAutoParryRing"
 	local RING_Y = -2.55
 	local RING_WIDTH = 0.12
-	local ringFolder, ringBase = nil, nil
+	local ringFolder, ringBase, ringArc, ringArc2, ringGlow = nil, nil, nil, nil, nil
+	local ringT = 0
 
 	local function hideRing()
 		if ringFolder then
 			pcall(function() ringFolder:Destroy() end)
 		end
-		ringFolder, ringBase = nil, nil
+		ringFolder, ringBase, ringArc, ringArc2, ringGlow = nil, nil, nil, nil, nil
 	end
 
 	local function newRing(name, color, transparency, angle)
@@ -17818,6 +18003,9 @@ HanxAutoParry = (function()
 		ringFolder.Name = RING_NAME
 		ringFolder.Parent = workspace.CurrentCamera
 		ringBase = newRing("Base", Color3.fromRGB(150, 240, 255), 0.6, 360)
+		ringArc = newRing("Arc", Color3.fromRGB(90, 240, 255), 0, 85)
+		ringArc2 = newRing("Arc2", Color3.fromRGB(180, 130, 255), 0, 85)
+		ringGlow = newRing("Glow", Color3.fromRGB(120, 180, 255), 0.82, 360)
 	end
 
 	local function setRing(ad, cf, radius, width)
@@ -17826,23 +18014,36 @@ HanxAutoParry = (function()
 		ad.CFrame = cf
 	end
 
-	local function updateRingVisual()
+	local function updateRingVisual(dt)
+		local tier = activeTier()
 		local char = LP.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if not (API.RingOn and API.Enabled and hrp and hum and hum.Health > 0) then
+		if not (tier and API.Enabled and API.RingOn and hrp and hum and hum.Health > 0) then
 			if ringFolder then hideRing() end
 			return
 		end
 		if not (ringFolder and ringFolder.Parent) then buildRing() end
+		local radius = math.clamp(T[tier].Range, 2, 34)
 		local center = CFrame.new(hrp.Position + Vector3.new(0, RING_Y, 0))
 		-- sumbu silinder adornment = Z, diputar supaya rebah di lantai
-		setRing(ringBase, center * CFrame.Angles(math.rad(90), 0, 0), math.clamp(CFG.Range, 2, 34))
+		local flat = CFrame.Angles(math.rad(90), 0, 0)
+		setRing(ringBase, center * flat, radius)
+		local vip = tier == "vip"
+		ringArc.Visible, ringArc2.Visible, ringGlow.Visible = vip, vip, vip
+		if vip then
+			ringT = (ringT + dt) % (math.pi * 20)
+			local spin = ringT * 1.6
+			setRing(ringArc, center * CFrame.Angles(0, spin, 0) * flat, radius + 0.02, 0.22)
+			setRing(ringArc2, center * CFrame.Angles(0, spin + math.pi, 0) * flat, radius + 0.02, 0.22)
+			setRing(ringGlow, center * flat, radius - 0.15, 0.7)
+			ringGlow.Transparency = 0.83 + 0.07 * math.sin(ringT * 2.4)
+		end
 	end
 
-	track(RunService.RenderStepped:Connect(function()
+	track(RunService.RenderStepped:Connect(function(dt)
 		if not API.Alive then return end
-		local ok, err = pcall(updateRingVisual)
+		local ok, err = pcall(updateRingVisual, dt or 0.016)
 		if not ok then
 			DBG.LastErr = "ring: " .. tostring(err)
 			pcall(hideRing)
@@ -17858,11 +18059,27 @@ HanxAutoParry = (function()
 		API.FreeOn = (v == true)
 		API.Refresh()
 	end
-	function API.SetFreeRange(v) CFG.Range = math.clamp(tonumber(v) or 9, 1, 30) end
-	function API.SetFreeTiming(ms) CFG.TimingMs = math.clamp(tonumber(ms) or 0, 0, 400) end
-	function API.SetRing(v) API.RingOn = (v == true); if not API.RingOn then pcall(hideRing) end end
-	function API.SetRangeAuto(v) CFG.RangeAuto = (v == true) end
-	function API.SetTimingAuto(v) CFG.TimingAuto = (v == true) end
+	function API.SetVip(v)
+		if v == true and not isVipUnlocked() then
+			API.VipOn = false
+			API.Refresh()
+			return
+		end
+		API.VipOn = (v == true)
+		API.Refresh()
+	end
+	function API.SetFreeRange(v) T.free.Range = math.clamp(tonumber(v) or 9, 1, 30) end
+	function API.SetFreeTiming(ms) T.free.TimingMs = math.clamp(tonumber(ms) or 150, 0, 400) end
+	function API.SetRing(v) API.RingOn = (v == true) end
+	function API.SetFreeRangeAuto(v) T.free.RangeAuto = (v == true) end
+	function API.SetFreeTimingAuto(v) T.free.TimingAuto = (v == true) end
+	function API.SetVipRangeAuto(v) T.vip.RangeAuto = (v == true) end
+	function API.SetVipTimingAuto(v) T.vip.TimingAuto = (v == true) end
+	function API.SetVipMode(m) if VIP_MODES[m] then T.vip.Mode = m end end
+	function API.SetVipRange(v) T.vip.Range = math.clamp(tonumber(v) or 5, 1, 30) end
+	function API.SetVipTiming(ms) T.vip.TimingMs = math.clamp(tonumber(ms) or 150, 0, 400) end
+	function API.SetVipHitbox(v) T.vip.Hitbox = (v == true); T.free.Hitbox = T.vip.Hitbox end
+	function API.SetVipPing(ms) T.vip.PingExtraMs = math.clamp(tonumber(ms) or 0, 0, 150) end
 	function API.GetClientCount()
 		return #cachedParryControllers
 	end
@@ -17870,7 +18087,16 @@ HanxAutoParry = (function()
 		return activeTier()
 	end
 	function API.GetFreeConfig()
-		return CFG.Range, CFG.TimingMs
+		return T.free.Range, T.free.TimingMs
+	end
+	function API.GetVipMode() return T.vip.Mode end
+	function API.NextVipMode()
+		local at = table.find(VIP_MODE_ORDER, T.vip.Mode) or 1
+		T.vip.Mode = VIP_MODE_ORDER[at % #VIP_MODE_ORDER + 1]
+		return T.vip.Mode
+	end
+	function API.GetVipConfig()
+		return T.vip.Range, T.vip.TimingMs, T.vip.Hitbox, T.vip.PingExtraMs
 	end
 	function API.GetDebug()
 		local pending = 0
@@ -22032,7 +22258,7 @@ local function buildSurvivor()
 	end
 	Callbacks["Survivor / AutoParryFreeRangeAuto"] = function(v)
 		FeatureState.AutoParryFreeRangeAuto = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetRangeAuto(FeatureState.AutoParryFreeRangeAuto) end
+		if HanxAutoParry then HanxAutoParry.SetFreeRangeAuto(FeatureState.AutoParryFreeRangeAuto) end
 	end
 	Callbacks["Survivor / AutoParryFreeTiming"] = function(v)
 		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(v) or 0, 0, 400)
@@ -22040,11 +22266,39 @@ local function buildSurvivor()
 	end
 	Callbacks["Survivor / AutoParryFreeTimingAuto"] = function(v)
 		FeatureState.AutoParryFreeTimingAuto = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetTimingAuto(FeatureState.AutoParryFreeTimingAuto) end
+		if HanxAutoParry then HanxAutoParry.SetFreeTimingAuto(FeatureState.AutoParryFreeTimingAuto) end
 	end
 	Callbacks["Survivor / AutoParryFree"] = function(v)
 		FeatureState.AutoParryFreeEnable = (v == true)
 		if HanxAutoParry then HanxAutoParry.SetFree(FeatureState.AutoParryFreeEnable) end
+	end
+	Callbacks["Survivor / AutoParryVip"] = function(v)
+		FeatureState.AutoParryVipEnable = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetVip(FeatureState.AutoParryVipEnable) end
+	end
+	Callbacks["Survivor / AutoParryVipRange"] = function(v)
+		FeatureState.AutoParryVipRange = safeClamp(tonumber(v) or 9, 1, 30)
+		if HanxAutoParry then HanxAutoParry.SetVipRange(FeatureState.AutoParryVipRange) end
+	end
+	Callbacks["Survivor / AutoParryVipRangeAuto"] = function(v)
+		FeatureState.AutoParryVipRangeAuto = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetVipRangeAuto(FeatureState.AutoParryVipRangeAuto) end
+	end
+	Callbacks["Survivor / AutoParryVipTiming"] = function(v)
+		FeatureState.AutoParryVipTiming = safeClamp(tonumber(v) or 0, 0, 400)
+		if HanxAutoParry then HanxAutoParry.SetVipTiming(FeatureState.AutoParryVipTiming) end
+	end
+	Callbacks["Survivor / AutoParryVipTimingAuto"] = function(v)
+		FeatureState.AutoParryVipTimingAuto = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetVipTimingAuto(FeatureState.AutoParryVipTimingAuto) end
+	end
+	Callbacks["Survivor / AutoParryVipHitbox"] = function(v)
+		FeatureState.AutoParryVipHitbox = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetVipHitbox(FeatureState.AutoParryVipHitbox) end
+	end
+	Callbacks["Survivor / AutoParryVipMode"] = function(v)
+		FeatureState.AutoParryVipMode = tostring(v or "Seimbang")
+		if HanxAutoParry then HanxAutoParry.SetVipMode(FeatureState.AutoParryVipMode) end
 	end
 	Callbacks["Survivor / AutoRun"] = function(v)
 		FeatureState.AutoRun = (v == true)
@@ -23956,6 +24210,40 @@ local function buildSurvivor()
 
 
 	-- UI Cards (semua default OFF, kolom kiri = FREE, kolom kanan = VIP)
+	local apVipSec = sectionCard(GUIRefs.RightColumn, "AUTO PARRY (VIP)")
+	addFeatureRow(apVipSec, {
+		Title = "Auto Parry (VIP)",
+		Subtitle = "Learned timing • hitbox detect • VIP only",
+		Icon = "shield",
+		Key = "Survivor / AutoParryVip",
+		Vip = true,
+		SyncKey = "AutoParryVipEnable",
+		GetState = function() return isVipUnlocked() and FeatureState.AutoParryVipEnable == true end,
+		OnToggle = function(v)
+			FeatureState.AutoParryVipEnable = (v == true)
+			if HanxAutoParry then HanxAutoParry.SetVip(FeatureState.AutoParryVipEnable) end
+		end,
+		Controls = {
+			{ Type = "slider", Label = "Parry Range", Min = 1, Max = 30, Default = 9, Suffix = " studs",
+			  Key = "Survivor / AutoParryVipRange", GetState = function() return FeatureState.AutoParryVipRange or 9 end },
+			{ Type = "toggle", Label = "Auto Range (Ping)", Default = true, Key = "Survivor / AutoParryVipRangeAuto",
+			  GetState = function() return FeatureState.AutoParryVipRangeAuto ~= false end },
+			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 0, Suffix = " ms",
+			  Key = "Survivor / AutoParryVipTiming", GetState = function() return FeatureState.AutoParryVipTiming or 0 end },
+			{ Type = "toggle", Label = "Auto Timing (Ping)", Default = true, Key = "Survivor / AutoParryVipTimingAuto",
+			  GetState = function() return FeatureState.AutoParryVipTimingAuto ~= false end },
+			{ Type = "toggle", Label = "Hitbox Detect", Default = false, Key = "Survivor / AutoParryVipHitbox",
+			  GetState = function() return FeatureState.AutoParryVipHitbox == true end },
+			{ Type = "choice", Label = "Mode", Default = "Seimbang", Key = "Survivor / AutoParryVipMode",
+			  Options = {
+				{ Label = "Aman", Value = "Aman" },
+				{ Label = "Seimbang", Value = "Seimbang" },
+				{ Label = "Agresif", Value = "Agresif" },
+			  },
+			  GetState = function() return FeatureState.AutoParryVipMode or "Seimbang" end },
+		},
+	})
+
 	local apFreeSec = sectionCard(GUIRefs.LeftColumn, "AUTO PARRY (FREE)")
 	addFeatureRow(apFreeSec, {
 		Title = "Auto Parry (Free)",
@@ -24429,7 +24717,7 @@ local function buildSurvivor()
 	local invisSecR = HanxBuildInvisCard(GUIRefs.RightColumn)
 
 	-- Baris berpasangan: FREE kiri, VIP kanan. Fitur tanpa pasangan ditaruh di baris terakhir.
-	addModuleRow({ apFreeSec }, {})
+	addModuleRow({ apFreeSec }, { apVipSec })
 	addModuleRow({ freeSec }, { vipSec })
 	addModuleRow({ autoDodgeCrouchSec }, { autoDodgeSpearSec })
 	addModuleRow({ antiSlowSec }, { vaultSec })
@@ -24586,6 +24874,7 @@ local function buildNavButton(page, idx, rowHeight)
 		end
 	end))
 	trackConn(navBtn.MouseButton1Click:Connect(function()
+		if GUIRefs.playNavClick then GUIRefs.playNavClick() end
 		selectPage(page)
 	end))
 end
@@ -25486,12 +25775,12 @@ end)()
 end)()
 
 ;(function()
-	-- salju pecah di titik yang dipencet (bukan geser). pakai pool biar gak bikin instance tiap tap.
+	-- salju kecil rapi jatuh dari titik yang dipencet. satu Heartbeat, tanpa Tween, tanpa instance baru tiap tap.
 	local screen = GUIRefs and GUIRefs.ScreenGui
 	local panel = GUIRefs and GUIRefs.Root
 	if not screen or not panel then return end
 	local UIS = game:GetService("UserInputService")
-	local TweenService = game:GetService("TweenService")
+	local RunService = game:GetService("RunService")
 
 	local layer = make("Frame", {
 		Name = "PressSnowLayer",
@@ -25502,8 +25791,8 @@ end)()
 		ZIndex = 200,
 	}, screen)
 
-	local POOL_SIZE = 16
-	local PER_TAP = 12
+	local POOL_SIZE = 30
+	local PER_TAP = 6
 	local pool = {}
 	for i = 1, POOL_SIZE do
 		local f = make("Frame", {
@@ -25512,6 +25801,7 @@ end)()
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			Size = UDim2.fromOffset(4, 4),
+			Visible = false,
 			Active = false,
 			ZIndex = 200,
 		}, layer)
@@ -25519,6 +25809,8 @@ end)()
 		pool[i] = f
 	end
 	local nextIdx = 1
+	local live = {}
+	local clock = 0
 
 	local function insidePanel(x, y)
 		if not panel.Parent or not panel.Visible or not screen.Enabled then return false end
@@ -25528,24 +25820,43 @@ end)()
 
 	local function burstAt(x, y)
 		local ox, oy = layer.AbsolutePosition.X, layer.AbsolutePosition.Y
-		for _ = 1, PER_TAP do
+		local bx, by = x - ox, y - oy
+		for i = 1, PER_TAP do
 			local f = pool[nextIdx]
 			nextIdx = nextIdx % POOL_SIZE + 1
-			local size = math.random(3, 6)
-			local startX = x - ox - size / 2
-			local startY = y - oy - size / 2
-			local ang = math.random() * math.pi * 2
-			local dist = 18 + math.random() * 34
-			local dur = 0.5 + math.random() * 0.4
+			local size = (i % 2 == 0) and 4 or 5
+			local spread = (i - 1) * (math.pi * 2 / PER_TAP)
+			live[f] = {
+				bx = bx + math.cos(spread) * 10 - size / 2,
+				by = by + math.sin(spread) * 6 - size / 2,
+				drift = math.cos(spread) * 4,
+				fall = 38 + i * 3,
+				sway = i * 1.3,
+				t = 0,
+				dur = 0.85,
+			}
 			f.Size = UDim2.fromOffset(size, size)
-			f.Position = UDim2.fromOffset(startX, startY)
-			f.BackgroundTransparency = 0.05
-			TweenService:Create(f, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
-				Position = UDim2.fromOffset(startX + math.cos(ang) * dist, startY + math.sin(ang) * dist + 8),
-				BackgroundTransparency = 1,
-			}):Play()
+			f.BackgroundTransparency = 0.1
+			f.Visible = true
 		end
 	end
+
+	RunService.Heartbeat:Connect(function(dt)
+		if next(live) == nil then return end
+		clock += dt
+		for f, p in pairs(live) do
+			p.t += dt
+			local k = p.t / p.dur
+			if k >= 1 then
+				f.Visible = false
+				live[f] = nil
+			else
+				local wobble = math.sin(clock * 4 + p.sway) * 2
+				f.Position = UDim2.fromOffset(p.bx + p.drift * k + wobble, p.by + p.fall * p.t)
+				f.BackgroundTransparency = 0.1 + 0.9 * (k * k)
+			end
+		end
+	end)
 
 	UIS.InputBegan:Connect(function(input)
 		local t = input.UserInputType
@@ -25554,6 +25865,26 @@ end)()
 		if not insidePanel(pos.X, pos.Y) then return end
 		pcall(burstAt, pos.X, pos.Y)
 	end)
+
+	-- bunyi klik hanya untuk tab sidebar. pool suara supaya spam klik tetap kedengeran.
+	local SOUND_POOL = 6
+	local clicks = {}
+	for i = 1, SOUND_POOL do
+		local s = Instance.new("Sound")
+		s.Name = "HanxNavClick"
+		s.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+		s.Volume = 1
+		s.Parent = screen
+		clicks[i] = s
+	end
+	local clickIdx = 1
+	GUIRefs.playNavClick = function()
+		pcall(function()
+			local s = clicks[clickIdx]
+			clickIdx = clickIdx % SOUND_POOL + 1
+			s:Play()
+		end)
+	end
 end)()
 
 ;(function()
