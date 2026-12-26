@@ -10546,9 +10546,10 @@ track(RunService.RenderStepped:Connect(function(dt)
                 elseif line.Rotation >= 180 then
                     dirStep = -1
                 end
-                local edgeOff = math.max(SC_HALF - 2.0, 1)
+                -- Lewatin dikit dari zona putih: target sedikit di luar batas zona perfect.
+                local edgeOff = SC_HALF + 1.5
                 local win = (gr + SC_CENTER + (dirStep >= 0 and -edgeOff or edgeOff)) % 360
-                local band = 2.6
+                local band = 3.0
                 local successN = math.abs(((lr - win + 180) % 360) - 180) <= band
                 if not successN and prev and dt and dt > 0 then
                     local step = ((lr - prev + 180) % 360) - 180
