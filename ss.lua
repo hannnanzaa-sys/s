@@ -156,80 +156,279 @@ end
 purgeOldGui()
 end
 
--- [SPLASH] Notifikasi loading modern (bukan layar penuh), hilang sendiri saat menu siap.
+-- [SPLASH] Loading screen modern sebelum GUI hub muncul.
 local HanxSplashGui
+local HanxSplashCloseApi = nil
 pcall(function()
 	if not GUIParent then return end
 	local sg = Instance.new("ScreenGui")
 	sg.Name = "HanxHubSplash"
 	sg.IgnoreGuiInset = true
 	sg.ResetOnSpawn = false
-	sg.DisplayOrder = 999
+	sg.DisplayOrder = 1000
+
+	local bg = Instance.new("Frame")
+	bg.Size = UDim2.fromScale(1, 1)
+	bg.BackgroundColor3 = Color3.fromRGB(7, 9, 16)
+	bg.BackgroundTransparency = 0.06
+	bg.BorderSizePixel = 0
+	bg.Parent = sg
+	local bgGrad = Instance.new("UIGradient")
+	bgGrad.Rotation = 90
+	bgGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(8, 10, 18)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(12, 16, 28)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 20, 38)),
+	})
+	bgGrad.Parent = bg
+
 	local card = Instance.new("Frame")
-	card.Name = "Card"
-	card.AnchorPoint = Vector2.new(0.5, 0)
-	card.Position = UDim2.new(0.5, 0, 0, 22)
-	card.Size = UDim2.fromOffset(300, 62)
-	card.BackgroundColor3 = Color3.fromRGB(11, 7, 22)
-	card.BackgroundTransparency = 0.08
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.5)
+	card.Size = UDim2.new(0.86, 0, 0, 164)
+	card.BackgroundColor3 = Color3.fromRGB(17, 20, 31)
+	card.BackgroundTransparency = 0.04
 	card.BorderSizePixel = 0
+	card.ClipsDescendants = true
 	card.Parent = sg
-	local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 16); cc.Parent = card
-	local st = Instance.new("UIStroke"); st.Color = Color3.fromRGB(112, 102, 176); st.Thickness = 1; st.Transparency = 0.55; st.Parent = card
-	local bar = Instance.new("Frame")
-	bar.Name = "Accent"
-	bar.Position = UDim2.new(0, 14, 0, 14)
-	bar.Size = UDim2.fromOffset(4, 34)
-	bar.BackgroundColor3 = Color3.fromRGB(132, 120, 196)
-	bar.BorderSizePixel = 0
-	bar.Parent = card
-	local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(1, 0); bc.Parent = bar
-	local grad = Instance.new("UIGradient"); grad.Rotation = 90; grad.Color = ColorSequence.new(Color3.fromRGB(150, 138, 206), Color3.fromRGB(196, 178, 132)); grad.Parent = bar
+	local cardLim = Instance.new("UISizeConstraint")
+	cardLim.MaxSize = Vector2.new(360, 164)
+	cardLim.MinSize = Vector2.new(250, 164)
+	cardLim.Parent = card
+	local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 22); cc.Parent = card
+	local st = Instance.new("UIStroke")
+	st.Color = Color3.fromRGB(110, 235, 195)
+	st.Thickness = 1.4
+	st.Transparency = 0.25
+	st.Parent = card
+	local stGrad = Instance.new("UIGradient")
+	stGrad.Rotation = 35
+	stGrad.Color = ColorSequence.new(Color3.fromRGB(90, 240, 195), Color3.fromRGB(95, 155, 255))
+	stGrad.Parent = st
+
+	-- Kilau tipis di bagian atas kartu.
+	local topGlow = Instance.new("Frame")
+	topGlow.Size = UDim2.new(1, -52, 0, 1)
+	topGlow.Position = UDim2.new(0, 26, 0, 0)
+	topGlow.BackgroundColor3 = Color3.fromRGB(180, 255, 230)
+	topGlow.BackgroundTransparency = 0.55
+	topGlow.BorderSizePixel = 0
+	topGlow.Parent = card
+	local tg = Instance.new("UIGradient")
+	tg.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(17, 20, 31)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(190, 255, 235)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(17, 20, 31)),
+	})
+	tg.Parent = topGlow
+
+	local logo = Instance.new("Frame")
+	logo.Size = UDim2.fromOffset(54, 54)
+	logo.Position = UDim2.new(0, 20, 0, 20)
+	logo.BackgroundColor3 = Color3.fromRGB(23, 27, 42)
+	logo.BorderSizePixel = 0
+	logo.Parent = card
+	local lc = Instance.new("UICorner"); lc.CornerRadius = UDim.new(0, 15); lc.Parent = logo
+	local lg = Instance.new("UIGradient")
+	lg.Rotation = 45
+	lg.Color = ColorSequence.new(Color3.fromRGB(30, 58, 60), Color3.fromRGB(36, 42, 78))
+	lg.Parent = logo
+	local ls = Instance.new("UIStroke")
+	ls.Color = Color3.fromRGB(104, 225, 190)
+	ls.Thickness = 1
+	ls.Transparency = 0.55
+	ls.Parent = logo
+
+	local btxt = Instance.new("ImageLabel")
+	btxt.Size = UDim2.fromScale(1, 1)
+	btxt.BackgroundTransparency = 1
+	btxt.Image = HANX_ASSETS.logo_id
+	btxt.ImageColor3 = Color3.fromRGB(255, 255, 255)
+	btxt.ScaleType = Enum.ScaleType.Fit
+	btxt.Parent = logo
+	local bpad = Instance.new("UIPadding")
+	bpad.PaddingTop = UDim.new(0, 8); bpad.PaddingBottom = UDim.new(0, 8)
+	bpad.PaddingLeft = UDim.new(0, 8); bpad.PaddingRight = UDim.new(0, 8)
+	bpad.Parent = logo
+
 	local lb = Instance.new("TextLabel")
-	lb.Position = UDim2.new(0, 30, 0, 11)
-	lb.Size = UDim2.new(1, -44, 0, 20)
+	lb.Position = UDim2.new(0, 88, 0, 22)
+	lb.Size = UDim2.new(1, -108, 0, 26)
 	lb.BackgroundTransparency = 1
-	lb.Font = Enum.Font.GothamBold
-	lb.TextSize = 15
+	lb.Font = Enum.Font.GothamBlack
+	lb.TextSize = 21
 	lb.TextXAlignment = Enum.TextXAlignment.Left
-	lb.TextColor3 = Color3.fromRGB(245, 240, 255)
+	lb.TextColor3 = Color3.fromRGB(255, 255, 255)
 	lb.Text = "HANX HUB"
 	lb.Parent = card
+	local lbg = Instance.new("UIGradient")
+	lbg.Color = ColorSequence.new(Color3.fromRGB(240, 255, 250), Color3.fromRGB(140, 230, 255))
+	lbg.Parent = lb
+
 	local sub = Instance.new("TextLabel")
-	sub.Position = UDim2.new(0, 30, 0, 31)
-	sub.Size = UDim2.new(1, -44, 0, 16)
+	sub.Position = UDim2.new(0, 89, 0, 48)
+	sub.Size = UDim2.new(1, -108, 0, 16)
 	sub.BackgroundTransparency = 1
-	sub.Font = Enum.Font.Gotham
-	sub.TextSize = 12
+	sub.Font = Enum.Font.GothamMedium
+	sub.TextSize = 11
 	sub.TextXAlignment = Enum.TextXAlignment.Left
-	sub.TextColor3 = Color3.fromRGB(168, 152, 208)
-	sub.Text = "Loading..."
+	sub.TextColor3 = Color3.fromRGB(150, 162, 188)
+	sub.Text = "Welcome to Hanx Hub"
 	sub.Parent = card
+
+	local statusLbl = Instance.new("TextLabel")
+	statusLbl.Position = UDim2.new(0, 22, 0, 102)
+	statusLbl.Size = UDim2.new(1, -100, 0, 16)
+	statusLbl.BackgroundTransparency = 1
+	statusLbl.Font = Enum.Font.GothamMedium
+	statusLbl.TextSize = 11
+	statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+	statusLbl.TextColor3 = Color3.fromRGB(155, 168, 195)
+	statusLbl.Text = "Preparing interface"
+	statusLbl.Parent = card
+
+	local pct = Instance.new("TextLabel")
+	pct.Position = UDim2.new(1, -82, 0, 102)
+	pct.Size = UDim2.fromOffset(60, 16)
+	pct.BackgroundTransparency = 1
+	pct.Font = Enum.Font.GothamBold
+	pct.TextSize = 11
+	pct.TextXAlignment = Enum.TextXAlignment.Right
+	pct.TextColor3 = Color3.fromRGB(120, 240, 200)
+	pct.Text = "0%"
+	pct.Parent = card
+
 	local track = Instance.new("Frame")
-	track.Position = UDim2.new(0, 30, 1, -8)
-	track.Size = UDim2.new(1, -44, 0, 2)
-	track.BackgroundColor3 = Color3.fromRGB(40, 28, 70)
+	track.Position = UDim2.new(0, 22, 0, 126)
+	track.Size = UDim2.new(1, -44, 0, 10)
+	track.BackgroundColor3 = Color3.fromRGB(27, 32, 47)
 	track.BorderSizePixel = 0
+	track.ClipsDescendants = true
 	track.Parent = card
 	local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(1, 0); tc.Parent = track
+
 	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(0, 1)
-	fill.BackgroundColor3 = Color3.fromRGB(132, 120, 186)
+	fill.Size = UDim2.fromScale(0.04, 1)
+	fill.BackgroundColor3 = Color3.fromRGB(110, 240, 195)
 	fill.BorderSizePixel = 0
 	fill.Parent = track
 	local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(1, 0); fc.Parent = fill
-	local fg = Instance.new("UIGradient"); fg.Color = ColorSequence.new(Color3.fromRGB(132, 120, 196), Color3.fromRGB(196, 178, 132)); fg.Parent = fill
+	local fg = Instance.new("UIGradient")
+	fg.Color = ColorSequence.new(Color3.fromRGB(95, 240, 185), Color3.fromRGB(80, 155, 255))
+	fg.Parent = fill
+
+	local shine = Instance.new("Frame")
+	shine.Size = UDim2.new(0, 76, 1, 0)
+	shine.Position = UDim2.new(0, -90, 0, 0)
+	shine.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	shine.BackgroundTransparency = 0.2
+	shine.BorderSizePixel = 0
+	shine.Parent = fill
+	local shg = Instance.new("UIGradient")
+	shg.Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(255, 255, 255))
+	shg.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.5, 0.25),
+		NumberSequenceKeypoint.new(1, 1),
+	})
+	shg.Parent = shine
+
 	sg.Parent = GUIParent
 	HanxSplashGui = sg
+
+	-- Animasi masuk kartu: fade + naik halus.
+	pcall(function()
+		card.BackgroundTransparency = 1
+		st.Transparency = 1
+		card.Position = UDim2.fromScale(0.5, 0.54)
+		TweenService:Create(card, TweenInfo.new(0.4, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out), {
+			BackgroundTransparency = 0.04,
+			Position = UDim2.fromScale(0.5, 0.5),
+		}):Play()
+		TweenService:Create(st, TweenInfo.new(0.4), { Transparency = 0.25 }):Play()
+	end)
+
+	local closed = false
+	local function closeSplash()
+		if closed then return end
+		closed = true
+		if not sg or not sg.Parent then return end
+		pcall(function()
+			TweenService:Create(bg, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1 }):Play()
+			TweenService:Create(card, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 1, Position = UDim2.fromScale(0.5, 0.46) }):Play()
+			TweenService:Create(st, TweenInfo.new(0.35), { Transparency = 1 }):Play()
+			TweenService:Create(lb, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+			TweenService:Create(sub, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+			TweenService:Create(statusLbl, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+			TweenService:Create(pct, TweenInfo.new(0.3), { TextTransparency = 1 }):Play()
+			TweenService:Create(btxt, TweenInfo.new(0.3), { ImageTransparency = 1 }):Play()
+			TweenService:Create(logo, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+			TweenService:Create(ls, TweenInfo.new(0.3), { Transparency = 1 }):Play()
+			TweenService:Create(track, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+			TweenService:Create(fill, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+			TweenService:Create(topGlow, TweenInfo.new(0.3), { BackgroundTransparency = 1 }):Play()
+		end)
+		task.delay(0.45, function()
+			if HanxSplashGui == sg then HanxSplashGui = nil end
+			pcall(function() sg:Destroy() end)
+		end)
+	end
+	HanxSplashCloseApi = closeSplash
+
+	-- Progress halus per frame (bukan per langkah) sampai 100% dalam ~1.8 detik.
 	task.spawn(function()
-		local dots = 0
-		while sg.Parent do
-			dots = (dots % 3) + 1
-			sub.Text = "Loading" .. string.rep(".", dots)
-			TweenService:Create(fill, TweenInfo.new(1.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = UDim2.fromScale(1, 1) }):Play()
-			task.wait(1.2)
-			if not sg.Parent then break end
-			fill.Size = UDim2.fromScale(0, 1)
+		local startT = os.clock()
+		local dur = 1.8
+		local lastPct = -1
+		local lastStage = ""
+		while not closed and sg.Parent do
+			local t = math.clamp((os.clock() - startT) / dur, 0, 1)
+			local eased = 1 - (1 - t) ^ 3
+			fill.Size = UDim2.fromScale(math.max(0.03, eased), 1)
+			local pv = math.floor(eased * 100)
+			if pv ~= lastPct then
+				lastPct = pv
+				pct.Text = pv .. "%"
+			end
+			local stage = "Preparing interface"
+			if t >= 0.42 and t < 0.8 then stage = "Building menu"
+			elseif t >= 0.8 and t < 1 then stage = "Almost ready" end
+			if stage ~= lastStage then
+				lastStage = stage
+				statusLbl.Text = stage
+			end
+			if t >= 1 then break end
+			RunService.RenderStepped:Wait()
+		end
+		if not closed and sg.Parent then
+			fill.Size = UDim2.fromScale(1, 1)
+			pct.Text = "100%"
+			statusLbl.Text = "Ready!"
+		end
+	end)
+	-- Shine lembut bergerak di dalam bar.
+	task.spawn(function()
+		while not closed and sg.Parent do
+			shine.Position = UDim2.new(0, -90, 0, 0)
+			local tw = TweenService:Create(shine, TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Position = UDim2.new(1, 10, 0, 0) })
+			tw:Play()
+			tw.Completed:Wait()
+			if closed then break end
+			task.wait(0.2)
+		end
+	end)
+	-- Denyut halus pada garis tepi kartu.
+	task.spawn(function()
+		while not closed and sg.Parent do
+			pcall(function()
+				TweenService:Create(st, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Transparency = 0.55 }):Play()
+			end)
+			task.wait(0.9)
+			if closed then break end
+			pcall(function()
+				TweenService:Create(st, TweenInfo.new(0.9, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Transparency = 0.2 }):Play()
+			end)
+			task.wait(0.9)
 		end
 	end)
 end)
@@ -7509,6 +7708,9 @@ end
 local skipCamBound = false
 local skipSpawnedAt = nil
 local skipBindName = "HanxSkipCamera"
+local skipTransUntil = 0
+local skipLastPos = nil
+local skipHadChar = false
 
 local function skipCameraStep()
 	if unloaded or not FeatureState.SkipLoading then return end
@@ -7519,11 +7721,28 @@ local function skipCameraStep()
 	local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head"))
 	if not hum then
 		skipSpawnedAt = nil
+		skipLastPos = nil
+		skipHadChar = false
 		return
 	end
 	local now = os.clock()
 	if not skipSpawnedAt then skipSpawnedAt = now end
-	-- 8 detik pertama setelah karakter muncul, kamera dipegang penuh
+	-- Karakter baru spawn -> anggap sedang transisi masuk map.
+	if not skipHadChar then
+		skipHadChar = true
+		skipTransUntil = now + 8
+	end
+	if root then
+		local pos = root.Position
+		-- Teleport jauh (lobby -> map / antar map) = animasi transisi mulai lagi.
+		if skipLastPos and (pos - skipLastPos).Magnitude > 60 then
+			skipSpawnedAt = now
+			skipTransUntil = now + 8
+			pcall(skipDisableIntroScripts)
+		end
+		skipLastPos = pos
+	end
+	-- 8 detik pertama setelah spawn/teleport, kamera dipegang penuh supaya animasi kamera game tidak jalan.
 	if root and (now - skipSpawnedAt) < 8 then
 		cam.CameraType = Enum.CameraType.Scriptable
 		local look = root.Position + Vector3.new(0, 1.2, 0)
@@ -7677,7 +7896,7 @@ local function skipTickOnce()
 	if not pg then return end
 	local charNow = LP.Character
 	local humNow = charNow and charNow:FindFirstChildOfClass("Humanoid")
-	local introTime = (humNow == nil)
+	local introTime = (humNow == nil) or (os.clock() < skipTransUntil)
 	skipHideIntroGuis(pg, introTime)
 	if not introTime then
 		skipRestoreIntroGuis()
@@ -10546,10 +10765,10 @@ track(RunService.RenderStepped:Connect(function(dt)
                 elseif line.Rotation >= 180 then
                     dirStep = -1
                 end
-                -- Lewatin dikit dari zona putih: target sedikit di luar batas zona perfect.
-                local edgeOff = SC_HALF + 1.5
-                local win = (gr + SC_CENTER + (dirStep >= 0 and -edgeOff or edgeOff)) % 360
-                local band = 3.0
+                -- Perfect mencet di tengah zona putih. Normal mencet SETELAH lewat zona putih dikit.
+                local edgeOff = SC_HALF + 0.2
+                local win = (gr + SC_CENTER + (dirStep >= 0 and edgeOff or -edgeOff)) % 360
+                local band = 2.0
                 local successN = math.abs(((lr - win + 180) % 360) - 180) <= band
                 if not successN and prev and dt and dt > 0 then
                     local step = ((lr - prev + 180) % 360) - 180
@@ -24429,8 +24648,7 @@ end))
 -- Ikon diunduh setelah GUI tampil, jadi layar tidak menunggu unduhan.
 task.spawn(function()
 	-- Pastikan GUI tetap tampil walau ada bagian inisialisasi yang error.
-	if GUIRefs.ScreenGui and not GUIRefs.ScreenGui.Enabled then GUIRefs.ScreenGui.Enabled = true end
-	if HanxSplashGui then pcall(function() HanxSplashGui:Destroy() end); HanxSplashGui = nil end
+	-- GUI dibuka lewat alur loading di bawah, splash ditutup di sana.
 	task.wait(3) -- beri napas dulu: game selesai load sebelum unduh ikon
 	loadLucideLibrary()
 	refreshAllIcons()
@@ -24442,9 +24660,17 @@ end)
 lockRootInsideScreen()
 lockFloatInsideScreen()
 selectPage(GUIRefs.Pages[1])
--- GUI baru ditampilkan setelah halaman pertama siap, baru splash loading ditutup.
-if GUIRefs.ScreenGui then GUIRefs.ScreenGui.Enabled = true end
-if HanxSplashGui then pcall(function() HanxSplashGui:Destroy() end); HanxSplashGui = nil end
+-- GUI hub tetap tersembunyi selama loading screen jalan, lalu splash fade out dan GUI muncul.
+if GUIRefs.ScreenGui then GUIRefs.ScreenGui.Enabled = false end
+task.spawn(function()
+	task.wait(2.0)
+	if unloaded then
+		if HanxSplashCloseApi then pcall(HanxSplashCloseApi) end
+		return
+	end
+	if GUIRefs.ScreenGui then GUIRefs.ScreenGui.Enabled = true end
+	if HanxSplashCloseApi then pcall(HanxSplashCloseApi) end
+end)
 
 local autoLoadSlot
 GUIRefs.autoLoadOn, autoLoadSlot = ConfigManager.ReadAutoLoadState()
@@ -24479,6 +24705,253 @@ task.spawn(function()
 	runAutoActivate()
 end)
 tickVipState()
+
+-- ===== [WELCOME TOAST] Notifikasi modern saat hub dibuka (tidak menutup layar) =====
+local function showWelcomeToast(isVip)
+	if unloaded then return end
+	local pg = LP:FindFirstChildOfClass("PlayerGui")
+	if not pg then return end
+	local old = pg:FindFirstChild("HanxWelcomeToast")
+	if old then pcall(function() old:Destroy() end) end
+
+	local TweenService = game:GetService("TweenService")
+	local cam = workspace.CurrentCamera
+	local vps = cam and cam.ViewportSize or Vector2.new(360, 640)
+	local toastW = math.clamp(math.floor(vps.X * 0.92), 270, 380)
+	local toastH = 66
+
+	local accent1 = isVip and Color3.fromRGB(95, 240, 190) or Color3.fromRGB(255, 195, 95)
+	local accent2 = isVip and Color3.fromRGB(95, 165, 255) or Color3.fromRGB(255, 135, 95)
+
+	local sg = Instance.new("ScreenGui")
+	sg.Name = "HanxWelcomeToast"
+	sg.ResetOnSpawn = false
+	sg.DisplayOrder = 999
+	sg.IgnoreGuiInset = true
+	sg.Parent = pg
+
+	local holder = Instance.new("Frame")
+	holder.Size = UDim2.fromOffset(toastW, toastH)
+	holder.Position = UDim2.new(0.5, 0, 0, -toastH - 14)
+	holder.AnchorPoint = Vector2.new(0.5, 0)
+	holder.BackgroundTransparency = 1
+	holder.Parent = sg
+
+	local card = Instance.new("Frame")
+	card.Size = UDim2.fromScale(1, 1)
+	card.BackgroundColor3 = Color3.fromRGB(16, 19, 29)
+	card.BackgroundTransparency = 0.04
+	card.BorderSizePixel = 0
+	card.ClipsDescendants = true
+	card.Parent = holder
+	local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(0, 18); cc.Parent = card
+	local cs = Instance.new("UIStroke")
+	cs.Color = accent1
+	cs.Thickness = 1.4
+	cs.Transparency = 0.2
+	cs.Parent = card
+	local csg = Instance.new("UIGradient")
+	csg.Rotation = 25
+	csg.Color = ColorSequence.new(accent1, accent2)
+	csg.Parent = cs
+
+	local glow = Instance.new("Frame")
+	glow.Size = UDim2.new(0, 5, 1, -22)
+	glow.Position = UDim2.new(0, 10, 0, 11)
+	glow.BorderSizePixel = 0
+	glow.BackgroundColor3 = accent1
+	glow.Parent = card
+	local gr = Instance.new("UICorner"); gr.CornerRadius = UDim.new(1, 0); gr.Parent = glow
+	local gg2 = Instance.new("UIGradient")
+	gg2.Rotation = 90
+	gg2.Color = ColorSequence.new(accent1, accent2)
+	gg2.Parent = glow
+
+	local badge = Instance.new("Frame")
+	badge.Size = UDim2.fromOffset(42, 42)
+	badge.Position = UDim2.new(0, 26, 0.5, -21)
+	badge.BackgroundColor3 = Color3.fromRGB(24, 28, 44)
+	badge.BorderSizePixel = 0
+	badge.Parent = card
+	local bc = Instance.new("UICorner"); bc.CornerRadius = UDim.new(0, 13); bc.Parent = badge
+	local bgd = Instance.new("UIGradient")
+	bgd.Rotation = 45
+	bgd.Color = isVip and ColorSequence.new(Color3.fromRGB(28, 62, 62), Color3.fromRGB(36, 46, 86))
+		or ColorSequence.new(Color3.fromRGB(64, 48, 30), Color3.fromRGB(70, 36, 34))
+	bgd.Parent = badge
+	local bs = Instance.new("UIStroke")
+	bs.Color = accent1
+	bs.Thickness = 1
+	bs.Transparency = 0.55
+	bs.Parent = badge
+
+	local badgeTxt = Instance.new("ImageLabel")
+	badgeTxt.Size = UDim2.fromScale(1, 1)
+	badgeTxt.BackgroundTransparency = 1
+	badgeTxt.Image = HANX_ASSETS.logo_id
+	badgeTxt.ImageColor3 = Color3.fromRGB(255, 255, 255)
+	badgeTxt.ScaleType = Enum.ScaleType.Fit
+	badgeTxt.Parent = badge
+	local bpad2 = Instance.new("UIPadding")
+	bpad2.PaddingTop = UDim.new(0, 7); bpad2.PaddingBottom = UDim.new(0, 7)
+	bpad2.PaddingLeft = UDim.new(0, 7); bpad2.PaddingRight = UDim.new(0, 7)
+	bpad2.Parent = badge
+
+	local title = Instance.new("TextLabel")
+	title.Position = UDim2.fromOffset(78, 11)
+	title.Size = UDim2.new(1, -170, 0, 22)
+	title.BackgroundTransparency = 1
+	title.Text = isVip and "Welcome back, VIP!" or "Get VIP Access"
+	title.Font = Enum.Font.GothamBlack
+	title.TextSize = 15
+	title.TextColor3 = Color3.fromRGB(244, 248, 255)
+	title.TextXAlignment = Enum.TextXAlignment.Left
+	title.TextTruncate = Enum.TextTruncate.AtEnd
+	title.Parent = card
+
+	local sub = Instance.new("TextLabel")
+	sub.Position = UDim2.fromOffset(78, 35)
+	sub.Size = UDim2.new(1, -170, 0, 20)
+	sub.BackgroundTransparency = 1
+	sub.Text = isVip
+		and ("Hi " .. LocalPlayer.DisplayName .. " • all VIP features are active")
+		or "Key not active yet • get it on the official site"
+	sub.Font = Enum.Font.GothamMedium
+	sub.TextSize = 11
+	sub.TextColor3 = Color3.fromRGB(155, 168, 195)
+	sub.TextWrapped = true
+	sub.TextXAlignment = Enum.TextXAlignment.Left
+	sub.Parent = card
+
+	local btn = Instance.new("TextButton")
+	btn.Size = UDim2.fromOffset(78, 34)
+	btn.Position = UDim2.new(1, -92, 0.5, -17)
+	btn.BackgroundColor3 = accent1
+	btn.BorderSizePixel = 0
+	btn.Text = isVip and "OK" or "Copy Link"
+	btn.Font = Enum.Font.GothamBold
+	btn.TextSize = 11
+	btn.TextColor3 = isVip and Color3.fromRGB(8, 24, 20) or Color3.fromRGB(30, 18, 6)
+	btn.Parent = card
+	local btnc = Instance.new("UICorner"); btnc.CornerRadius = UDim.new(1, 0); btnc.Parent = btn
+
+	local dismissed = false
+	local shimmer = Instance.new("Frame")
+	shimmer.Size = UDim2.new(0, 64, 0, 2)
+	shimmer.Position = UDim2.new(0, -80, 0, 0)
+	shimmer.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	shimmer.BackgroundTransparency = 0.35
+	shimmer.BorderSizePixel = 0
+	shimmer.Parent = card
+	task.spawn(function()
+		while not dismissed and card and card.Parent do
+			shimmer.Position = UDim2.new(0, -80, 0, 0)
+			local tw = TweenService:Create(shimmer, TweenInfo.new(1.2, Enum.EasingStyle.Linear), { Position = UDim2.new(1, 20, 0, 0) })
+			tw:Play()
+			tw.Completed:Wait()
+			task.wait(0.45)
+		end
+	end)
+
+	local function dismiss()
+		if dismissed then return end
+		dismissed = true
+		pcall(function()
+			TweenService:Create(holder, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = UDim2.new(0.5, 0, 0, -toastH - 18),
+			}):Play()
+		end)
+		task.delay(0.3, function()
+			if sg and sg.Parent then pcall(function() sg:Destroy() end) end
+		end)
+	end
+
+	btn.MouseButton1Click:Connect(function()
+		if not isVip then
+			pcall(function()
+				if setclipboard then setclipboard(HANX_ENDPOINTS.website) end
+			end)
+			btn.Text = "Copied"
+			task.delay(1.2, dismiss)
+		else
+			dismiss()
+		end
+	end)
+
+	-- Animasi masuk real-time: slide + fade dengan easing lembut, teks menyusul.
+	card.BackgroundTransparency = 1
+	cs.Transparency = 1
+	title.TextTransparency = 1
+	sub.TextTransparency = 1
+	badgeTxt.ImageTransparency = 1
+	btn.TextTransparency = 1
+	glow.BackgroundTransparency = 1
+	badge.BackgroundTransparency = 1
+	holder.Position = UDim2.new(0.5, 0, 0, -toastH - 10)
+	pcall(function()
+		TweenService:Create(holder, TweenInfo.new(0.5, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+			Position = UDim2.new(0.5, 0, 0, 14),
+		}):Play()
+		TweenService:Create(card, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0.04 }):Play()
+		TweenService:Create(cs, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Transparency = 0.2 }):Play()
+		TweenService:Create(glow, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0 }):Play()
+		TweenService:Create(badge, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { BackgroundTransparency = 0 }):Play()
+	end)
+	task.delay(0.06, function()
+		if dismissed then return end
+		pcall(function()
+			TweenService:Create(badgeTxt, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { ImageTransparency = 0 }):Play()
+		end)
+	end)
+	task.delay(0.1, function()
+		if dismissed then return end
+		pcall(function()
+			TweenService:Create(title, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextTransparency = 0 }):Play()
+		end)
+	end)
+	task.delay(0.16, function()
+		if dismissed then return end
+		pcall(function()
+			TweenService:Create(sub, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextTransparency = 0 }):Play()
+		end)
+	end)
+	task.delay(0.22, function()
+		if dismissed then return end
+		pcall(function()
+			TweenService:Create(btn, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { TextTransparency = 0 }):Play()
+		end)
+	end)
+	-- Denyut halus pada garis tepi dan garis aksen.
+	task.spawn(function()
+		while not dismissed and card and card.Parent do
+			pcall(function()
+				TweenService:Create(cs, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Transparency = 0.5 }):Play()
+				TweenService:Create(glow, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { BackgroundTransparency = 0.3 }):Play()
+			end)
+			task.wait(1.2)
+			if dismissed then break end
+			pcall(function()
+				TweenService:Create(cs, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { Transparency = 0.2 }):Play()
+				TweenService:Create(glow, TweenInfo.new(1.2, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut), { BackgroundTransparency = 0 }):Play()
+			end)
+			task.wait(1.2)
+		end
+	end)
+	task.delay(isVip and 6 or 9, dismiss)
+end
+
+-- Tunggu loading screen selesai + cek VIP (auto-activate), lalu tampilkan notifikasi.
+task.delay(2.6, function()
+	if unloaded then return end
+	if State.IsVip == true then
+		showWelcomeToast(true)
+	else
+		task.delay(2.0, function()
+			if unloaded then return end
+			showWelcomeToast(State.IsVip == true)
+		end)
+	end
+end)
 
 GUIRefs.lastStatsUpdate = 0
 GUIRefs.frameCount = 0
