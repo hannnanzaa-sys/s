@@ -16702,7 +16702,7 @@ HanxAutoParry = (function()
 	end
 
 	local API = {
-		FreeOn = true,
+		FreeOn = false,
 		RingOn = true,
 		Enabled = false,
 		Alive = true,
@@ -21932,6 +21932,10 @@ local function buildSurvivor()
 		FeatureState.AutoParryFreeTimingAuto = (v == true)
 		if HanxAutoParry then HanxAutoParry.SetTimingAuto(FeatureState.AutoParryFreeTimingAuto) end
 	end
+	Callbacks["Survivor / AutoParryFree"] = function(v)
+		FeatureState.AutoParryFreeEnable = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetFree(FeatureState.AutoParryFreeEnable) end
+	end
 	Callbacks["Survivor / AutoRun"] = function(v)
 		FeatureState.AutoRun = (v == true)
 		if HanxAutoRun then HanxAutoRun.Set(FeatureState.AutoRun) end
@@ -23845,12 +23849,16 @@ local function buildSurvivor()
 	local apFreeSec = sectionCard(GUIRefs.LeftColumn, "AUTO PARRY (FREE)")
 	addFeatureRow(apFreeSec, {
 		Title = "Auto Parry (Free)",
-		Subtitle = "Auto parry when killer attacks • always on",
+		Subtitle = "Auto parry when killer attacks • animation scanner",
 		Icon = "shield",
 		Key = "Survivor / AutoParryFree",
 		Vip = false,
-		AlwaysOn = true,
-		GetState = function() return true end,
+		SyncKey = "AutoParryFreeEnable",
+		GetState = function() return FeatureState.AutoParryFreeEnable == true end,
+		OnToggle = function(v)
+			FeatureState.AutoParryFreeEnable = (v == true)
+			if HanxAutoParry then HanxAutoParry.SetFree(FeatureState.AutoParryFreeEnable) end
+		end,
 		Controls = {
 			{ Type = "toggle", Label = "Ring Visual", Default = true, Key = "Survivor / AutoParryFreeRing",
 			  GetState = function() return FeatureState.AutoParryFreeRing ~= false end },
@@ -25333,4 +25341,195 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 		end
 	end
 end))
+end)()
+
+;(function()
+	-- garland lampu natal di atas panel. visual doang.
+	local root = GUIRefs and GUIRefs.Root
+	if not root then return end
+	local layer = make("Frame", {
+		Name = "XmasLayer",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		Active = false,
+		ClipsDescendants = true,
+		ZIndex = 50,
+	}, root)
+	local bulbColors = { Color3.fromRGB(205, 55, 65), Color3.fromRGB(55, 165, 95), Color3.fromRGB(240, 190, 80) }
+	for i = 1, 14 do
+		local bulb = make("Frame", {
+			Name = "Bulb",
+			BackgroundColor3 = bulbColors[((i - 1) % #bulbColors) + 1],
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(7, 7),
+			Position = UDim2.new(i / 15, -3, 0, 3),
+			Active = false,
+			ZIndex = 51,
+		}, layer)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, bulb)
+	end
+end)()
+
+;(function()
+	-- salju pecah di titik yang dipencet (bukan geser, bukan pindah tab). visual doang.
+	local screen = GUIRefs and GUIRefs.ScreenGui
+	local panel = GUIRefs and GUIRefs.Root
+	if not screen or not panel then return end
+	local UIS = game:GetService("UserInputService")
+	local TweenService = game:GetService("TweenService")
+
+	local layer = make("Frame", {
+		Name = "PressSnowLayer",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		Active = false,
+		ZIndex = 200,
+	}, screen)
+
+	local function insidePanel(x, y)
+		if not panel.Parent then return false end
+		local p, s = panel.AbsolutePosition, panel.AbsoluteSize
+		return x >= p.X and x <= p.X + s.X and y >= p.Y and y <= p.Y + s.Y
+	end
+
+	local function burstAt(x, y)
+		local ox, oy = layer.AbsolutePosition.X, layer.AbsolutePosition.Y
+		for _ = 1, 14 do
+			local size = math.random(3, 6)
+			local startX = x - ox - size / 2
+			local startY = y - oy - size / 2
+			local f = make("Frame", {
+				Name = "Flake",
+				BackgroundColor3 = Color3.fromRGB(245, 250, 255),
+				BackgroundTransparency = 0.05,
+				BorderSizePixel = 0,
+				Size = UDim2.fromOffset(size, size),
+				Position = UDim2.fromOffset(startX, startY),
+				Active = false,
+				ZIndex = 200,
+			}, layer)
+			make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
+			local ang = math.random() * math.pi * 2
+			local dist = 18 + math.random() * 34
+			local dur = 0.5 + math.random() * 0.4
+			local target = UDim2.fromOffset(startX + math.cos(ang) * dist, startY + math.sin(ang) * dist + 8)
+			pcall(function()
+				TweenService:Create(f, TweenInfo.new(dur, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+					Position = target,
+					BackgroundTransparency = 1,
+				}):Play()
+			end)
+			task.delay(dur + 0.05, function()
+				if f.Parent then pcall(function() f:Destroy() end) end
+			end)
+		end
+	end
+
+	UIS.InputBegan:Connect(function(input)
+		local t = input.UserInputType
+		if t ~= Enum.UserInputType.MouseButton1 and t ~= Enum.UserInputType.Touch then return end
+		local pos = input.Position
+		if not insidePanel(pos.X, pos.Y) then return end
+		pcall(burstAt, pos.X, pos.Y)
+	end)
+end)()
+
+;(function()
+	-- salju turun pelan di panel + garland berkedip + pohon emoji nempel di luar panel. visual doang.
+	local root = GUIRefs and GUIRefs.Root
+	local screen = GUIRefs and GUIRefs.ScreenGui
+	if not root or not screen then return end
+	local TweenService = game:GetService("TweenService")
+	local RunService = game:GetService("RunService")
+
+	local snowLayer = make("Frame", {
+		Name = "AmbientSnow",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
+		Active = false,
+		ClipsDescendants = true,
+		ZIndex = 48,
+	}, root)
+	local flakes = {}
+	for i = 1, 26 do
+		local size = math.random(2, 5)
+		local f = make("Frame", {
+			Name = "Flake",
+			BackgroundColor3 = Color3.fromRGB(245, 250, 255),
+			BackgroundTransparency = 0.25 + math.random() * 0.35,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(size, size),
+			Active = false,
+			ZIndex = 48,
+		}, snowLayer)
+		make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
+		flakes[i] = {
+			f = f,
+			x = math.random(),
+			y = math.random(),
+			speed = 0.03 + math.random() * 0.04,
+			sway = math.random() * 6.28,
+			amp = 0.008 + math.random() * 0.012,
+		}
+	end
+
+	local close = GUIRefs.Close
+	if not close then return end
+	root.ClipsDescendants = false
+	local anc = close.Parent
+	while anc and anc ~= screen do
+		if anc:IsA("GuiObject") then anc.ClipsDescendants = false end
+		anc = anc.Parent
+	end
+	local tree = make("TextLabel", {
+		Name = "XmasTreeOuter",
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0.5, 1),
+		Position = UDim2.new(0.5, 0, 0, -2),
+		Size = UDim2.fromOffset(36, 36),
+		Text = "🎄",
+		TextSize = 30,
+		Font = Enum.Font.Gotham,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		Active = false,
+		ZIndex = 60,
+	}, close)
+	pcall(function()
+		TweenService:Create(tree, TweenInfo.new(1.8, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true), {
+			Rotation = 6,
+		}):Play()
+	end)
+
+	task.spawn(function()
+		local last = os.clock()
+		while root.Parent do
+			local now = os.clock()
+			local dt = math.min(now - last, 0.1)
+			last = now
+			for _, fl in ipairs(flakes) do
+				pcall(function()
+					fl.y = fl.y + fl.speed * dt
+					if fl.y > 1 then
+						fl.y = -0.02
+						fl.x = math.random()
+					end
+					fl.f.Position = UDim2.new(fl.x + math.sin(now * 0.8 + fl.sway) * fl.amp, 0, fl.y, 0)
+				end)
+			end
+			local garland = root:FindFirstChild("XmasLayer")
+			if garland then
+				for i, bulb in ipairs(garland:GetChildren()) do
+					pcall(function()
+						bulb.BackgroundTransparency = 0.1 + 0.5 * (0.5 + 0.5 * math.sin(now * 2.5 + i * 0.9))
+					end)
+				end
+			end
+			task.wait(1 / 30)
+		end
+		if tree.Parent then pcall(function() tree:Destroy() end) end
+	end)
 end)()
