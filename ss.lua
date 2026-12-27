@@ -7797,9 +7797,10 @@ HV.Callbacks["Misc / CamZoomOut"] = function(v)
 			end
 		end)
 		HV.camZoomState.savedMin, HV.camZoomState.savedMax = nil, nil
+		HV.camZoomState.curDist = nil
 	end
 end
-HV.trackConn(RunService.RenderStepped:Connect(function()
+HV.trackConn(RunService.RenderStepped:Connect(function(dt)
 	if HV.unloaded or not HV.FeatureState.CamZoomOut then return end
 	if HV.FeatureState.CamDBD or HV.FeatureState.CamDBDV2 then return end
 	local cam = workspace.CurrentCamera
@@ -7815,7 +7816,6 @@ HV.trackConn(RunService.RenderStepped:Connect(function()
 		if subj and subj:IsA("BasePart") then focusPos = subj.Position end
 	end)
 	pcall(function()
-		local desired = focusPos - look * dist
 		local rp = HV.camZoomState.rayParams
 		if not rp then
 			rp = RaycastParams.new()
@@ -7823,9 +7823,20 @@ HV.trackConn(RunService.RenderStepped:Connect(function()
 			HV.camZoomState.rayParams = rp
 		end
 		rp.FilterDescendantsInstances = { char }
-		local hit = workspace:Raycast(focusPos, desired - focusPos, rp)
-		local camPos = hit and (hit.Position + hit.Normal * 0.6) or desired
-		cam.CFrame = CFrame.new(camPos, focusPos)
+		-- Jarak target: maju cepat kalau ada tembok, mundur pelan kalau sudah lega (anti getar).
+		local target = dist
+		local hit = workspace:Raycast(focusPos, -look * dist, rp)
+		if hit then
+			target = math.max((hit.Position - focusPos).Magnitude - 0.6, 0.5)
+		end
+		local cur = HV.camZoomState.curDist or target
+		if target < cur then
+			cur = target
+		else
+			cur = cur + (target - cur) * math.min(1, (dt or 0.016) * 6)
+		end
+		HV.camZoomState.curDist = cur
+		cam.CFrame = CFrame.new(focusPos - look * cur, focusPos)
 	end)
 end))
 table.insert(HV.TOFCleanupHooks, function()
