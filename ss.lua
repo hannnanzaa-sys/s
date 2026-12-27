@@ -7577,7 +7577,9 @@ HV.Callbacks["Misc / CamDBDV2FOV"] = function(v)
 	HV.FeatureState.CamDBDV2FOV = HV.safeClamp(tonumber(v) or 70, 50, 100)
 end
 HV.Callbacks["Misc / CamDBDV2"] = function(v)
-	HV.FeatureState.CamDBDV2 = (v == true)
+	-- Camera DBD V2 dinonaktifkan (dihapus dari menu).
+	HV.FeatureState.CamDBDV2 = false
+	if true then return end
 	if HV.FeatureState.CamDBDV2 and HV.FeatureState.CamDBD then
 		HV.FeatureState.CamDBD = false
 		invokeCallback("Misc / CamDBD", false)
@@ -7714,7 +7716,20 @@ function HV.camDBDStep(dt)
 		local smoothAlpha = 1 - math.exp(-stepDt * (delayVal / 4))
 		HV.camDBDState.smoothPos = HV.camDBDState.smoothPos:Lerp(targetPos, smoothAlpha)
 		-- Arah/geser kamera pakai arah asli game apa adanya (normal, tidak ditahan/di-center-kan).
-		local finalCF = CFrame.new(HV.camDBDState.smoothPos) * (baseCF - baseCF.Position) * CFrame.Angles(0, 0, leanRoll)
+		-- Tembok di antara karakter dan kamera: tarik kamera ke depan tembok (tidak disimpan ke smoothPos).
+		local root = char:FindFirstChild("HumanoidRootPart")
+		local origin = root and (root.Position + Vector3.new(0, 1.6, 0)) or baseCF.Position
+		local camPos = HV.camDBDState.smoothPos
+		local rp = HV.camDBDState.rayParams
+		if not rp then
+			rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Exclude
+			HV.camDBDState.rayParams = rp
+		end
+		rp.FilterDescendantsInstances = { char }
+		local hit = workspace:Raycast(origin, camPos - origin, rp)
+		if hit then camPos = hit.Position + hit.Normal * 0.6 end
+		local finalCF = CFrame.new(camPos) * (baseCF - baseCF.Position) * CFrame.Angles(0, 0, leanRoll)
 		cam.CFrame = finalCF
 		HV.camDBDState.lastSetCF = finalCF
 	end)
@@ -7800,7 +7815,17 @@ HV.trackConn(RunService.RenderStepped:Connect(function()
 		if subj and subj:IsA("BasePart") then focusPos = subj.Position end
 	end)
 	pcall(function()
-		cam.CFrame = CFrame.new(focusPos - look * dist, focusPos)
+		local desired = focusPos - look * dist
+		local rp = HV.camZoomState.rayParams
+		if not rp then
+			rp = RaycastParams.new()
+			rp.FilterType = Enum.RaycastFilterType.Exclude
+			HV.camZoomState.rayParams = rp
+		end
+		rp.FilterDescendantsInstances = { char }
+		local hit = workspace:Raycast(focusPos, desired - focusPos, rp)
+		local camPos = hit and (hit.Position + hit.Normal * 0.6) or desired
+		cam.CFrame = CFrame.new(camPos, focusPos)
 	end)
 end))
 table.insert(HV.TOFCleanupHooks, function()
@@ -14839,25 +14864,6 @@ function HV.buildMisc()
 			{ Type = "toggle", Label = "Right Side", Default = true, Key = "Misc / CamDBDSide", GetState = function() return HV.FeatureState.CamDBDSide == 1 end },
 			{ Type = "slider", Label = "Lean", Min = 0, Max = 1, Default = HV.FeatureState.CamDBDLean or 0.35, Suffix = "", Key = "Misc / CamDBDLean", GetState = function() return HV.FeatureState.CamDBDLean end },
 			{ Type = "slider", Label = "Camera Delay", Min = 5, Max = 60, Default = HV.FeatureState.CamDBDDelay or 20, Suffix = "", Key = "Misc / CamDBDDelay", GetState = function() return HV.FeatureState.CamDBDDelay or 20 end },
-		},
-	})
-	HV.addFeatureRow(mCamera, {
-		Title = "Camera DBD V2",
-		Subtitle = "Free 360° camera • dist, height, pitch, FOV • FREE",
-		Icon = "orbit",
-		Key = "Misc / CamDBDV2",
-		Vip = false,
-		SyncKey = "CamDBDV2",
-		GetState = function() return HV.FeatureState.CamDBDV2 == true end,
-		Controls = {
-			{ Type = "slider", Label = "Distance", Min = 6, Max = 20, Default = HV.FeatureState.CamDBDV2Distance or 13, Suffix = "m", Decimals = 0, Key = "Misc / CamDBDV2Distance", GetState = function() return HV.FeatureState.CamDBDV2Distance end },
-			{ Type = "slider", Label = "Height", Min = 0, Max = 8, Default = HV.FeatureState.CamDBDV2Height or 4.2, Suffix = "m", Decimals = 1, Key = "Misc / CamDBDV2Height", GetState = function() return HV.FeatureState.CamDBDV2Height end },
-			{ Type = "slider", Label = "Move Smooth", Min = 0.02, Max = 0.6, Default = HV.FeatureState.CamDBDV2RunSmooth or 0.1, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2RunSmooth", GetState = function() return HV.FeatureState.CamDBDV2RunSmooth end },
-			{ Type = "slider", Label = "Look Smooth", Min = 0.02, Max = 0.9, Default = HV.FeatureState.CamDBDV2LookSmooth or 0.28, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2LookSmooth", GetState = function() return HV.FeatureState.CamDBDV2LookSmooth end },
-			{ Type = "slider", Label = "Sensitivity", Min = 0.1, Max = 2, Default = HV.FeatureState.CamDBDV2Sens or 0.55, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2Sens", GetState = function() return HV.FeatureState.CamDBDV2Sens end },
-			{ Type = "slider", Label = "Min Pitch", Min = -1.2, Max = 0, Default = HV.FeatureState.CamDBDV2PitchMin or -0.55, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2PitchMin", GetState = function() return HV.FeatureState.CamDBDV2PitchMin end },
-			{ Type = "slider", Label = "Max Pitch", Min = 0, Max = 1.2, Default = HV.FeatureState.CamDBDV2PitchMax or 0.45, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2PitchMax", GetState = function() return HV.FeatureState.CamDBDV2PitchMax end },
-			{ Type = "slider", Label = "FOV", Min = 50, Max = 100, Default = HV.FeatureState.CamDBDV2FOV or 70, Suffix = "", Decimals = 0, Key = "Misc / CamDBDV2FOV", GetState = function() return HV.FeatureState.CamDBDV2FOV end },
 		},
 	})
 	HV.addFeatureRow(mCamera, {
