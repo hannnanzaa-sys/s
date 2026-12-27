@@ -9206,7 +9206,7 @@ end)()
 		if type(hookmetamethod) ~= "function" or type(getnamecallmethod) ~= "function" then return end
 		local okHook = pcall(function()
 			local original
-			original = hookmetamethod(game, "__namecall", wrap(function(self, ...)
+			original = hookmetamethod(game, "__namecall", ((type(newcclosure) == "function") and newcclosure or function(f) return f end)(function(self, ...)
 				-- [FIX LAG] Jalur cepat: kalau fitur mati, langsung teruskan tanpa pcall lambat.
 				if not (alive and not unloaded and (Cfg.FreeEnabled == true or (Cfg.Enabled and isVipUnlocked()))) then
 					return original(self, ...)
@@ -13215,8 +13215,7 @@ local function updatePlayerESP(camPos)
 			local killer = false
 			local okK, resK = pcall(isKillerPlayerVisual, plr)
 			killer = okK and resK == true
-			-- survivor yang lagi di-chain/digendong jangan ikut warna killer (outline sempat berubah)
-			if not killer and not isCarriedState(plr.Character, plr) and isCarryingState(plr.Character, plr) then killer = true end
+			if not killer and isCarryingState(plr.Character, plr) then killer = true end
 			applyEsp(plr, plr.Character, killer, plr.Name, plr)
 		end
 	end
