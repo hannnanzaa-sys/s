@@ -1735,7 +1735,7 @@ do
 			invokeCallback("Visuals / NameDist", viz.ShowNameDist == true)
 			invokeCallback("Visuals / StatusHooks", viz.ShowStatusHooks == true)
 			invokeCallback("Visuals / OutlineOnly", viz.OutlineOnly ~= false)
-			invokeCallback("Visuals / ShowGenProgress", viz.ShowGenProgress ~= false)
+			invokeCallback("Visuals / ShowGenProgress", viz.ShowGenProgress == true)
 			invokeCallback("Visuals / GeneratorESP", true)
 			invokeCallback("Visuals / PalletESP", viz.Pallet == true)
 			invokeCallback("Visuals / VaultESP", viz.Vault == true)
@@ -12074,7 +12074,7 @@ HV.HanxFullVisuals = {
 	KillerColor     = Color3.fromRGB(255, 55, 55),
 
 	GeneratorEsp    = true,
-	ShowGenProgress = true,
+	ShowGenProgress = false,
 	GenColor        = Color3.fromRGB(255, 255, 255),
 
 	Pallet          = false,
