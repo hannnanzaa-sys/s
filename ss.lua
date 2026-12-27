@@ -4095,6 +4095,11 @@ function HV.addFeatureRow(parentSection, opts)
 				TextXAlignment = Enum.TextXAlignment.Right,
 			}, sRow)
 
+			-- label nilai + keterangan perubahan otomatis (contoh: "1 ms  +1")
+			local function labelFor()
+				local d = HV.SliderDelta and HV.SliderDelta[ctrl.Key]
+				return tostring(curV) .. HV.safeToString(ctrl.Suffix, "") .. (d and ("  " .. d) or "")
+			end
 			local bar = HV.make("TextButton", {
 				AutoButtonColor = false,
 				Text = "",
@@ -4154,7 +4159,7 @@ function HV.addFeatureRow(parentSection, opts)
 				curV = HV.safeClamp(newVal, minV, maxV)
 				local r = HV.safeClamp((curV - minV) / (maxV - minV), 0, 1)
 				applySliderVisual(r, true)
-				vLbl.Text = tostring(curV) .. HV.safeToString(ctrl.Suffix, "")
+				vLbl.Text = labelFor()
 				invokeCallback(ctrl.Key, curV)
 			end
 			-- Sinkronkan slider waktu load/auto load config (tanpa memanggil callback).
@@ -4166,7 +4171,7 @@ function HV.addFeatureRow(parentSection, opts)
 					curV = nv
 					local r = HV.safeClamp((curV - minV) / (maxV - minV), 0, 1)
 					applySliderVisual(r, true)
-					vLbl.Text = tostring(curV) .. HV.safeToString(ctrl.Suffix, "")
+					vLbl.Text = labelFor()
 				end
 			end)
 			local function valueFromX(x)
@@ -16999,8 +17004,8 @@ HanxAutoParry = (function()
 		Alive = true,
 	}
 	local T = {
-		free = { Range = 9, TimingMs = 0, Hitbox = false, RangeAuto = true, TimingAuto = true },
-		vip  = { Range = 9, TimingMs = 0, Hitbox = false, PingExtraMs = 0, Mode = "Seimbang", RangeAuto = true, TimingAuto = true },
+		free = { Range = 9, TimingMs = 0, Hitbox = false, RangeAuto = true, TimingAuto = true, Adapt = 0 },
+		vip  = { Range = 9, TimingMs = 0, Hitbox = false, PingExtraMs = 0, Mode = "Seimbang", RangeAuto = true, TimingAuto = true, Adapt = 0 },
 	}
 	local conns = {}
 	local function track(c) conns[#conns + 1] = c; return c end
@@ -17044,6 +17049,8 @@ HanxAutoParry = (function()
 	}
 	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
 	local LEARN_MIN_SAMPLES = 3
+	local MISS_STEP_MS = 1      -- tiap miss, Parry Timing naik sekian ms
+	local MISS_COOLDOWN = 60    -- cooldown dagger setelah miss (deskripsi item: 60 detik)
 
 	local function activeTier()
 		if API.VipOn and HV.isVipUnlocked() then return "vip" end
@@ -17699,8 +17706,9 @@ HanxAutoParry = (function()
 
 			if success then
 				didParry = true
-				lastParryAttempt = os.clock()
-				DBG.LastSuccessAt = lastParryAttempt
+				DBG.LastSuccessAt = os.clock()
+				local cfgNow = curCfg()
+				if cfgNow then cfgNow.Adapt = (cfgNow.Adapt or 0) * 0.97 end
 				holdFace(killerRoot)
 			end
 		end)
@@ -17828,6 +17836,58 @@ HanxAutoParry = (function()
 		HIT_DATA[found.id] = { tp = median(list, "tp"), reach = median(list, "reach"), n = #list }
 	end
 
+	-- Notif di layar (tidak butuh console). Throttle biar tidak spam.
+	local lastAdaptNotify = 0
+	local function adaptNotify(text)
+		local now = os.clock()
+		if now - lastAdaptNotify < 0.5 then return end
+		lastAdaptNotify = now
+		pcall(function()
+			game:GetService("StarterGui"):SetCore("SendNotification", {
+				Title = "HANX AUTO PARRY",
+				Text = text,
+				Duration = 2,
+			})
+		end)
+	end
+
+	-- Auto tune: kena hit -> geser waktu fire per tier sampai parry masuk (ikut ping lewat Adapt)
+	-- set nilai Timing + label keterangan di UI (dipakai rekomendasi & saat miss)
+	local function setTimingUi(tierName, ms, note)
+		local cfg = T[tierName]
+		if not cfg then return end
+		local key = (tierName == "vip") and "Survivor / AutoParryVipTiming" or "Survivor / AutoParryFreeTiming"
+		cfg.TimingMs = ms
+		pcall(function() invokeCallback(key, ms) end)
+		HV.FeatureState[(tierName == "vip") and "AutoParryVipTiming" or "AutoParryFreeTiming"] = ms
+		HV.SliderDelta = HV.SliderDelta or {}
+		HV.SliderDelta[key] = note
+		for _, h in ipairs(HV.PageSyncHooks or {}) do pcall(h) end
+	end
+
+	local function adaptOnHit()
+		local cfg = curCfg()
+		if not cfg or not API.Enabled then return end
+		local now = os.clock()
+		-- kena hit killer = dagger cooldown (apa pun hasil parry sebelumnya)
+		lastParryAttempt = now + MISS_COOLDOWN
+		local tierName = activeTier()
+		local key = (tierName == "vip") and "Survivor / AutoParryVipTiming" or "Survivor / AutoParryFreeTiming"
+		-- hanya hit dari serangan killer yang menaikkan Parry Timing
+		local sawAttack = (now - DBG.LastAnimAt) <= 1.5 or (now - DBG.LastSuccessAt) <= 1.0
+		if not sawAttack then
+			adaptNotify("kena hit, cooldown dagger " .. MISS_COOLDOWN .. " dtk (tanpa anim killer)")
+			return
+		end
+		-- kenaikan mengikuti ping + delay: ~25% dari RTT efektif, minimal 1 ms, maksimal 60 ms
+		local pingMs = (tonumber(pingEff()) or 0) * 1000
+		local step = math.clamp(math.ceil(pingMs * 0.25), 1, 60)
+		local old = math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400)
+		local new = math.clamp(old + step, 0, 400)
+		setTimingUi(tierName, new, "+" .. step)
+		adaptNotify("+" .. step .. " ms (ping " .. math.floor(pingMs) .. ") | Timing " .. old .. " -> " .. new .. " | cooldown " .. MISS_COOLDOWN .. " dtk")
+	end
+
 	local healthConn = nil
 	local function watchHealth(char)
 		task.spawn(function()
@@ -17838,7 +17898,7 @@ HanxAutoParry = (function()
 			healthConn = track(hum.HealthChanged:Connect(function(h)
 				local dropped = h < last
 				last = h
-				if dropped and API.Alive then pcall(learnFromHit) end
+				if dropped and API.Alive then pcall(learnFromHit); pcall(adaptOnHit) end
 			end))
 		end)
 	end
@@ -17854,6 +17914,27 @@ HanxAutoParry = (function()
 		pendingTracks[track] = true
 		local startT = os.clock()
 		local trackAnimId = string.match(tostring(track.Animation and track.Animation.AnimationId or ""), "%d+") or ""
+		-- rekomendasi sebelum hit: hanya kalau killer dekat (<= 40 studs) dan mengarah ke kita
+		local recNear = false
+		do
+			local myCharRec = LP.Character
+			local myRootRec = myCharRec and myCharRec:FindFirstChild("HumanoidRootPart")
+			local kRootRec = char:FindFirstChild("HumanoidRootPart")
+			if myRootRec and kRootRec then
+				local gapRec, dotRec = bodyThreat(myCharRec, myRootRec, kRootRec)
+				recNear = gapRec <= 40 and dotRec >= 0.3
+			end
+		end
+		-- rekomendasi sebelum hit: anim yang sudah dipelajari -> Timing diset ke waktu hit yang tercatat
+		do
+			local tierNow = activeTier()
+			local recData = HIT_DATA[trackAnimId]
+			if recNear and tierNow and recData and (recData.n or 0) >= LEARN_MIN_SAMPLES then
+				local recMs = math.clamp(math.floor(recData.tp * 1000 + 0.5), 0, 400)
+				setTimingUi(tierNow, recMs, "rec " .. recMs .. " ms")
+				adaptNotify("rekomendasi " .. recMs .. " ms (anim sudah dipelajari)")
+			end
+		end
 		if trackAnimId ~= "" then
 			DBG.LastAnimId = trackAnimId
 			DBG.LastAnimAt = os.clock()
@@ -17912,6 +17993,7 @@ HanxAutoParry = (function()
 					-- anim belum dipelajari: pakai slider Timing
 					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000) - (cfg.TimingAuto and ping or 0))
 				end
+				targetTp = math.max(0, targetTp + (cfg.Adapt or 0))
 				-- bulatkan ke frame terdekat
 				if tp + frameDt * speed * 0.5 >= targetTp then
 					local gap, aimDot, toFlat = bodyThreat(myChar, myHRP, kHRP)
@@ -21051,7 +21133,6 @@ HanxAutoDodge = (function()
 
 	-- animasi serangan killer yang memicu crouch dodge (ID tanpa "rbxassetid://")
 	local CROUCH_ANIM_IDS = { ["100014992013740"] = true }
-	local loggedAnimIds = {}
 
 	local function remote(...)
 		local node = ReplicatedStorage
@@ -21132,37 +21213,21 @@ HanxAutoDodge = (function()
 			local extra = getgenv and getgenv().HanxCrouchAnimIds
 			local known = (idNum and CROUCH_ANIM_IDS[idNum] == true)
 				or (type(extra) == "table" and idNum ~= nil and extra[idNum] == true)
-			if not known then
-				-- Abyssal Walker: catat ID animasi yang dimainkan killer supaya bisa ditambah ke daftar.
-				if idNum and killerChar and string.find(string.lower(killerChar.Name), "abyss", 1, true) and not loggedAnimIds[idNum] then
-					loggedAnimIds[idNum] = true
-					warn("[HANX] anim killer Abyssal Walker: " .. idNum)
-				end
-				return
-			end
+			if not known then return end
 
 			local myChar = LocalPlayer.Character
-			if not myChar then warn("[HANX] dodge skip: karakter belum ada") return end
+			if not myChar then return end
 			local state = myChar:GetAttribute("State")
 			if myChar:GetAttribute("Knocked") == true
 				or myChar:GetAttribute("IsHooked") == true
 				or state == "Downed" or state == "Dead" then
-				warn("[HANX] dodge skip: status karakter " .. tostring(state))
 				return
 			end
 
 			local myRoot = myChar:FindFirstChild("HumanoidRootPart")
 			local kRoot = killerChar and killerChar:FindFirstChild("HumanoidRootPart")
-			if not (myRoot and kRoot) then
-				warn("[HANX] dodge skip: root tidak ketemu")
-				return
-			end
-			local dist = (myRoot.Position - kRoot.Position).Magnitude
-			if dist <= CFG.CrouchRange then
-				warn("[HANX] dodge trigger, jarak " .. math.floor(dist))
+			if myRoot and kRoot and (myRoot.Position - kRoot.Position).Magnitude <= CFG.CrouchRange then
 				triggerCrouch()
-			else
-				warn("[HANX] dodge skip: jarak " .. math.floor(dist) .. " > " .. CFG.CrouchRange)
 			end
 		end))
 	end
