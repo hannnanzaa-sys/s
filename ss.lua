@@ -13272,9 +13272,9 @@ function HV.ensureObjectCache()
 	end
 end
 
--- OPSIONAL, default mati. Hipotesis: pallet asli punya PalletPoint / PalletPointSlide di induknya
--- (sama seperti definisi pallet di Auto Pallet), hiasan rak tidak. Belum dibuktikan di game.
--- Nyalakan dengan getgenv().HanxPalletNeedPoint = true sebelum menjalankan hub.
+-- Default NYALA. Pallet asli punya PalletPoint / PalletPointSlide di induknya
+-- (sama seperti definisi pallet di Auto Pallet), hiasan rak gudang tidak.
+-- Matikan dengan getgenv().HanxPalletNeedPoint = false sebelum menjalankan hub.
 HV.palletPointCache = setmetatable({}, { __mode = "k" })
 function HV.hasPalletPoint(obj)
 	local c = HV.palletPointCache[obj]
@@ -13296,8 +13296,8 @@ end
 
 function HV.updatePalletAndSCP(root)
 	if HV.HanxFullVisuals.Pallet then
-		local needPoint = false
-		pcall(function() needPoint = getgenv().HanxPalletNeedPoint == true end)
+		local needPoint = true
+		pcall(function() if getgenv().HanxPalletNeedPoint == false then needPoint = false end end)
 		for obj in pairs(HV.HanxFullVisuals.CachedPallet) do
 			if obj and obj.Parent then
 				local pos = HV.getObjectPosition(obj)
