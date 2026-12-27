@@ -7826,6 +7826,7 @@ HV.trackConn(RunService.RenderStepped:Connect(function(dt)
 		-- Jarak target: maju cepat kalau ada tembok, mundur pelan kalau sudah lega (anti getar).
 		local target = dist
 		local hit = workspace:Raycast(focusPos, -look * dist, rp)
+		-- Semua objek yang menghalangi (dinding, lantai, tanjakan, apa pun) membatasi jarak kamera.
 		if hit then
 			target = math.max((hit.Position - focusPos).Magnitude - 0.6, 0.5)
 		end
