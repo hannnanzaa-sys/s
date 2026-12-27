@@ -21036,8 +21036,9 @@ HanxAutoDodge = (function()
 		SpearHold = 1,
 	}
 
-	-- animasi serangan killer yang memicu crouch dodge
-	local CROUCH_ANIM_ID = "100014992013740"
+	-- animasi serangan killer yang memicu crouch dodge (ID tanpa "rbxassetid://")
+	local CROUCH_ANIM_IDS = { ["100014992013740"] = true }
+	local loggedAnimIds = {}
 
 	local function remote(...)
 		local node = ReplicatedStorage
@@ -21114,7 +21115,18 @@ HanxAutoDodge = (function()
 			if not alive or not CFG.Crouch then return end
 			local animation = animTrack and animTrack.Animation
 			local animId = animation and animation.AnimationId or ""
-			if string.match(animId, "%d+") ~= CROUCH_ANIM_ID then return end
+			local idNum = string.match(animId, "%d+")
+			local extra = getgenv and getgenv().HanxCrouchAnimIds
+			local known = (idNum and CROUCH_ANIM_IDS[idNum] == true)
+				or (type(extra) == "table" and idNum ~= nil and extra[idNum] == true)
+			if not known then
+				-- Abyssal Walker: catat ID animasi yang dimainkan killer supaya bisa ditambah ke daftar.
+				if idNum and killerChar and string.find(string.lower(killerChar.Name), "abyss", 1, true) and not loggedAnimIds[idNum] then
+					loggedAnimIds[idNum] = true
+					warn("[HANX] anim killer Abyssal Walker: " .. idNum)
+				end
+				return
+			end
 
 			local myChar = LocalPlayer.Character
 			if not myChar then return end
