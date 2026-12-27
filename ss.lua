@@ -4512,6 +4512,11 @@ local function activateVipSession(cleanedKey, expClock, msg, totalDurationOverri
 	State.StatusMsg = safeToString(msg, "VIP saved • FREE & VIP unlocked")
 	refreshEsp()
 	tickVipState()
+	-- Auto load config bisa jalan sebelum VIP aktif: SetVip(true) ditolak engine, tapi FeatureState tetap true.
+	-- Nyalakan ulang di sini supaya engine dan ring ikut aktif begitu VIP terbuka.
+	if FeatureState.AutoParryVipEnable == true then
+		invokeCallback("Survivor / AutoParryVip", true)
+	end
 end
 
 local function restoreSavedVipIfValid()
@@ -10080,8 +10085,10 @@ do
 				-- HP: tekan tombol "check" yang muncul di layar.
 				local pgNow = getPlayerGuiSafe()
 				local okBtn, btn = false, nil
+				local tappedBtn = false
 				if pgNow then okBtn, btn = pcall(function() return pgNow:FindFirstChild("check", true) end) end
 				if okBtn and btn and btn:IsA("GuiButton") and btn.Visible then
+					tappedBtn = true
 					local p, sz = btn.AbsolutePosition, btn.AbsoluteSize
 					pcall(function()
 						btn:Activate()
@@ -10097,8 +10104,8 @@ do
 						end)
 					end
 				end
-				-- PC: Space.
-				if VIM then
+				-- PC: Space (dilewati di HP kalau tombol layar sudah diketuk).
+				if VIM and not (tappedBtn and game:GetService("UserInputService").TouchEnabled) then
 					pcall(function()
 						VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
 						task.wait(0.01)
@@ -10824,6 +10831,8 @@ local function touchAction()
 end
 
 local function click()
+	-- HP: ketuk tombol di layar. Keyboard Space sintetis membuat game pindah ke tampilan PC.
+	if UIS.TouchEnabled and touchAction() then return end
 	pressSpace()
 end
 
@@ -10840,6 +10849,7 @@ local function fireInstant(line, snapRot)
 			pcall(function() action:Activate() end)
 		end
 	end
+	if UIS.TouchEnabled and touchAction() then return true end
 	pressSpace()
 	return true
 end
