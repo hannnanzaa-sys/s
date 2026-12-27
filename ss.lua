@@ -7800,12 +7800,25 @@ HV.Callbacks["Misc / CamZoomOut"] = function(v)
 		HV.camZoomState.curDist = nil
 	end
 end
+-- Saat lo jadi killer, kamera dibiarkan default game (fitur ini cuma untuk survivor).
+function HV.camZoomIsKiller(char)
+	local plr = LP
+	if plr and plr.Team and plr.Team.Name == "Killer" then return true end
+	local okP, rolePlr = pcall(function() return plr and plr:GetAttribute("Role") end)
+	if okP and string.lower(tostring(rolePlr or "")) == "killer" then return true end
+	local okC, roleChar = pcall(function() return char:GetAttribute("Role") end)
+	return okC and string.lower(tostring(roleChar or "")) == "killer"
+end
 HV.trackConn(RunService.RenderStepped:Connect(function(dt)
 	if HV.unloaded or not HV.FeatureState.CamZoomOut then return end
 	if HV.FeatureState.CamDBD or HV.FeatureState.CamDBDV2 then return end
 	local cam = workspace.CurrentCamera
 	local char = LP and LP.Character
 	if not (cam and char) then return end
+	if HV.camZoomIsKiller(char) then
+		HV.camZoomState.curDist = nil
+		return
+	end
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not root then return end
 	local dist = HV.safeClamp(tonumber(HV.FeatureState.CamZoomOutDistance) or 80, 10, 500)
