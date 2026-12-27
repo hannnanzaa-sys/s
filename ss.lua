@@ -12849,32 +12849,80 @@ local function updateGeneratorESP(root, now)
 					end
 					st.corePart = corePart
 					local offY = 1.9
-					pcall(function()
-						-- Cari puncak gene dari part yang kelihatan saja.
-						-- Part kotak trigger / transparan besar tidak ikut dihitung,
-						-- supaya bar tidak melayang jauh di atas gene.
-						local topY = nil
-						for _, d in ipairs(genObj:GetDescendants()) do
-							if d:IsA("BasePart") then
-								local okP, tr = pcall(function() return d.Transparency end)
-								local okS, sz = pcall(function() return d.Size end)
-								local visible = okP and (tonumber(tr) or 0) < 0.95
-								local notHuge = okS and sz and math.max(sz.X, sz.Y, sz.Z) < 30
-								if visible and notHuge then
-									local t = d.Position.Y + d.Size.Y * 0.5
-									if topY == nil or t > topY then topY = t end
+					local offX, offZ = 0, 0
+pcall(function()
+							-- Bar ditaruh di satu titik dunia: tengah (X,Z) badan gene, di atas puncak badan + jarak.
+							-- Offset = titik itu dikurangi posisi corePart, tanpa clamp ke corePart, jadi tidak
+							-- peduli corePart ada di bawah, di sisi, atau di atas gene.
+							-- Badan gene = part kelihatan yang volumenya >= BODY_MIN_FRAC dari part terbesar,
+							-- supaya antena, lampu kecil, atau hiasan tipis tidak menarik bar ke atas.
+							-- BODY_MIN_FRAC dan BAR_GAP adalah tebakan, belum dikalibrasi ke game.
+							local BODY_MIN_FRAC, BAR_GAP = 0.05, 1.2
+							local dbg = false
+							pcall(function() dbg = getgenv().HanxGenBarDebug == true end)
+							local parts, biggest = {}, 0
+							for _, d in ipairs(genObj:GetDescendants()) do
+								if d:IsA("BasePart") then
+									local okP, tr = pcall(function() return d.Transparency end)
+									local okS, sz = pcall(function() return d.Size end)
+									local visible = okP and (tonumber(tr) or 0) < 0.95
+									local notHuge = okS and sz and math.max(sz.X, sz.Y, sz.Z) < 30
+									if visible and notHuge then
+										local cf, hs = d.CFrame, sz * 0.5
+										local r, u, l = cf.RightVector, cf.UpVector, cf.LookVector
+										local pos = cf.Position
+										local vol = sz.X * sz.Y * sz.Z
+										local ex = math.abs(r.X) * hs.X + math.abs(u.X) * hs.Y + math.abs(l.X) * hs.Z
+										local ey = math.abs(r.Y) * hs.X + math.abs(u.Y) * hs.Y + math.abs(l.Y) * hs.Z
+										local ez = math.abs(r.Z) * hs.X + math.abs(u.Z) * hs.Y + math.abs(l.Z) * hs.Z
+										parts[#parts + 1] = {
+											part = d, vol = vol, top = pos.Y + ey,
+											x0 = pos.X - ex, x1 = pos.X + ex, z0 = pos.Z - ez, z1 = pos.Z + ez,
+										}
+										if vol > biggest then biggest = vol end
+									end
 								end
 							end
-						end
-						if not topY then
-							local bbCF, bbSize = genObj:GetBoundingBox()
-							topY = bbCF.Position.Y + bbSize.Y * 0.5
-						end
-						offY = math.clamp(topY - corePart.Position.Y + 0.45, 1.2, 2.8)
-					end)
-					if st.lastOffY == nil or math.abs(st.lastOffY - offY) >= 0.1 then
-						st.lastOffY = offY
-						gui.StudsOffsetWorldSpace = Vector3.new(0, offY, 0)
+							local topY, minX, maxX, minZ, maxZ
+							for _, q in ipairs(parts) do
+								q.body = q.vol >= biggest * BODY_MIN_FRAC
+								if q.body then
+									if not topY or q.top > topY then topY = q.top end
+									if not minX or q.x0 < minX then minX = q.x0 end
+									if not maxX or q.x1 > maxX then maxX = q.x1 end
+									if not minZ or q.z0 < minZ then minZ = q.z0 end
+									if not maxZ or q.z1 > maxZ then maxZ = q.z1 end
+								end
+							end
+							if not topY then
+								local bbCF, bbSize = genObj:GetBoundingBox()
+								topY = bbCF.Position.Y + bbSize.Y * 0.5
+								minX, maxX = bbCF.Position.X, bbCF.Position.X
+								minZ, maxZ = bbCF.Position.Z, bbCF.Position.Z
+							end
+							local cp = corePart.Position
+							local tx, ty, tz = (minX + maxX) * 0.5, topY + BAR_GAP, (minZ + maxZ) * 0.5
+							local ox, oy, oz = tx - cp.X, ty - cp.Y, tz - cp.Z
+							if ox == ox and oy == oy and oz == oz and math.sqrt(ox * ox + oy * oy + oz * oz) <= 40 then
+								offX, offY, offZ = ox, oy, oz
+							end
+							if dbg and not st.dbgDone then
+								st.dbgDone = true
+								table.sort(parts, function(a, b) return a.top > b.top end)
+								print(("[GenBar] %s core=%s corePos=(%.2f, %.2f, %.2f) body top=%.2f x=[%.2f, %.2f] z=[%.2f, %.2f] off=(%.2f, %.2f, %.2f)")
+									:format(genObj:GetFullName(), corePart.Name, cp.X, cp.Y, cp.Z, topY, minX, maxX, minZ, maxZ, offX, offY, offZ))
+								for i = 1, math.min(8, #parts) do
+									local q = parts[i]
+									print(("[GenBar]   #%d %s (%s) size=(%.2f, %.2f, %.2f) top=%.2f tr=%.2f body=%s")
+										:format(i, q.part:GetFullName(), q.part.ClassName, q.part.Size.X, q.part.Size.Y, q.part.Size.Z,
+											q.top, q.part.Transparency, tostring(q.body)))
+								end
+							end
+						end)
+					if st.lastOffY == nil or math.abs(st.lastOffY - offY) >= 0.1
+						or math.abs((st.lastOffX or 0) - offX) >= 0.1 or math.abs((st.lastOffZ or 0) - offZ) >= 0.1 then
+						st.lastOffY, st.lastOffX, st.lastOffZ = offY, offX, offZ
+						gui.StudsOffsetWorldSpace = Vector3.new(offX, offY, offZ)
 					end
 					gui.MaxDistance = math.max(80, HanxFullVisuals.Distance)
 					local failed = isGeneratorFailedStrict(genObj)
@@ -13223,12 +13271,37 @@ local function ensureObjectCache()
 	end
 end
 
+-- OPSIONAL, default mati. Hipotesis: pallet asli punya PalletPoint / PalletPointSlide di induknya
+-- (sama seperti definisi pallet di Auto Pallet), hiasan rak tidak. Belum dibuktikan di game.
+-- Nyalakan dengan getgenv().HanxPalletNeedPoint = true sebelum menjalankan hub.
+local palletPointCache = setmetatable({}, { __mode = "k" })
+local function hasPalletPoint(obj)
+	local c = palletPointCache[obj]
+	local now = os.clock()
+	if c and (c.ok or now - c.t < 2) then return c.ok end
+	local ok = false
+	local a = obj.Parent
+	for _ = 1, 2 do
+		if not a or a == workspace or a.Name == "Pallets" or a.Name == "Map" then break end
+		if a:FindFirstChild("PalletPoint", true) or a:FindFirstChild("PalletPointSlide", true) then
+			ok = true
+			break
+		end
+		a = a.Parent
+	end
+	palletPointCache[obj] = { ok = ok, t = now }
+	return ok
+end
+
 local function updatePalletAndSCP(root)
 	if HanxFullVisuals.Pallet then
+		local needPoint = false
+		pcall(function() needPoint = getgenv().HanxPalletNeedPoint == true end)
 		for obj in pairs(HanxFullVisuals.CachedPallet) do
 			if obj and obj.Parent then
 				local pos = getObjectPosition(obj)
-				if pos and (pos - root.Position).Magnitude <= HanxFullVisuals.Distance then
+				if pos and (pos - root.Position).Magnitude <= HanxFullVisuals.Distance
+					and (not needPoint or hasPalletPoint(obj)) then
 					createESP(obj, HanxFullVisuals.Colors.Pallet)
 				else
 					removeESP(obj)
