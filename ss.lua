@@ -13215,7 +13215,8 @@ local function updatePlayerESP(camPos)
 			local killer = false
 			local okK, resK = pcall(isKillerPlayerVisual, plr)
 			killer = okK and resK == true
-			if not killer and isCarryingState(plr.Character, plr) then killer = true end
+			-- survivor yang lagi di-chain/digendong jangan ikut warna killer (outline sempat berubah)
+			if not killer and not isCarriedState(plr.Character, plr) and isCarryingState(plr.Character, plr) then killer = true end
 			applyEsp(plr, plr.Character, killer, plr.Name, plr)
 		end
 	end
