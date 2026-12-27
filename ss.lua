@@ -21142,18 +21142,27 @@ HanxAutoDodge = (function()
 			end
 
 			local myChar = LocalPlayer.Character
-			if not myChar then return end
+			if not myChar then warn("[HANX] dodge skip: karakter belum ada") return end
 			local state = myChar:GetAttribute("State")
 			if myChar:GetAttribute("Knocked") == true
 				or myChar:GetAttribute("IsHooked") == true
 				or state == "Downed" or state == "Dead" then
+				warn("[HANX] dodge skip: status karakter " .. tostring(state))
 				return
 			end
 
 			local myRoot = myChar:FindFirstChild("HumanoidRootPart")
 			local kRoot = killerChar and killerChar:FindFirstChild("HumanoidRootPart")
-			if myRoot and kRoot and (myRoot.Position - kRoot.Position).Magnitude <= CFG.CrouchRange then
+			if not (myRoot and kRoot) then
+				warn("[HANX] dodge skip: root tidak ketemu")
+				return
+			end
+			local dist = (myRoot.Position - kRoot.Position).Magnitude
+			if dist <= CFG.CrouchRange then
+				warn("[HANX] dodge trigger, jarak " .. math.floor(dist))
 				triggerCrouch()
+			else
+				warn("[HANX] dodge skip: jarak " .. math.floor(dist) .. " > " .. CFG.CrouchRange)
 			end
 		end))
 	end
