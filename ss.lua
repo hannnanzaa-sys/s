@@ -1,32 +1,33 @@
+local HV = {} -- semua local level atas dipindah ke sini supaya tidak lewat limit 200
 -- HANX HUB v4 - FLOATING ICON DRAGGABLE + SAVE VIP + TOF VIP FULL SLIDERS & INSTANT RELOAD INSIDE OMNI-AIM
 --=====HANX HUB V4 CORE & SERVICES FREE======----
 local Players           = game:GetService("Players")
 local RunService        = game:GetService("RunService")
 local Stats             = game:GetService("Stats")
 local TweenService      = game:GetService("TweenService")
-local UserInputService  = game:GetService("UserInputService")
-local HttpService       = game:GetService("HttpService")
+HV.UserInputService  = game:GetService("UserInputService")
+HV.HttpService       = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local TeleportService   = game:GetService("TeleportService")
-local VirtualUser       = game:GetService("VirtualUser")
-local CoreGui           = game:GetService("CoreGui")
+HV.TeleportService   = game:GetService("TeleportService")
+HV.VirtualUser       = game:GetService("VirtualUser")
+HV.CoreGui           = game:GetService("CoreGui")
 
 local LocalPlayer = Players.LocalPlayer
 local LP = LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-local LOCAL_TEST_ENABLED = false
-local LOCAL_TEST_KEY = "HANX-VIP-10S"
-local LOCAL_TEST_SEC = 10
+HV.LOCAL_TEST_ENABLED = false
+HV.LOCAL_TEST_KEY = "HANX-VIP-10S"
+HV.LOCAL_TEST_SEC = 10
 
-local HANX_ASSETS = {
+HV.HANX_ASSETS = {
 	logo_id          = "rbxassetid://122823093583910",
 	bg_id            = "rbxassetid://127355236328933",
 	bg_transparency  = 0.12,
 	minisize_logo_id = "rbxassetid://122823093583910",
 }
 
-local HANX_ENDPOINTS = {
+HV.HANX_ENDPOINTS = {
 	auto_activate = "https://hannxhub.vercel.app/api/auto-activate",
 	verify_key    = "https://hannxhub.vercel.app/api/verify-key",
 	youtube       = "https://www.youtube.com/@HANNXHUB",
@@ -34,16 +35,16 @@ local HANX_ENDPOINTS = {
 	website       = "https://hannxhub.vercel.app",
 }
 
-local GUARD_TOKEN = tostring(os.clock()) .. "_" .. tostring(math.random(100000, 999999))
-local SharedEnv = (type(getgenv) == "function") and getgenv() or _G
-SharedEnv.HanxHubV4_ActiveToken = GUARD_TOKEN
-SharedEnv.HanxHubV4_SurvivorDefaultsSet = false -- reset tiap script dijalankan ulang
-SharedEnv.HanxHubV4_UsedKeys = SharedEnv.HanxHubV4_UsedKeys or {}
-SharedEnv.HanxHubV4_SavedVip = SharedEnv.HanxHubV4_SavedVip or {}
-SharedEnv.HanxHubV4_ConfigSlots = SharedEnv.HanxHubV4_ConfigSlots or {}
-SharedEnv.HanxHubV4_AutoLoadSlot = SharedEnv.HanxHubV4_AutoLoadSlot
+HV.GUARD_TOKEN = tostring(os.clock()) .. "_" .. tostring(math.random(100000, 999999))
+HV.SharedEnv = (type(getgenv) == "function") and getgenv() or _G
+HV.SharedEnv.HanxHubV4_ActiveToken = HV.GUARD_TOKEN
+HV.SharedEnv.HanxHubV4_SurvivorDefaultsSet = false -- reset tiap script dijalankan ulang
+HV.SharedEnv.HanxHubV4_UsedKeys = HV.SharedEnv.HanxHubV4_UsedKeys or {}
+HV.SharedEnv.HanxHubV4_SavedVip = HV.SharedEnv.HanxHubV4_SavedVip or {}
+HV.SharedEnv.HanxHubV4_ConfigSlots = HV.SharedEnv.HanxHubV4_ConfigSlots or {}
+HV.SharedEnv.HanxHubV4_AutoLoadSlot = HV.SharedEnv.HanxHubV4_AutoLoadSlot
 
-local function safeClamp(val, minBound, maxBound)
+function HV.safeClamp(val, minBound, maxBound)
 	local a = tonumber(minBound)
 	local b = tonumber(maxBound)
 	if not a or a ~= a then a = 0 end
@@ -60,7 +61,7 @@ local function safeClamp(val, minBound, maxBound)
 	return n
 end
 
-local function safeFind(parent, name, recursive)
+function HV.safeFind(parent, name, recursive)
 	if not parent then return nil end
 	local ok, res = pcall(function()
 		return parent:FindFirstChild(name, recursive)
@@ -68,7 +69,7 @@ local function safeFind(parent, name, recursive)
 	return ok and res or nil
 end
 
-local function safeToString(val, fallback)
+function HV.safeToString(val, fallback)
 	local t = typeof(val)
 	if t == "string" then
 		return val
@@ -83,14 +84,14 @@ local function safeToString(val, fallback)
 	return fallback or ""
 end
 
-local function isTokenValid()
-	return SharedEnv.HanxHubV4_ActiveToken == GUARD_TOKEN
+function HV.isTokenValid()
+	return HV.SharedEnv.HanxHubV4_ActiveToken == HV.GUARD_TOKEN
 end
 
 -- [FIX EXECUTOR] Pilih parent GUI yang benar-benar bisa dipasang ScreenGui.
 -- Di sebagian executor (Arceus / Delta / mobile), gethui() bisa nil dan CoreGui
 -- menolak child, sehingga GUI gagal tampil. Setiap kandidat diuji dulu.
-local GUIParent
+HV.GUIParent = nil
 do
 	local candidates = {}
 	pcall(function()
@@ -116,14 +117,14 @@ do
 				probe:Destroy()
 				if not parented then error("parent rejected") end
 			end)
-			if ok then GUIParent = candidate; break end
+			if ok then HV.GUIParent = candidate; break end
 		end
 	end
-	if not GUIParent then GUIParent = PlayerGui end
+	if not HV.GUIParent then HV.GUIParent = PlayerGui end
 end
 
 do
-local OLD_HANX_OBJECT_NAMES = {
+HV.OLD_HANX_OBJECT_NAMES = {
 	["HANX_HUB_V4_MAIN"] = true,
 	["HANX_HUB_GUI"] = true,
 	["HanxRedeemToast"] = true,
@@ -134,33 +135,33 @@ local OLD_HANX_OBJECT_NAMES = {
 	["HanxHub_TofHitTag"] = true,
 }
 
-local function isOldHanxObject(name)
-	return OLD_HANX_OBJECT_NAMES[name] == true
+function HV.isOldHanxObject(name)
+	return HV.OLD_HANX_OBJECT_NAMES[name] == true
 end
 
-local function purgeOldGui()
-	local targets = { PlayerGui, CoreGui }
-	if GUIParent and not table.find(targets, GUIParent) then
-		table.insert(targets, GUIParent)
+function HV.purgeOldGui()
+	local targets = { PlayerGui, HV.CoreGui }
+	if HV.GUIParent and not table.find(targets, HV.GUIParent) then
+		table.insert(targets, HV.GUIParent)
 	end
 	for _, container in ipairs(targets) do
 		pcall(function()
 			for _, obj in ipairs(container:GetChildren()) do
-				if isOldHanxObject(obj.Name) then
+				if HV.isOldHanxObject(obj.Name) then
 					pcall(function() obj:Destroy() end)
 				end
 			end
 		end)
 	end
 end
-purgeOldGui()
+HV.purgeOldGui()
 end
 
 -- [SPLASH] Loading screen modern sebelum GUI hub muncul.
-local HanxSplashGui
-local HanxSplashCloseApi = nil
+HV.HanxSplashGui = nil
+HV.HanxSplashCloseApi = nil
 pcall(function()
-	if not GUIParent then return end
+	if not HV.GUIParent then return end
 	local TweenService = game:GetService("TweenService")
 	local BG = Color3.fromRGB(4, 4, 9)
 	local TOP = Color3.fromRGB(34, 30, 60)
@@ -286,7 +287,7 @@ pcall(function()
 	logo.Position = UDim2.fromScale(0.5, 0.5)
 	logo.Size = UDim2.fromScale(1, 1)
 	logo.BackgroundTransparency = 1
-	logo.Image = HANX_ASSETS.logo_id
+	logo.Image = HV.HANX_ASSETS.logo_id
 	logo.ScaleType = Enum.ScaleType.Crop
 	logo.Parent = logoBox
 	local logoImgCorner = Instance.new("UICorner"); logoImgCorner.CornerRadius = UDim.new(0, 22); logoImgCorner.Parent = logo
@@ -403,8 +404,8 @@ pcall(function()
 	pct.Text = "0%"
 	pct.Parent = card
 
-	sg.Parent = GUIParent
-	HanxSplashGui = sg
+	sg.Parent = HV.GUIParent
+	HV.HanxSplashGui = sg
 
 	-- masuk: kartu naik, lalu elemen muncul bertahap
 	pcall(function()
@@ -432,11 +433,11 @@ pcall(function()
 			tw(root, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 1 }):Play()
 		end)
 		task.delay(0.32, function()
-			if HanxSplashGui == sg then HanxSplashGui = nil end
+			if HV.HanxSplashGui == sg then HV.HanxSplashGui = nil end
 			pcall(function() sg:Destroy() end)
 		end)
 	end
-	HanxSplashCloseApi = closeSplash
+	HV.HanxSplashCloseApi = closeSplash
 
 	-- satu sumber waktu untuk bar, persen, status, dan chip: selalu sinkron
 	local DUR = 1.8
@@ -471,13 +472,13 @@ pcall(function()
 end)
 
 -- Unduhan ikon dipisah. GUI ditampilkan dulu, ikon menyusul di belakang layar.
-local Lucide
+HV.Lucide = nil
 
-local function loadLucideLibrary()
+function HV.loadLucideLibrary()
 	pcall(function()
 		-- Cache lintas-execute: unduhan + loadstring ikon cuma sekali, execute berikutnya tidak berat.
-		local cached = SharedEnv.HanxHubV4_Lucide
-		if type(cached) == "table" then Lucide = cached; return end
+		local cached = HV.SharedEnv.HanxHubV4_Lucide
+		if type(cached) == "table" then HV.Lucide = cached; return end
 		local function wrapReq(fn) return function(u) local r = fn({ Url = u, Method = "GET" }); return r and (r.Body or r.body) end end
 		local httpGetFn = (typeof(game.HttpGet) == "function" and function(u) return game:HttpGet(u) end)
 			or (type(request) == "function" and wrapReq(request))
@@ -489,27 +490,27 @@ local function loadLucideLibrary()
 			if type(src) == "string" and #src > 0 then
 				local fn = loadstring(src)
 				if type(fn) == "function" then
-					Lucide = fn()
-					if type(Lucide) == "table" then SharedEnv.HanxHubV4_Lucide = Lucide end
+					HV.Lucide = fn()
+					if type(HV.Lucide) == "table" then HV.SharedEnv.HanxHubV4_Lucide = HV.Lucide end
 				end
 			end
 		end
 	end)
 end
 
-local Callbacks = {}
-local Connections = {}
-local unloaded = false
+HV.Callbacks = {}
+HV.Connections = {}
+HV.unloaded = false
 
-local function trackConn(conn)
-	if conn then table.insert(Connections, conn) end
+function HV.trackConn(conn)
+	if conn then table.insert(HV.Connections, conn) end
 	return conn
 end
 
-local WHITE = Color3.fromRGB(255, 255, 255)
-local MUTED_PURPLE = Color3.fromRGB(168, 152, 208)
+HV.WHITE = Color3.fromRGB(255, 255, 255)
+HV.MUTED_PURPLE = Color3.fromRGB(168, 152, 208)
 
-local Theme = {
+HV.Theme = {
 	Background    = Color3.fromRGB(7, 7, 13),
 	Sidebar       = Color3.fromRGB(11, 11, 20),
 	Panel         = Color3.fromRGB(13, 13, 24),
@@ -518,22 +519,22 @@ local Theme = {
 	Hover         = Color3.fromRGB(34, 33, 56),
 	Stroke        = Color3.fromRGB(88, 82, 136),
 	StrokeSoft    = Color3.fromRGB(46, 44, 78),
-	Text          = WHITE,
+	Text          = HV.WHITE,
 	Muted         = Color3.fromRGB(150, 148, 184),
 	Accent        = Color3.fromRGB(108, 96, 186),
 	AccentDeep    = Color3.fromRGB(64, 56, 122),
-	AccentBright  = WHITE,
-	Gold          = WHITE,
+	AccentBright  = HV.WHITE,
+	Gold          = HV.WHITE,
 	GoldSoft      = Color3.fromRGB(42, 39, 70),
-	FreeTag       = WHITE,
+	FreeTag       = HV.WHITE,
 	FreePillBg    = Color3.fromRGB(28, 40, 50),
-	ExpireAlert   = WHITE,
-	ExpireAmber   = WHITE,
-	Danger        = WHITE,
+	ExpireAlert   = HV.WHITE,
+	ExpireAmber   = HV.WHITE,
+	Danger        = HV.WHITE,
 	Off           = Color3.fromRGB(32, 32, 54),
 }
 
-local State = {
+HV.State = {
 	IsVip = false,
 	RoleText = "FREE",
 	Key = "",
@@ -545,7 +546,7 @@ local State = {
 	RedeemLocked = false,
 }
 
-local FeatureState = {
+HV.FeatureState = {
 	PlayerESP          = false,
 	KillerOutline      = false,
 	Tracker            = false,
@@ -677,19 +678,19 @@ local FeatureState = {
 	AutoLoadSlotName   = "default",
 }
 
-local function isVipUnlocked()
-	return State.IsVip == true
+function HV.isVipUnlocked()
+	return HV.State.IsVip == true
 end
 
-local function setPropSafe(obj, prop, value)
+function HV.setPropSafe(obj, prop, value)
 	obj[prop] = value
 end
 
-local function make(className, properties, parent)
+function HV.make(className, properties, parent)
 	local object = Instance.new(className)
 	if properties then
 		for property, value in pairs(properties) do
-			pcall(setPropSafe, object, property, value)
+			pcall(HV.setPropSafe, object, property, value)
 		end
 	end
 	if parent then object.Parent = parent end
@@ -697,20 +698,20 @@ local function make(className, properties, parent)
 end
 
 local function corner(parent, radius)
-	return make("UICorner", { CornerRadius = UDim.new(0, radius or 16) }, parent)
+	return HV.make("UICorner", { CornerRadius = UDim.new(0, radius or 16) }, parent)
 end
 
-local function stroke(parent, color, thickness, transparency)
-	return make("UIStroke", {
-		Color = color or Theme.Stroke,
+function HV.stroke(parent, color, thickness, transparency)
+	return HV.make("UIStroke", {
+		Color = color or HV.Theme.Stroke,
 		Thickness = thickness or 1,
 		Transparency = transparency or 0.35,
 		ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 	}, parent)
 end
 
-local function luxFill(parent, topCol, botCol, rotation)
-	local g = make("UIGradient", {
+function HV.luxFill(parent, topCol, botCol, rotation)
+	local g = HV.make("UIGradient", {
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, topCol or Color3.fromRGB(34, 31, 58)),
 			ColorSequenceKeypoint.new(1, botCol or Color3.fromRGB(19, 18, 34)),
@@ -720,8 +721,8 @@ local function luxFill(parent, topCol, botCol, rotation)
 	return g
 end
 
-local function pad(parent, left, right, top, bottom)
-	return make("UIPadding", {
+function HV.pad(parent, left, right, top, bottom)
+	return HV.make("UIPadding", {
 		PaddingLeft = UDim.new(0, left or 0),
 		PaddingRight = UDim.new(0, right or 0),
 		PaddingTop = UDim.new(0, top or 0),
@@ -730,7 +731,7 @@ local function pad(parent, left, right, top, bottom)
 end
 
 local function listLayout(parent, direction, gap, horizontalAlignment)
-	return make("UIListLayout", {
+	return HV.make("UIListLayout", {
 		FillDirection = direction or Enum.FillDirection.Vertical,
 		SortOrder = Enum.SortOrder.LayoutOrder,
 		Padding = UDim.new(0, gap or 0),
@@ -738,7 +739,7 @@ local function listLayout(parent, direction, gap, horizontalAlignment)
 	}, parent)
 end
 
-local function tween(object, properties, duration, style, dir)
+function HV.tween(object, properties, duration, style, dir)
 	if not object or not object.Parent then return end
 	local ok, tw = pcall(function()
 		return TweenService:Create(
@@ -756,27 +757,27 @@ local function tween(object, properties, duration, style, dir)
 end
 
 -- Efek hover dimatikan: hemat performa di HP.
-local function addHover(btn, normalColor, hoverColor, normalStroke, hoverStroke)
+function HV.addHover(btn, normalColor, hoverColor, normalStroke, hoverStroke)
 	if not btn then return end
-	hoverColor = hoverColor or Theme.Hover
+	hoverColor = hoverColor or HV.Theme.Hover
 	if normalStroke and hoverStroke then
-		trackConn(btn.MouseEnter:Connect(function()
+		HV.trackConn(btn.MouseEnter:Connect(function()
 			if btn:GetAttribute("Locked") == true then return end
 			btn.BackgroundColor3 = hoverColor
 			normalStroke.Color = hoverStroke
 		end))
-		trackConn(btn.MouseLeave:Connect(function()
+		HV.trackConn(btn.MouseLeave:Connect(function()
 			if btn:GetAttribute("Locked") == true then return end
 			btn.BackgroundColor3 = normalColor
-			normalStroke.Color = Theme.Stroke
+			normalStroke.Color = HV.Theme.Stroke
 		end))
 	end
 end
 
-local iconJobs = {}
-local iconJobOf = {}
+HV.iconJobs = {}
+HV.iconJobOf = {}
 
-local ICON_GLYPHS = {
+HV.ICON_GLYPHS = {
 	search = "⌕", ["square-pen"] = "✎", crown = "♛", plus = "+", minus = "−", x = "✕",
 	gauge = "◎", activity = "∿", ["sliders-horizontal"] = "≡", lock = "⚿", sparkles = "✦",
 	link = "⛓", ["key-round"] = "⚿", ["alert-triangle"] = "⚠", eye = "◉", flame = "◈",
@@ -788,17 +789,17 @@ local ICON_GLYPHS = {
 	["skip-back"] = "⏮", ["skip-forward"] = "⏭", shuffle = "⇄", ["repeat"] = "↻",
 	["repeat-1"] = "↻¹", trash = "🗑", ["refresh-cw"] = "↻", ["volume-2"] = "🔊",
 }
-local function glyphFor(name)
+function HV.glyphFor(name)
 	local n = tostring(name or ""):lower()
-	if ICON_GLYPHS[n] then return ICON_GLYPHS[n] end
+	if HV.ICON_GLYPHS[n] then return HV.ICON_GLYPHS[n] end
 	-- fallback: first letter uppercased
 	if #n > 0 then return string.upper(string.sub(n, 1, 1)) end
 	return "•"
 end
 
-local function applyIconJob(job)
+function HV.applyIconJob(job)
 	if not job or not job.obj or not job.obj.Parent then return end
-	if not (Lucide and type(Lucide.ImageLabel) == "function") then return end
+	if not (HV.Lucide and type(HV.Lucide.ImageLabel) == "function") then return end
 	-- Ikon yang sudah benar tidak dibuat ulang (mencegah ikon berkedip).
 	if job.image and job.image.Parent ~= nil then
 		if job.appliedName == job.name and job.appliedSize == job.size then
@@ -809,7 +810,7 @@ local function applyIconJob(job)
 		job.image = nil
 	end
 	pcall(function()
-		local img = Lucide.ImageLabel(job.name, job.size, {
+		local img = HV.Lucide.ImageLabel(job.name, job.size, {
 			BackgroundTransparency = 1,
 			ImageColor3 = job.color,
 			Size = UDim2.fromOffset(job.size, job.size),
@@ -826,21 +827,21 @@ local function applyIconJob(job)
 	end)
 end
 
-local function refreshAllIcons()
+function HV.refreshAllIcons()
 	task.spawn(function()
-		for i, job in ipairs(iconJobs) do
-			pcall(applyIconJob, job)
+		for i, job in ipairs(HV.iconJobs) do
+			pcall(HV.applyIconJob, job)
 			if i % 15 == 0 then task.wait() end
 		end
 	end)
 end
 
-local function addIcon(parent, iconName, size, color, position, anchor)
+function HV.addIcon(parent, iconName, size, color, position, anchor)
 	local sz = size or 18
-	local col = color or WHITE
-	if Lucide and type(Lucide.ImageLabel) == "function" then
+	local col = color or HV.WHITE
+	if HV.Lucide and type(HV.Lucide.ImageLabel) == "function" then
 		local ok, icon = pcall(function()
-			return Lucide.ImageLabel(iconName, sz, {
+			return HV.Lucide.ImageLabel(iconName, sz, {
 				BackgroundTransparency = 1,
 				ImageColor3 = col,
 				Size = UDim2.fromOffset(sz, sz),
@@ -854,12 +855,12 @@ local function addIcon(parent, iconName, size, color, position, anchor)
 			return icon
 		end
 	end
-	local lbl = make("TextLabel", {
+	local lbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromOffset(sz, sz),
 		Position = position or UDim2.new(),
 		AnchorPoint = anchor or Vector2.zero,
-		Text = glyphFor(iconName),
+		Text = HV.glyphFor(iconName),
 		TextColor3 = col,
 		TextSize = math.floor(sz * 0.9),
 		Font = Enum.Font.GothamBold,
@@ -876,28 +877,28 @@ local function addIcon(parent, iconName, size, color, position, anchor)
 		anchor = anchor,
 		obj = lbl,
 	}
-	table.insert(iconJobs, job)
-	iconJobOf[lbl] = job
+	table.insert(HV.iconJobs, job)
+	HV.iconJobOf[lbl] = job
 	return lbl
 end
 
-local function setIconGlyph(iconObj, iconName, size, color)
+function HV.setIconGlyph(iconObj, iconName, size, color)
 	if not iconObj then return end
-	local job = iconJobOf[iconObj]
+	local job = HV.iconJobOf[iconObj]
 	if job then
 		local changed = (job.name ~= iconName) or (size ~= nil and job.size ~= size)
 		job.name = iconName
 		job.size = size or job.size
 		if color then job.color = color end
 		if changed then
-			pcall(applyIconJob, job)
+			pcall(HV.applyIconJob, job)
 		elseif job.image and job.image.Parent ~= nil and color then
 			pcall(function() job.image.ImageColor3 = color end)
 		end
 		return
 	end
 	if iconObj:IsA("TextLabel") then
-		local g = glyphFor(iconName)
+		local g = HV.glyphFor(iconName)
 		if iconObj.Text ~= g then iconObj.Text = g end
 		if color then iconObj.TextColor3 = color end
 		if size then iconObj.TextSize = math.floor(size * 0.9) end
@@ -906,9 +907,9 @@ local function setIconGlyph(iconObj, iconName, size, color)
 	if not iconObj:IsA("ImageLabel") then return end
 	if color then pcall(function() iconObj.ImageColor3 = color end) end
 	if iconObj:GetAttribute("HanxIconName") == iconName then return end
-	if Lucide and type(Lucide.ImageLabel) == "function" then
+	if HV.Lucide and type(HV.Lucide.ImageLabel) == "function" then
 		pcall(function()
-			local temp = Lucide.ImageLabel(iconName, size or 14, { BackgroundTransparency = 1 })
+			local temp = HV.Lucide.ImageLabel(iconName, size or 14, { BackgroundTransparency = 1 })
 			if temp and temp.Image and temp.Image ~= "" then
 				iconObj.Image = temp.Image
 				iconObj.ImageRectOffset = temp.ImageRectOffset
@@ -921,17 +922,17 @@ local function setIconGlyph(iconObj, iconName, size, color)
 end
 
 local function invokeCallback(key, value)
-	local callback = Callbacks[key]
+	local callback = HV.Callbacks[key]
 	if type(callback) == "function" then
 		task.spawn(function()
 			local ok, err = pcall(callback, value)
-			if not ok then warn("Callback error [" .. safeToString(key, "?") .. "]:", safeToString(err, "unknown")) end
+			if not ok then warn("Callback error [" .. HV.safeToString(key, "?") .. "]:", HV.safeToString(err, "unknown")) end
 		end)
 	end
 end
 
-local function copyToClip(txt)
-	local clean = safeToString(txt, "")
+function HV.copyToClip(txt)
+	local clean = HV.safeToString(txt, "")
 	pcall(function()
 		if type(setclipboard) == "function" then
 			setclipboard(clean)
@@ -943,7 +944,7 @@ local function copyToClip(txt)
 	end)
 end
 
-local function formatDuration(sec)
+function HV.formatDuration(sec)
 	local total = math.max(0, math.floor((tonumber(sec) or 0) + 0.5))
 	local d = math.floor(total / 86400)
 	local h = math.floor((total % 86400) / 3600)
@@ -957,7 +958,7 @@ local function formatDuration(sec)
 	return string.format("%02d:%02d", m, s)
 end
 
-local function parseIsoToUnix(isoStr)
+function HV.parseIsoToUnix(isoStr)
 	if type(isoStr) ~= "string" then return nil end
 	local y, mo, d, h, mi, s = string.match(isoStr, "(%d+)%-(%d+)%-(%d+)[T ](%d+):(%d+):(%d+)")
 	if not y then return nil end
@@ -971,9 +972,9 @@ local function parseIsoToUnix(isoStr)
 end
 
 --=====VIP SAVE & AUTO ACTIVATE VIP======----
-local VIP_FOLDER_NAME = "HANX_HUB_V4_CONFIGS"
+HV.VIP_FOLDER_NAME = "HANX_HUB_V4_CONFIGS"
 
-local function hasVipFileIO()
+function HV.hasVipFileIO()
 	return type(isfolder) == "function"
 		and type(makefolder) == "function"
 		and type(isfile) == "function"
@@ -981,45 +982,45 @@ local function hasVipFileIO()
 		and type(writefile) == "function"
 end
 
-local function ensureVipFolder()
-	if not hasVipFileIO() then return false end
+function HV.ensureVipFolder()
+	if not HV.hasVipFileIO() then return false end
 	local ok = pcall(function()
-		if not isfolder(VIP_FOLDER_NAME) then
-			makefolder(VIP_FOLDER_NAME)
+		if not isfolder(HV.VIP_FOLDER_NAME) then
+			makefolder(HV.VIP_FOLDER_NAME)
 		end
 	end)
 	return ok
 end
 
-local function getSavedVipKey()
+function HV.getSavedVipKey()
 	return tostring(LocalPlayer.UserId)
 end
 
-local function getVipFilePath()
-	return VIP_FOLDER_NAME .. "/vip_" .. getSavedVipKey() .. ".json"
+function HV.getVipFilePath()
+	return HV.VIP_FOLDER_NAME .. "/vip_" .. HV.getSavedVipKey() .. ".json"
 end
 
-local function writeVipRecordToDisk(rec)
-	if not hasVipFileIO() or not ensureVipFolder() then return end
+function HV.writeVipRecordToDisk(rec)
+	if not HV.hasVipFileIO() or not HV.ensureVipFolder() then return end
 	pcall(function()
-		local path = getVipFilePath()
+		local path = HV.getVipFilePath()
 		if type(rec) == "table" then
-			writefile(path, HttpService:JSONEncode(rec))
+			writefile(path, HV.HttpService:JSONEncode(rec))
 		elseif type(delfile) == "function" and isfile(path) then
 			delfile(path)
 		end
 	end)
 end
 
-local function readVipRecordFromDisk()
-	if not hasVipFileIO() or not ensureVipFolder() then return nil end
-	local path = getVipFilePath()
+function HV.readVipRecordFromDisk()
+	if not HV.hasVipFileIO() or not HV.ensureVipFolder() then return nil end
+	local path = HV.getVipFilePath()
 	local ok, raw = pcall(function()
 		if isfile(path) then return readfile(path) end
 		return nil
 	end)
 	if ok and type(raw) == "string" and #raw > 0 then
-		local decOk, decoded = pcall(function() return HttpService:JSONDecode(raw) end)
+		local decOk, decoded = pcall(function() return HV.HttpService:JSONDecode(raw) end)
 		if decOk and type(decoded) == "table" then
 			return decoded
 		end
@@ -1027,58 +1028,58 @@ local function readVipRecordFromDisk()
 	return nil
 end
 
-local function clearSavedVip()
-	SharedEnv.HanxHubV4_SavedVip[getSavedVipKey()] = nil
-	writeVipRecordToDisk(nil)
+function HV.clearSavedVip()
+	HV.SharedEnv.HanxHubV4_SavedVip[HV.getSavedVipKey()] = nil
+	HV.writeVipRecordToDisk(nil)
 end
 
 local lastVipWriteKey, lastVipWriteAt = nil, 0
-local function saveActiveVip(cleanedKey, expClock, totalDuration)
-	local uidKey = getSavedVipKey()
+function HV.saveActiveVip(cleanedKey, expClock, totalDuration)
+	local uidKey = HV.getSavedVipKey()
 	if expClock and expClock <= os.clock() then
-		clearSavedVip()
+		HV.clearSavedVip()
 		return
 	end
 	local rec
 	if expClock and expClock > os.clock() then
 		local remainingSec = math.max(0, expClock - os.clock())
 		rec = {
-			key = safeToString(cleanedKey, State.Key or ""),
+			key = HV.safeToString(cleanedKey, HV.State.Key or ""),
 			expiresUnix = os.time() + remainingSec,
 			totalDuration = math.max(1, tonumber(totalDuration) or remainingSec),
 			permanent = false,
 		}
 	else
 		rec = {
-			key = safeToString(cleanedKey, State.Key or ""),
+			key = HV.safeToString(cleanedKey, HV.State.Key or ""),
 			expiresUnix = nil,
 			totalDuration = nil,
 			permanent = true,
 		}
 	end
-	SharedEnv.HanxHubV4_SavedVip[uidKey] = rec
+	HV.SharedEnv.HanxHubV4_SavedVip[uidKey] = rec
 	local nowWv = os.clock()
-	local kNow = safeToString(cleanedKey, State.Key or "")
+	local kNow = HV.safeToString(cleanedKey, HV.State.Key or "")
 	if kNow ~= lastVipWriteKey or (nowWv - lastVipWriteAt) >= 20 then
 		lastVipWriteKey, lastVipWriteAt = kNow, nowWv
-		writeVipRecordToDisk(rec)
+		HV.writeVipRecordToDisk(rec)
 	end
 end
 
-local function loadSavedVip()
-	local uidKey = getSavedVipKey()
-	local rec = SharedEnv.HanxHubV4_SavedVip[uidKey]
+function HV.loadSavedVip()
+	local uidKey = HV.getSavedVipKey()
+	local rec = HV.SharedEnv.HanxHubV4_SavedVip[uidKey]
 	if type(rec) ~= "table" then
-		rec = readVipRecordFromDisk()
+		rec = HV.readVipRecordFromDisk()
 		if type(rec) == "table" then
-			SharedEnv.HanxHubV4_SavedVip[uidKey] = rec
+			HV.SharedEnv.HanxHubV4_SavedVip[uidKey] = rec
 		end
 	end
 	if type(rec) ~= "table" then return nil end
 
 	if rec.permanent == true then
 		return {
-			key = safeToString(rec.key, ""),
+			key = HV.safeToString(rec.key, ""),
 			expClock = nil,
 			totalDuration = nil,
 		}
@@ -1086,22 +1087,22 @@ local function loadSavedVip()
 
 	local expUnix = tonumber(rec.expiresUnix)
 	if not expUnix or expUnix <= os.time() then
-		clearSavedVip()
+		HV.clearSavedVip()
 		return nil
 	end
 	local rem = expUnix - os.time()
 	return {
-		key = safeToString(rec.key, ""),
+		key = HV.safeToString(rec.key, ""),
 		expClock = os.clock() + rem,
 		totalDuration = math.max(rem, tonumber(rec.totalDuration) or rem),
 	}
 end
 
 --=====CONFIG MANAGER FREE======----
-local ConfigManager = {}
-local HanxMoonwalk
+HV.ConfigManager = {}
+HV.HanxMoonwalk = nil
 do
-	local FOLDER_NAME = VIP_FOLDER_NAME
+	local FOLDER_NAME = HV.VIP_FOLDER_NAME
 	local AUTO_FILE = FOLDER_NAME .. "/autoload_" .. tostring(LocalPlayer.UserId) .. ".json"
 
 	local function hasFileIO()
@@ -1113,7 +1114,7 @@ do
 	end
 
 	local function sanitizeSlotName(raw)
-		local cleaned = string.match(safeToString(raw, ""), "^%s*(.-)%s*$") or ""
+		local cleaned = string.match(HV.safeToString(raw, ""), "^%s*(.-)%s*$") or ""
 		cleaned = string.gsub(cleaned, "[^%w_%-]", "_")
 		if cleaned == "" then cleaned = "default" end
 		return string.sub(cleaned, 1, 24)
@@ -1135,155 +1136,155 @@ do
 
 	local function collectSnapshot()
 		return {
-			PlayerESP          = FeatureState.PlayerESP == true,
-			KillerOutline      = FeatureState.KillerOutline == true,
-			Tracker            = FeatureState.Tracker == true,
-			AntiAFK            = FeatureState.AntiAFK == true,
-			BoostFPS           = FeatureState.BoostFPS == true,
-			PingBooster        = FeatureState.PingBooster == true,
-			Fullbright         = FeatureState.Fullbright == true,
-			MusicEnabled       = FeatureState.MusicEnabled == true,
-			MusicVolume        = safeClamp(tonumber(FeatureState.MusicVolume) or 60, 0, 100),
-			MusicAutoPlay      = FeatureState.MusicAutoPlay == true,
-			MusicAutoReplay    = FeatureState.MusicAutoReplay == true,
-			MusicAutoNext      = FeatureState.MusicAutoNext == true,
-			MusicTrack         = safeClamp(math.floor((tonumber(FeatureState.MusicTrack) or 1) + 0.5), 1, 64),
-			MusicStyle         = (FeatureState.MusicStyle == "Neon") and "Neon" or "Modern",
+			PlayerESP          = HV.FeatureState.PlayerESP == true,
+			KillerOutline      = HV.FeatureState.KillerOutline == true,
+			Tracker            = HV.FeatureState.Tracker == true,
+			AntiAFK            = HV.FeatureState.AntiAFK == true,
+			BoostFPS           = HV.FeatureState.BoostFPS == true,
+			PingBooster        = HV.FeatureState.PingBooster == true,
+			Fullbright         = HV.FeatureState.Fullbright == true,
+			MusicEnabled       = HV.FeatureState.MusicEnabled == true,
+			MusicVolume        = HV.safeClamp(tonumber(HV.FeatureState.MusicVolume) or 60, 0, 100),
+			MusicAutoPlay      = HV.FeatureState.MusicAutoPlay == true,
+			MusicAutoReplay    = HV.FeatureState.MusicAutoReplay == true,
+			MusicAutoNext      = HV.FeatureState.MusicAutoNext == true,
+			MusicTrack         = HV.safeClamp(math.floor((tonumber(HV.FeatureState.MusicTrack) or 1) + 0.5), 1, 64),
+			MusicStyle         = (HV.FeatureState.MusicStyle == "Neon") and "Neon" or "Modern",
 			MusicCustom        = (function()
 				local out = {}
-				for _, t in ipairs(FeatureState.MusicCustom or {}) do
+				for _, t in ipairs(HV.FeatureState.MusicCustom or {}) do
 					if type(t) == "table" and type(t.Id) == "string" and t.Id ~= "" then
-						out[#out + 1] = { Name = safeToString(t.Name, "Lagu"), Id = t.Id }
+						out[#out + 1] = { Name = HV.safeToString(t.Name, "Lagu"), Id = t.Id }
 					end
 				end
 				return out
 			end)(),
-			HDMode             = FeatureState.HDMode == true,
-			TofFreeEnable      = FeatureState.TofFreeEnable == true,
-			TofFreeFov         = safeClamp(FeatureState.TofFreeFov, 15, 180),
-			TofFreeZigZag      = FeatureState.TofFreeZigZag == true,
-			TofFreeShowCircle  = FeatureState.TofFreeShowCircle == true,
-			TofFreeShowLaser   = FeatureState.TofFreeShowLaser == true,
-			TofVipEnable       = FeatureState.TofVipEnable == true,
-			TofVipCamLock      = FeatureState.TofVipCamLock == true,
-			TofVipRange        = safeClamp(FeatureState.TofVipRange, 50, 2000),
-			TofVipFov          = safeClamp(FeatureState.TofVipFov, 15, 180),
-			TofVipIgnoreFovV2 = FeatureState.TofVipIgnoreFov == true,
-			TofVipLeadScale    = safeClamp(FeatureState.TofVipLeadScale, 30, 300),
-			TofVipLineSmooth   = safeClamp(FeatureState.TofVipLineSmooth, 0, 100),
-			TofVipZigZag       = FeatureState.TofVipZigZag == true,
-			TofVipLaser        = FeatureState.TofVipLaser == true,
-			TofVipLaserOnlyAim = FeatureState.TofVipLaserOnlyAim == true,
-			TofVipLaserLen     = safeClamp(FeatureState.TofVipLaserLen, 50, 1200),
-			TofVipLaserThick   = safeClamp(FeatureState.TofVipLaserThick, 5, 60),
-			TofVipTargetBox    = FeatureState.TofVipTargetBox == true,
-			TofVipHitText      = FeatureState.TofVipHitText == true,
-			TofVipBulletSpeed = safeClamp(FeatureState.TofVipBulletSpeed, 200, 3000),
-			TofVipPingComp = safeClamp(FeatureState.TofVipPingComp, 0, 200),
-			TofVipDropComp = safeClamp(FeatureState.TofVipDropComp, 0, 200),
-			VaultEnabled = FeatureState.VaultEnabled == true,
-			VaultMode = (FeatureState.VaultMode == "Always") and "Always" or "Fast",
-			VaultUnlimited = FeatureState.VaultUnlimited == true,
-			ButcherFreeEnabled = FeatureState.ButcherFreeEnabled == true,
-			ButcherVipEnabled = FeatureState.ButcherVipEnabled == true,
-			ButcherPrediction = FeatureState.ButcherPrediction ~= false,
-			ButcherPredMult = safeClamp(tonumber(FeatureState.ButcherPredMult) or 1, 0, 3),
-			ButcherRange = safeClamp(tonumber(FeatureState.ButcherRange) or 50, 10, 200),
-			ButcherSpeed = safeClamp(tonumber(FeatureState.ButcherSpeed) or 140, 50, 300),
-			ButcherAimHeight = safeClamp(tonumber(FeatureState.ButcherAimHeight) or 0.5, -2, 3),
-			ButcherLowHp = FeatureState.ButcherLowHp == true,
-			ButcherAimHead = FeatureState.ButcherAimHead == true,
-			VeilFreeEnabled = FeatureState.VeilFreeEnabled == true,
-			VeilVipEnabled = FeatureState.VeilVipEnabled == true,
-			VeilVipPredict = FeatureState.VeilVipPredict ~= false,
-			VeilVipZig = FeatureState.VeilVipZig ~= false,
-			VeilVipRange = safeClamp(tonumber(FeatureState.VeilVipRange) or 500, 30, 800),
-			VeilVipFov = safeClamp(tonumber(FeatureState.VeilVipFov) or 230, 100, 420),
-			VeilVipSpeed = safeClamp(tonumber(FeatureState.VeilVipSpeed) or 280, 60, 400),
-			VeilVipDrop = safeClamp(tonumber(FeatureState.VeilVipDrop) or 0.5, 0, 1),
-			VeilVipMarker = FeatureState.VeilVipMarker ~= false,
-			VeilVipLine = FeatureState.VeilVipLine ~= false,
-			KillerAntiBlind = FeatureState.KillerAntiBlind == true,
-			KillerAntiLoop = FeatureState.KillerAntiLoop == true,
-			KillerAimM1 = FeatureState.KillerAimM1 == true,
-			KillerAimM1Distance = safeClamp(tonumber(FeatureState.KillerAimM1Distance) or 120, 20, 700),
-			KillerAimM1Smooth = safeClamp(tonumber(FeatureState.KillerAimM1Smooth) or 0.25, 0.01, 0.5),
-			KillerAimM1Head = FeatureState.KillerAimM1Head == true,
-			KillerAimM1Hold = FeatureState.KillerAimM1Hold == true,
-			KillerAimM1Zombie = FeatureState.KillerAimM1Zombie == true,
-			KillerAimM2 = FeatureState.KillerAimM2 == true,
-			KillerAimM2Smooth = safeClamp(tonumber(FeatureState.KillerAimM2Smooth) or 0.35, 0.05, 0.5),
-			KillerPerksInfo = FeatureState.KillerPerksInfo == true,
-			KillerAntiStun = FeatureState.KillerAntiStun == true,
-			KillerAntiStunPallet = FeatureState.KillerAntiStunPallet ~= false,
-			KillerAntiStunParry = FeatureState.KillerAntiStunParry ~= false,
-			KillerAntiStunTof = FeatureState.KillerAntiStunTof ~= false,
-			KillerAntiStunWall = FeatureState.KillerAntiStunWall ~= false,
-			CamDBD = FeatureState.CamDBD == true,
-			CamDBDSide = FeatureState.CamDBDSide or 1,
-			CamDBDSideOffset = FeatureState.CamDBDSideOffset or 2.6,
-			CamDBDHeight = FeatureState.CamDBDHeight or 1.2,
-			CamDBDZoom = FeatureState.CamDBDZoom or 9,
-			CamDBDFov = FeatureState.CamDBDFov or 75,
-			CamDBDLean = FeatureState.CamDBDLean or 0.35,
-			CamDBDDelay = safeClamp(tonumber(FeatureState.CamDBDDelay) or 20, 5, 60),
-			CamDBDFreeCursor = FeatureState.CamDBDFreeCursor == true,
-			CamDBDV2 = FeatureState.CamDBDV2 == true,
-			CamDBDV2Distance = safeClamp(tonumber(FeatureState.CamDBDV2Distance) or 13, 6, 20),
-			CamDBDV2Height = safeClamp(tonumber(FeatureState.CamDBDV2Height) or 4.2, 0, 8),
-			CamDBDV2RunSmooth = safeClamp(tonumber(FeatureState.CamDBDV2RunSmooth) or 0.1, 0.02, 0.6),
-			CamDBDV2LookSmooth = safeClamp(tonumber(FeatureState.CamDBDV2LookSmooth) or 0.28, 0.02, 0.9),
-			CamDBDV2Sens = safeClamp(tonumber(FeatureState.CamDBDV2Sens) or 0.55, 0.1, 2),
-			CamDBDV2PitchMin = safeClamp(tonumber(FeatureState.CamDBDV2PitchMin) or -0.55, -1.2, 0),
-			CamDBDV2PitchMax = safeClamp(tonumber(FeatureState.CamDBDV2PitchMax) or 0.45, 0, 1.2),
-			CamDBDV2FOV = safeClamp(tonumber(FeatureState.CamDBDV2FOV) or 70, 50, 100),
-			CamZoomOut = FeatureState.CamZoomOut == true,
-			CamZoomOutDistance = safeClamp(tonumber(FeatureState.CamZoomOutDistance) or 80, 10, 500),
-			SkipLoading = FeatureState.SkipLoading == true,
-			TrapSkill = FeatureState.TrapSkill == true,
-			TrapSkillMode = (FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
-			GenSkill = FeatureState.GenSkill == true,
-			GenSkillMode = (function(m) if m == "Instant" then return "Instant" elseif m == "Normal" then return "Normal" else return "Legit" end end)(FeatureState.GenSkillMode),
-			GenSkillCenter = safeClamp(tonumber(FeatureState.GenSkillCenter) or 113, 0, 359),
-			GenSkillHalf = safeClamp(tonumber(FeatureState.GenSkillHalf) or 7, 1, 30),
-			GenSoundMode = (FeatureState.GenSoundMode == "Normal") and "Normal" or "DBD",
-			AutoPallet = FeatureState.AutoPallet == true,
-			AutoPalletDistance = safeClamp(tonumber(FeatureState.AutoPalletDistance) or 9, 5, 60),
-			InvisVipEnable = FeatureState.InvisVipEnable == true,
-			InvisGhost = FeatureState.InvisGhost ~= false,
-			InvisAlpha = safeClamp(math.floor((tonumber(FeatureState.InvisAlpha) or 55) + 0.5), 0, 90),
-			InvisSpeed = safeClamp(math.floor((tonumber(FeatureState.InvisSpeed) or 110) + 0.5), 100, 200),
-			InvisLock = FeatureState.InvisLock == true,
-			InvisFloat = FeatureState.InvisFloat ~= false,
-			NoFallDamage = FeatureState.NoFallDamage == true,
-			AntiSlowVault = FeatureState.AntiSlowVault == true,
-			FakePerksEnable = FeatureState.FakePerksEnable == true,
-			FakePerkCooldown = safeClamp(tonumber(FeatureState.FakePerkCooldown) or 10, 0, 60),
-			FakePerkQuickRecovery = FeatureState.FakePerkQuickRecovery == true,
-			FakePerkPerfectLanding = FeatureState.FakePerkPerfectLanding == true,
-			FakePerkAdrenalineRush = FeatureState.FakePerkAdrenalineRush == true,
-			AutoRun = FeatureState.AutoRun == true,
-			AutoDodgeCrouch = FeatureState.AutoDodgeCrouch == true,
-			AutoDodgeSpear = FeatureState.AutoDodgeSpear == true,
-			AutoDodgeCrouchRange = safeClamp(tonumber(FeatureState.AutoDodgeCrouchRange) or 40, 5, 120),
-			AutoDodgeCrouchHold = safeClamp(tonumber(FeatureState.AutoDodgeCrouchHold) or 1.2, 0.2, 4),
-			AutoDodgeSpearStep = safeClamp(tonumber(FeatureState.AutoDodgeSpearStep) or 8, 3, 20),
-			AutoDodgeSpearHold = safeClamp(tonumber(FeatureState.AutoDodgeSpearHold) or 1, 0.3, 3),
-			AutoParryFreeEnable = FeatureState.AutoParryFreeEnable == true,
-			AutoParryFreeRing = FeatureState.AutoParryFreeRing ~= false,
-			AutoParryFreeRange = safeClamp(tonumber(FeatureState.AutoParryFreeRange) or 9, 1, 30),
-			AutoParryFreeRangeAuto = FeatureState.AutoParryFreeRangeAuto ~= false,
-			AutoParryFreeTiming = safeClamp(tonumber(FeatureState.AutoParryFreeTiming) or 0, 0, 400),
-			AutoParryFreeTimingAuto = FeatureState.AutoParryFreeTimingAuto ~= false,
-			AutoParryVipEnable = FeatureState.AutoParryVipEnable == true,
-			AutoParryVipRange = safeClamp(tonumber(FeatureState.AutoParryVipRange) or 9, 1, 30),
-			AutoParryVipRangeAuto = FeatureState.AutoParryVipRangeAuto ~= false,
-			AutoParryVipTiming = safeClamp(tonumber(FeatureState.AutoParryVipTiming) or 0, 0, 400),
-			AutoParryVipTimingAuto = FeatureState.AutoParryVipTimingAuto ~= false,
-			AutoParryVipHitbox = FeatureState.AutoParryVipHitbox == true,
-			AutoParryVipMode = (FeatureState.AutoParryVipMode == "Aman" or FeatureState.AutoParryVipMode == "Agresif") and FeatureState.AutoParryVipMode or "Seimbang",
+			HDMode             = HV.FeatureState.HDMode == true,
+			TofFreeEnable      = HV.FeatureState.TofFreeEnable == true,
+			TofFreeFov         = HV.safeClamp(HV.FeatureState.TofFreeFov, 15, 180),
+			TofFreeZigZag      = HV.FeatureState.TofFreeZigZag == true,
+			TofFreeShowCircle  = HV.FeatureState.TofFreeShowCircle == true,
+			TofFreeShowLaser   = HV.FeatureState.TofFreeShowLaser == true,
+			TofVipEnable       = HV.FeatureState.TofVipEnable == true,
+			TofVipCamLock      = HV.FeatureState.TofVipCamLock == true,
+			TofVipRange        = HV.safeClamp(HV.FeatureState.TofVipRange, 50, 2000),
+			TofVipFov          = HV.safeClamp(HV.FeatureState.TofVipFov, 15, 180),
+			TofVipIgnoreFovV2 = HV.FeatureState.TofVipIgnoreFov == true,
+			TofVipLeadScale    = HV.safeClamp(HV.FeatureState.TofVipLeadScale, 30, 300),
+			TofVipLineSmooth   = HV.safeClamp(HV.FeatureState.TofVipLineSmooth, 0, 100),
+			TofVipZigZag       = HV.FeatureState.TofVipZigZag == true,
+			TofVipLaser        = HV.FeatureState.TofVipLaser == true,
+			TofVipLaserOnlyAim = HV.FeatureState.TofVipLaserOnlyAim == true,
+			TofVipLaserLen     = HV.safeClamp(HV.FeatureState.TofVipLaserLen, 50, 1200),
+			TofVipLaserThick   = HV.safeClamp(HV.FeatureState.TofVipLaserThick, 5, 60),
+			TofVipTargetBox    = HV.FeatureState.TofVipTargetBox == true,
+			TofVipHitText      = HV.FeatureState.TofVipHitText == true,
+			TofVipBulletSpeed = HV.safeClamp(HV.FeatureState.TofVipBulletSpeed, 200, 3000),
+			TofVipPingComp = HV.safeClamp(HV.FeatureState.TofVipPingComp, 0, 200),
+			TofVipDropComp = HV.safeClamp(HV.FeatureState.TofVipDropComp, 0, 200),
+			VaultEnabled = HV.FeatureState.VaultEnabled == true,
+			VaultMode = (HV.FeatureState.VaultMode == "Always") and "Always" or "Fast",
+			VaultUnlimited = HV.FeatureState.VaultUnlimited == true,
+			ButcherFreeEnabled = HV.FeatureState.ButcherFreeEnabled == true,
+			ButcherVipEnabled = HV.FeatureState.ButcherVipEnabled == true,
+			ButcherPrediction = HV.FeatureState.ButcherPrediction ~= false,
+			ButcherPredMult = HV.safeClamp(tonumber(HV.FeatureState.ButcherPredMult) or 1, 0, 3),
+			ButcherRange = HV.safeClamp(tonumber(HV.FeatureState.ButcherRange) or 50, 10, 200),
+			ButcherSpeed = HV.safeClamp(tonumber(HV.FeatureState.ButcherSpeed) or 140, 50, 300),
+			ButcherAimHeight = HV.safeClamp(tonumber(HV.FeatureState.ButcherAimHeight) or 0.5, -2, 3),
+			ButcherLowHp = HV.FeatureState.ButcherLowHp == true,
+			ButcherAimHead = HV.FeatureState.ButcherAimHead == true,
+			VeilFreeEnabled = HV.FeatureState.VeilFreeEnabled == true,
+			VeilVipEnabled = HV.FeatureState.VeilVipEnabled == true,
+			VeilVipPredict = HV.FeatureState.VeilVipPredict ~= false,
+			VeilVipZig = HV.FeatureState.VeilVipZig ~= false,
+			VeilVipRange = HV.safeClamp(tonumber(HV.FeatureState.VeilVipRange) or 500, 30, 800),
+			VeilVipFov = HV.safeClamp(tonumber(HV.FeatureState.VeilVipFov) or 230, 100, 420),
+			VeilVipSpeed = HV.safeClamp(tonumber(HV.FeatureState.VeilVipSpeed) or 280, 60, 400),
+			VeilVipDrop = HV.safeClamp(tonumber(HV.FeatureState.VeilVipDrop) or 0.5, 0, 1),
+			VeilVipMarker = HV.FeatureState.VeilVipMarker ~= false,
+			VeilVipLine = HV.FeatureState.VeilVipLine ~= false,
+			KillerAntiBlind = HV.FeatureState.KillerAntiBlind == true,
+			KillerAntiLoop = HV.FeatureState.KillerAntiLoop == true,
+			KillerAimM1 = HV.FeatureState.KillerAimM1 == true,
+			KillerAimM1Distance = HV.safeClamp(tonumber(HV.FeatureState.KillerAimM1Distance) or 120, 20, 700),
+			KillerAimM1Smooth = HV.safeClamp(tonumber(HV.FeatureState.KillerAimM1Smooth) or 0.25, 0.01, 0.5),
+			KillerAimM1Head = HV.FeatureState.KillerAimM1Head == true,
+			KillerAimM1Hold = HV.FeatureState.KillerAimM1Hold == true,
+			KillerAimM1Zombie = HV.FeatureState.KillerAimM1Zombie == true,
+			KillerAimM2 = HV.FeatureState.KillerAimM2 == true,
+			KillerAimM2Smooth = HV.safeClamp(tonumber(HV.FeatureState.KillerAimM2Smooth) or 0.35, 0.05, 0.5),
+			KillerPerksInfo = HV.FeatureState.KillerPerksInfo == true,
+			KillerAntiStun = HV.FeatureState.KillerAntiStun == true,
+			KillerAntiStunPallet = HV.FeatureState.KillerAntiStunPallet ~= false,
+			KillerAntiStunParry = HV.FeatureState.KillerAntiStunParry ~= false,
+			KillerAntiStunTof = HV.FeatureState.KillerAntiStunTof ~= false,
+			KillerAntiStunWall = HV.FeatureState.KillerAntiStunWall ~= false,
+			CamDBD = HV.FeatureState.CamDBD == true,
+			CamDBDSide = HV.FeatureState.CamDBDSide or 1,
+			CamDBDSideOffset = HV.FeatureState.CamDBDSideOffset or 2.6,
+			CamDBDHeight = HV.FeatureState.CamDBDHeight or 1.2,
+			CamDBDZoom = HV.FeatureState.CamDBDZoom or 9,
+			CamDBDFov = HV.FeatureState.CamDBDFov or 75,
+			CamDBDLean = HV.FeatureState.CamDBDLean or 0.35,
+			CamDBDDelay = HV.safeClamp(tonumber(HV.FeatureState.CamDBDDelay) or 20, 5, 60),
+			CamDBDFreeCursor = HV.FeatureState.CamDBDFreeCursor == true,
+			CamDBDV2 = HV.FeatureState.CamDBDV2 == true,
+			CamDBDV2Distance = HV.safeClamp(tonumber(HV.FeatureState.CamDBDV2Distance) or 13, 6, 20),
+			CamDBDV2Height = HV.safeClamp(tonumber(HV.FeatureState.CamDBDV2Height) or 4.2, 0, 8),
+			CamDBDV2RunSmooth = HV.safeClamp(tonumber(HV.FeatureState.CamDBDV2RunSmooth) or 0.1, 0.02, 0.6),
+			CamDBDV2LookSmooth = HV.safeClamp(tonumber(HV.FeatureState.CamDBDV2LookSmooth) or 0.28, 0.02, 0.9),
+			CamDBDV2Sens = HV.safeClamp(tonumber(HV.FeatureState.CamDBDV2Sens) or 0.55, 0.1, 2),
+			CamDBDV2PitchMin = HV.safeClamp(tonumber(HV.FeatureState.CamDBDV2PitchMin) or -0.55, -1.2, 0),
+			CamDBDV2PitchMax = HV.safeClamp(tonumber(HV.FeatureState.CamDBDV2PitchMax) or 0.45, 0, 1.2),
+			CamDBDV2FOV = HV.safeClamp(tonumber(HV.FeatureState.CamDBDV2FOV) or 70, 50, 100),
+			CamZoomOut = HV.FeatureState.CamZoomOut == true,
+			CamZoomOutDistance = HV.safeClamp(tonumber(HV.FeatureState.CamZoomOutDistance) or 80, 10, 500),
+			SkipLoading = HV.FeatureState.SkipLoading == true,
+			TrapSkill = HV.FeatureState.TrapSkill == true,
+			TrapSkillMode = (HV.FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
+			GenSkill = HV.FeatureState.GenSkill == true,
+			GenSkillMode = (function(m) if m == "Instant" then return "Instant" elseif m == "Normal" then return "Normal" else return "Legit" end end)(HV.FeatureState.GenSkillMode),
+			GenSkillCenter = HV.safeClamp(tonumber(HV.FeatureState.GenSkillCenter) or 113, 0, 359),
+			GenSkillHalf = HV.safeClamp(tonumber(HV.FeatureState.GenSkillHalf) or 7, 1, 30),
+			GenSoundMode = (HV.FeatureState.GenSoundMode == "Normal") and "Normal" or "DBD",
+			AutoPallet = HV.FeatureState.AutoPallet == true,
+			AutoPalletDistance = HV.safeClamp(tonumber(HV.FeatureState.AutoPalletDistance) or 9, 5, 60),
+			InvisVipEnable = HV.FeatureState.InvisVipEnable == true,
+			InvisGhost = HV.FeatureState.InvisGhost ~= false,
+			InvisAlpha = HV.safeClamp(math.floor((tonumber(HV.FeatureState.InvisAlpha) or 55) + 0.5), 0, 90),
+			InvisSpeed = HV.safeClamp(math.floor((tonumber(HV.FeatureState.InvisSpeed) or 110) + 0.5), 100, 200),
+			InvisLock = HV.FeatureState.InvisLock == true,
+			InvisFloat = HV.FeatureState.InvisFloat ~= false,
+			NoFallDamage = HV.FeatureState.NoFallDamage == true,
+			AntiSlowVault = HV.FeatureState.AntiSlowVault == true,
+			FakePerksEnable = HV.FeatureState.FakePerksEnable == true,
+			FakePerkCooldown = HV.safeClamp(tonumber(HV.FeatureState.FakePerkCooldown) or 10, 0, 60),
+			FakePerkQuickRecovery = HV.FeatureState.FakePerkQuickRecovery == true,
+			FakePerkPerfectLanding = HV.FeatureState.FakePerkPerfectLanding == true,
+			FakePerkAdrenalineRush = HV.FeatureState.FakePerkAdrenalineRush == true,
+			AutoRun = HV.FeatureState.AutoRun == true,
+			AutoDodgeCrouch = HV.FeatureState.AutoDodgeCrouch == true,
+			AutoDodgeSpear = HV.FeatureState.AutoDodgeSpear == true,
+			AutoDodgeCrouchRange = HV.safeClamp(tonumber(HV.FeatureState.AutoDodgeCrouchRange) or 40, 5, 120),
+			AutoDodgeCrouchHold = HV.safeClamp(tonumber(HV.FeatureState.AutoDodgeCrouchHold) or 1.2, 0.2, 4),
+			AutoDodgeSpearStep = HV.safeClamp(tonumber(HV.FeatureState.AutoDodgeSpearStep) or 8, 3, 20),
+			AutoDodgeSpearHold = HV.safeClamp(tonumber(HV.FeatureState.AutoDodgeSpearHold) or 1, 0.3, 3),
+			AutoParryFreeEnable = HV.FeatureState.AutoParryFreeEnable == true,
+			AutoParryFreeRing = HV.FeatureState.AutoParryFreeRing ~= false,
+			AutoParryFreeRange = HV.safeClamp(tonumber(HV.FeatureState.AutoParryFreeRange) or 9, 1, 30),
+			AutoParryFreeRangeAuto = HV.FeatureState.AutoParryFreeRangeAuto ~= false,
+			AutoParryFreeTiming = HV.safeClamp(tonumber(HV.FeatureState.AutoParryFreeTiming) or 0, 0, 400),
+			AutoParryFreeTimingAuto = HV.FeatureState.AutoParryFreeTimingAuto ~= false,
+			AutoParryVipEnable = HV.FeatureState.AutoParryVipEnable == true,
+			AutoParryVipRange = HV.safeClamp(tonumber(HV.FeatureState.AutoParryVipRange) or 9, 1, 30),
+			AutoParryVipRangeAuto = HV.FeatureState.AutoParryVipRangeAuto ~= false,
+			AutoParryVipTiming = HV.safeClamp(tonumber(HV.FeatureState.AutoParryVipTiming) or 0, 0, 400),
+			AutoParryVipTimingAuto = HV.FeatureState.AutoParryVipTimingAuto ~= false,
+			AutoParryVipHitbox = HV.FeatureState.AutoParryVipHitbox == true,
+			AutoParryVipMode = (HV.FeatureState.AutoParryVipMode == "Aman" or HV.FeatureState.AutoParryVipMode == "Agresif") and HV.FeatureState.AutoParryVipMode or "Seimbang",
 			Visuals = (function()
-				local hv = SharedEnv.HanxFullVisuals
+				local hv = HV.SharedEnv.HanxFullVisuals
 				if type(hv) ~= "table" then return nil end
 				local function col(c)
 					if typeof(c) == "Color3" then return { c.R, c.G, c.B } end
@@ -1315,12 +1316,12 @@ do
 					BearTrapColor = col(hv.Colors and hv.Colors.BearTrap),
 				}
 			end)(),
-			MW_V2 = (HanxMoonwalk and HanxMoonwalk.V2 and HanxMoonwalk.V2.On == true),
-			MW_V2_Float = (HanxMoonwalk and HanxMoonwalk.V2 and HanxMoonwalk.V2.Float ~= nil),
-			MW_V1 = (HanxMoonwalk and HanxMoonwalk.V1 and HanxMoonwalk.V1.On == true),
-			MW_V1_Float = (HanxMoonwalk and HanxMoonwalk.V1 and HanxMoonwalk.V1.Float ~= nil),
-			MW_V1_Spam = (HanxMoonwalk and HanxMoonwalk.V1 and HanxMoonwalk.V1.Spam) or 35,
-			MW_V1_Intensity = (HanxMoonwalk and HanxMoonwalk.V1 and HanxMoonwalk.V1.Intensity) or 30,
+			MW_V2 = (HV.HanxMoonwalk and HV.HanxMoonwalk.V2 and HV.HanxMoonwalk.V2.On == true),
+			MW_V2_Float = (HV.HanxMoonwalk and HV.HanxMoonwalk.V2 and HV.HanxMoonwalk.V2.Float ~= nil),
+			MW_V1 = (HV.HanxMoonwalk and HV.HanxMoonwalk.V1 and HV.HanxMoonwalk.V1.On == true),
+			MW_V1_Float = (HV.HanxMoonwalk and HV.HanxMoonwalk.V1 and HV.HanxMoonwalk.V1.Float ~= nil),
+			MW_V1_Spam = (HV.HanxMoonwalk and HV.HanxMoonwalk.V1 and HV.HanxMoonwalk.V1.Spam) or 35,
+			MW_V1_Intensity = (HV.HanxMoonwalk and HV.HanxMoonwalk.V1 and HV.HanxMoonwalk.V1.Intensity) or 30,
 		}
 	end
 
@@ -1333,21 +1334,21 @@ do
 				return nil
 			end)
 			if ok and type(raw) == "string" and #raw > 0 then
-				local decOk, decoded = pcall(function() return HttpService:JSONDecode(raw) end)
+				local decOk, decoded = pcall(function() return HV.HttpService:JSONDecode(raw) end)
 				if decOk and type(decoded) == "table" then
-					SharedEnv.HanxHubV4_ConfigSlots[name] = decoded
+					HV.SharedEnv.HanxHubV4_ConfigSlots[name] = decoded
 					return decoded
 				end
 			end
 		end
-		local mem = SharedEnv.HanxHubV4_ConfigSlots[name]
+		local mem = HV.SharedEnv.HanxHubV4_ConfigSlots[name]
 		return type(mem) == "table" and mem or nil
 	end
 
-	function ConfigManager.ListSlots()
+	function HV.ConfigManager.ListSlots()
 		local seen = { ["default"] = true, ["survivor"] = true, ["killer"] = true }
 		local list = { "default", "survivor", "killer" }
-		for k in pairs(SharedEnv.HanxHubV4_ConfigSlots) do
+		for k in pairs(HV.SharedEnv.HanxHubV4_ConfigSlots) do
 			local clean = sanitizeSlotName(k)
 			if not seen[clean] then
 				seen[clean] = true
@@ -1359,7 +1360,7 @@ do
 				if isfolder(FOLDER_NAME) then
 					local prefix = "slot_" .. tostring(LocalPlayer.UserId) .. "_"
 					for _, filePath in ipairs(listfiles(FOLDER_NAME)) do
-						local baseName = string.match(safeToString(filePath, ""), "([^/\\]+)%.json$")
+						local baseName = string.match(HV.safeToString(filePath, ""), "([^/\\]+)%.json$")
 						if baseName and string.sub(baseName, 1, #prefix) == prefix then
 							local slot = sanitizeSlotName(string.sub(baseName, #prefix + 1))
 							if not seen[slot] then
@@ -1374,15 +1375,15 @@ do
 		return list
 	end
 
-	function ConfigManager.SaveSlot(slotName)
+	function HV.ConfigManager.SaveSlot(slotName)
 		local name = sanitizeSlotName(slotName)
 		local snap = collectSnapshot()
-		SharedEnv.HanxHubV4_ConfigSlots[name] = snap
-		FeatureState.ActiveSlotName = name
+		HV.SharedEnv.HanxHubV4_ConfigSlots[name] = snap
+		HV.FeatureState.ActiveSlotName = name
 
 		if hasFileIO() and ensureFolder() then
 			local ok = pcall(function()
-				writefile(slotFilePath(name), HttpService:JSONEncode(snap))
+				writefile(slotFilePath(name), HV.HttpService:JSONEncode(snap))
 			end)
 			if ok then
 				return true, "Saved slot '" .. name .. "' (file)"
@@ -1391,9 +1392,9 @@ do
 		return true, "Saved slot '" .. name .. "' (session)"
 	end
 
-	function ConfigManager.ApplySnapshot(data)
+	function HV.ConfigManager.ApplySnapshot(data)
 		if type(data) ~= "table" then return false end
-		local vip = isVipUnlocked()
+		local vip = HV.isVipUnlocked()
 		-- Beri jeda kecil tiap 10 fitur supaya load/auto load tidak bikin lag spike.
 		local __rawInvoke = invokeCallback
 		local __count = 0
@@ -1403,327 +1404,327 @@ do
 			if __count % 10 == 0 then task.wait() end
 		end
 
-		FeatureState.PlayerESP          = (data.PlayerESP == true)
-		FeatureState.AntiAFK            = (data.AntiAFK == true)
-		FeatureState.BoostFPS           = (data.BoostFPS == true)
-		FeatureState.PingBooster        = (data.PingBooster == true)
-		FeatureState.Fullbright         = (data.Fullbright == true)
-		FeatureState.MusicVolume        = safeClamp(tonumber(data.MusicVolume) or 60, 0, 100)
-		FeatureState.MusicAutoPlay      = (data.MusicAutoPlay == true)
-		FeatureState.MusicAutoReplay    = (data.MusicAutoReplay == true)
-		FeatureState.MusicAutoNext      = (data.MusicAutoNext == true)
-		FeatureState.MusicTrack         = safeClamp(math.floor((tonumber(data.MusicTrack) or 1) + 0.5), 1, 64)
-		FeatureState.MusicStyle         = (data.MusicStyle == "Neon") and "Neon" or "Modern"
-		FeatureState.MusicCustom        = {}
+		HV.FeatureState.PlayerESP          = (data.PlayerESP == true)
+		HV.FeatureState.AntiAFK            = (data.AntiAFK == true)
+		HV.FeatureState.BoostFPS           = (data.BoostFPS == true)
+		HV.FeatureState.PingBooster        = (data.PingBooster == true)
+		HV.FeatureState.Fullbright         = (data.Fullbright == true)
+		HV.FeatureState.MusicVolume        = HV.safeClamp(tonumber(data.MusicVolume) or 60, 0, 100)
+		HV.FeatureState.MusicAutoPlay      = (data.MusicAutoPlay == true)
+		HV.FeatureState.MusicAutoReplay    = (data.MusicAutoReplay == true)
+		HV.FeatureState.MusicAutoNext      = (data.MusicAutoNext == true)
+		HV.FeatureState.MusicTrack         = HV.safeClamp(math.floor((tonumber(data.MusicTrack) or 1) + 0.5), 1, 64)
+		HV.FeatureState.MusicStyle         = (data.MusicStyle == "Neon") and "Neon" or "Modern"
+		HV.FeatureState.MusicCustom        = {}
 		if type(data.MusicCustom) == "table" then
 			for _, t in ipairs(data.MusicCustom) do
 				if type(t) == "table" and type(t.Id) == "string" and t.Id ~= "" then
-					local nm = safeToString(t.Name, "Lagu")
-					FeatureState.MusicCustom[#FeatureState.MusicCustom + 1] = { Name = string.sub(nm, 1, 40), Id = t.Id }
+					local nm = HV.safeToString(t.Name, "Lagu")
+					HV.FeatureState.MusicCustom[#HV.FeatureState.MusicCustom + 1] = { Name = string.sub(nm, 1, 40), Id = t.Id }
 				end
 			end
 		end
-		FeatureState.MusicEnabled       = (data.MusicEnabled == true)
-		FeatureState.HDMode             = vip and (data.HDMode == true) or false
-		FeatureState.KillerOutline      = vip and (data.KillerOutline == true) or false
-		FeatureState.Tracker            = vip and (data.Tracker == true) or false
-		FeatureState.TofFreeEnable      = (data.TofFreeEnable == true)
-		FeatureState.TofFreeFov         = safeClamp(data.TofFreeFov, 15, 180)
-		FeatureState.TofFreeZigZag      = (data.TofFreeZigZag == true)
-		FeatureState.TofFreeShowCircle  = (data.TofFreeShowCircle == true)
-		FeatureState.TofFreeShowLaser   = (data.TofFreeShowLaser == true)
-		FeatureState.TofVipEnable       = vip and (data.TofVipEnable == true) or false
-		FeatureState.TofVipCamLock      = (data.TofVipCamLock == true)
-		FeatureState.TofVipRange        = safeClamp(data.TofVipRange or 450, 50, 2000)
-		FeatureState.TofVipFov          = safeClamp(data.TofVipFov or 180, 15, 180)
-		FeatureState.TofVipIgnoreFov = (data.TofVipIgnoreFovV2 == true)
-		FeatureState.TofVipLeadScale    = safeClamp(data.TofVipLeadScale or 100, 30, 300)
-		FeatureState.TofVipLineSmooth   = safeClamp(data.TofVipLineSmooth or 70, 0, 100)
-		FeatureState.TofVipZigZag       = (data.TofVipZigZag == true)
-		FeatureState.TofVipLaser        = (data.TofVipLaser == true)
-		FeatureState.TofVipLaserOnlyAim = (data.TofVipLaserOnlyAim == true)
-		FeatureState.TofVipLaserLen     = safeClamp(data.TofVipLaserLen or 550, 50, 1200)
-		FeatureState.TofVipLaserThick   = safeClamp(data.TofVipLaserThick or 16, 5, 60)
-		FeatureState.TofVipTargetBox    = (data.TofVipTargetBox == true)
-		FeatureState.TofVipHitText      = (data.TofVipHitText == true)
-		FeatureState.TofVipBulletSpeed = safeClamp(data.TofVipBulletSpeed or 800, 200, 3000)
-		FeatureState.TofVipPingComp = safeClamp(data.TofVipPingComp or 60, 0, 200)
-		FeatureState.TofVipDropComp = safeClamp(data.TofVipDropComp or 100, 0, 200)
-		FeatureState.VaultEnabled = (data.VaultEnabled == true)
-		FeatureState.VaultMode = (data.VaultMode == "Always") and "Always" or "Fast"
-		FeatureState.VaultUnlimited = (data.VaultUnlimited == true)
-		FeatureState.ButcherFreeEnabled = (data.ButcherFreeEnabled == true)
-		FeatureState.ButcherVipEnabled = vip and (data.ButcherVipEnabled == true) or false
-		FeatureState.ButcherPrediction = (data.ButcherPrediction ~= false)
-		FeatureState.ButcherPredMult = safeClamp(tonumber(data.ButcherPredMult) or 1, 0, 3)
-		FeatureState.ButcherRange = safeClamp(tonumber(data.ButcherRange) or 50, 10, 200)
-		FeatureState.ButcherSpeed = safeClamp(tonumber(data.ButcherSpeed) or 140, 50, 300)
-		FeatureState.ButcherAimHeight = safeClamp(tonumber(data.ButcherAimHeight) or 0.5, -2, 3)
-		FeatureState.ButcherLowHp = (data.ButcherLowHp == true)
-		FeatureState.ButcherAimHead = vip and (data.ButcherAimHead == true) or false
-		FeatureState.VeilFreeEnabled = (data.VeilFreeEnabled == true)
-		FeatureState.VeilVipEnabled = vip and (data.VeilVipEnabled == true) or false
-		FeatureState.VeilVipPredict = (data.VeilVipPredict ~= false)
-		FeatureState.VeilVipZig = (data.VeilVipZig ~= false)
-		FeatureState.VeilVipRange = safeClamp(tonumber(data.VeilVipRange) or 500, 30, 800)
-		FeatureState.VeilVipFov = safeClamp(tonumber(data.VeilVipFov) or 230, 100, 420)
-		FeatureState.VeilVipSpeed = safeClamp(tonumber(data.VeilVipSpeed) or 280, 60, 400)
-		FeatureState.VeilVipDrop = safeClamp(tonumber(data.VeilVipDrop) or 0.5, 0, 1)
-		FeatureState.VeilVipMarker = (data.VeilVipMarker ~= false)
-		FeatureState.VeilVipLine = (data.VeilVipLine ~= false)
-		FeatureState.KillerAntiBlind = (data.KillerAntiBlind == true)
-		FeatureState.KillerAntiLoop = (data.KillerAntiLoop == true)
-		FeatureState.KillerAimM1 = (data.KillerAimM1 == true)
-		FeatureState.KillerAimM1Distance = safeClamp(tonumber(data.KillerAimM1Distance) or 120, 20, 700)
-		FeatureState.KillerAimM1Smooth = safeClamp(tonumber(data.KillerAimM1Smooth) or 0.25, 0.01, 0.5)
-		FeatureState.KillerAimM1Head = (data.KillerAimM1Head == true)
-		FeatureState.KillerAimM1Hold = (data.KillerAimM1Hold == true)
-		FeatureState.KillerAimM1Zombie = (data.KillerAimM1Zombie == true)
-		FeatureState.KillerAimM2 = (data.KillerAimM2 == true)
-		FeatureState.KillerAimM2Smooth = safeClamp(tonumber(data.KillerAimM2Smooth) or 0.35, 0.05, 0.5)
-		FeatureState.KillerPerksInfo = (data.KillerPerksInfo == true)
-		FeatureState.KillerAntiStun = (data.KillerAntiStun == true)
-		FeatureState.KillerAntiStunPallet = (data.KillerAntiStunPallet ~= false)
-		FeatureState.KillerAntiStunParry = (data.KillerAntiStunParry ~= false)
-		FeatureState.KillerAntiStunTof = (data.KillerAntiStunTof ~= false)
-		FeatureState.KillerAntiStunWall = (data.KillerAntiStunWall ~= false)
-		FeatureState.CamDBD = (data.CamDBD == true)
-		FeatureState.CamDBDSide = tonumber(data.CamDBDSide) or 1
-		FeatureState.CamDBDSideOffset = tonumber(data.CamDBDSideOffset) or 2.6
-		FeatureState.CamDBDHeight = tonumber(data.CamDBDHeight) or 1.2
-		FeatureState.CamDBDZoom = tonumber(data.CamDBDZoom) or 9
-		FeatureState.CamDBDFov = tonumber(data.CamDBDFov) or 75
-		FeatureState.CamDBDLean = tonumber(data.CamDBDLean) or 0.35
-		FeatureState.CamDBDDelay = safeClamp(tonumber(data.CamDBDDelay) or 20, 5, 60)
-		FeatureState.CamDBDFreeCursor = (data.CamDBDFreeCursor == true)
-		FeatureState.CamDBDV2 = (data.CamDBDV2 == true)
-		FeatureState.CamDBDV2Distance = safeClamp(tonumber(data.CamDBDV2Distance) or 13, 6, 20)
-		FeatureState.CamDBDV2Height = safeClamp(tonumber(data.CamDBDV2Height) or 4.2, 0, 8)
-		FeatureState.CamDBDV2RunSmooth = safeClamp(tonumber(data.CamDBDV2RunSmooth) or 0.1, 0.02, 0.6)
-		FeatureState.CamDBDV2LookSmooth = safeClamp(tonumber(data.CamDBDV2LookSmooth) or 0.28, 0.02, 0.9)
-		FeatureState.CamDBDV2Sens = safeClamp(tonumber(data.CamDBDV2Sens) or 0.55, 0.1, 2)
-		FeatureState.CamDBDV2PitchMin = safeClamp(tonumber(data.CamDBDV2PitchMin) or -0.55, -1.2, 0)
-		FeatureState.CamDBDV2PitchMax = safeClamp(tonumber(data.CamDBDV2PitchMax) or 0.45, 0, 1.2)
-		FeatureState.CamDBDV2FOV = safeClamp(tonumber(data.CamDBDV2FOV) or 70, 50, 100)
-		FeatureState.CamZoomOut = (data.CamZoomOut == true)
-		FeatureState.CamZoomOutDistance = safeClamp(tonumber(data.CamZoomOutDistance) or 80, 10, 500)
-		if FeatureState.CamZoomOut then FeatureState.CamDBD = false; FeatureState.CamDBDV2 = false end
-		if FeatureState.CamDBDV2 then FeatureState.CamDBD = false end
-		FeatureState.SkipLoading = (data.SkipLoading == true)
-		FeatureState.TrapSkill = (data.TrapSkill == true)
-		FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
+		HV.FeatureState.MusicEnabled       = (data.MusicEnabled == true)
+		HV.FeatureState.HDMode             = vip and (data.HDMode == true) or false
+		HV.FeatureState.KillerOutline      = vip and (data.KillerOutline == true) or false
+		HV.FeatureState.Tracker            = vip and (data.Tracker == true) or false
+		HV.FeatureState.TofFreeEnable      = (data.TofFreeEnable == true)
+		HV.FeatureState.TofFreeFov         = HV.safeClamp(data.TofFreeFov, 15, 180)
+		HV.FeatureState.TofFreeZigZag      = (data.TofFreeZigZag == true)
+		HV.FeatureState.TofFreeShowCircle  = (data.TofFreeShowCircle == true)
+		HV.FeatureState.TofFreeShowLaser   = (data.TofFreeShowLaser == true)
+		HV.FeatureState.TofVipEnable       = vip and (data.TofVipEnable == true) or false
+		HV.FeatureState.TofVipCamLock      = (data.TofVipCamLock == true)
+		HV.FeatureState.TofVipRange        = HV.safeClamp(data.TofVipRange or 450, 50, 2000)
+		HV.FeatureState.TofVipFov          = HV.safeClamp(data.TofVipFov or 180, 15, 180)
+		HV.FeatureState.TofVipIgnoreFov = (data.TofVipIgnoreFovV2 == true)
+		HV.FeatureState.TofVipLeadScale    = HV.safeClamp(data.TofVipLeadScale or 100, 30, 300)
+		HV.FeatureState.TofVipLineSmooth   = HV.safeClamp(data.TofVipLineSmooth or 70, 0, 100)
+		HV.FeatureState.TofVipZigZag       = (data.TofVipZigZag == true)
+		HV.FeatureState.TofVipLaser        = (data.TofVipLaser == true)
+		HV.FeatureState.TofVipLaserOnlyAim = (data.TofVipLaserOnlyAim == true)
+		HV.FeatureState.TofVipLaserLen     = HV.safeClamp(data.TofVipLaserLen or 550, 50, 1200)
+		HV.FeatureState.TofVipLaserThick   = HV.safeClamp(data.TofVipLaserThick or 16, 5, 60)
+		HV.FeatureState.TofVipTargetBox    = (data.TofVipTargetBox == true)
+		HV.FeatureState.TofVipHitText      = (data.TofVipHitText == true)
+		HV.FeatureState.TofVipBulletSpeed = HV.safeClamp(data.TofVipBulletSpeed or 800, 200, 3000)
+		HV.FeatureState.TofVipPingComp = HV.safeClamp(data.TofVipPingComp or 60, 0, 200)
+		HV.FeatureState.TofVipDropComp = HV.safeClamp(data.TofVipDropComp or 100, 0, 200)
+		HV.FeatureState.VaultEnabled = (data.VaultEnabled == true)
+		HV.FeatureState.VaultMode = (data.VaultMode == "Always") and "Always" or "Fast"
+		HV.FeatureState.VaultUnlimited = (data.VaultUnlimited == true)
+		HV.FeatureState.ButcherFreeEnabled = (data.ButcherFreeEnabled == true)
+		HV.FeatureState.ButcherVipEnabled = vip and (data.ButcherVipEnabled == true) or false
+		HV.FeatureState.ButcherPrediction = (data.ButcherPrediction ~= false)
+		HV.FeatureState.ButcherPredMult = HV.safeClamp(tonumber(data.ButcherPredMult) or 1, 0, 3)
+		HV.FeatureState.ButcherRange = HV.safeClamp(tonumber(data.ButcherRange) or 50, 10, 200)
+		HV.FeatureState.ButcherSpeed = HV.safeClamp(tonumber(data.ButcherSpeed) or 140, 50, 300)
+		HV.FeatureState.ButcherAimHeight = HV.safeClamp(tonumber(data.ButcherAimHeight) or 0.5, -2, 3)
+		HV.FeatureState.ButcherLowHp = (data.ButcherLowHp == true)
+		HV.FeatureState.ButcherAimHead = vip and (data.ButcherAimHead == true) or false
+		HV.FeatureState.VeilFreeEnabled = (data.VeilFreeEnabled == true)
+		HV.FeatureState.VeilVipEnabled = vip and (data.VeilVipEnabled == true) or false
+		HV.FeatureState.VeilVipPredict = (data.VeilVipPredict ~= false)
+		HV.FeatureState.VeilVipZig = (data.VeilVipZig ~= false)
+		HV.FeatureState.VeilVipRange = HV.safeClamp(tonumber(data.VeilVipRange) or 500, 30, 800)
+		HV.FeatureState.VeilVipFov = HV.safeClamp(tonumber(data.VeilVipFov) or 230, 100, 420)
+		HV.FeatureState.VeilVipSpeed = HV.safeClamp(tonumber(data.VeilVipSpeed) or 280, 60, 400)
+		HV.FeatureState.VeilVipDrop = HV.safeClamp(tonumber(data.VeilVipDrop) or 0.5, 0, 1)
+		HV.FeatureState.VeilVipMarker = (data.VeilVipMarker ~= false)
+		HV.FeatureState.VeilVipLine = (data.VeilVipLine ~= false)
+		HV.FeatureState.KillerAntiBlind = (data.KillerAntiBlind == true)
+		HV.FeatureState.KillerAntiLoop = (data.KillerAntiLoop == true)
+		HV.FeatureState.KillerAimM1 = (data.KillerAimM1 == true)
+		HV.FeatureState.KillerAimM1Distance = HV.safeClamp(tonumber(data.KillerAimM1Distance) or 120, 20, 700)
+		HV.FeatureState.KillerAimM1Smooth = HV.safeClamp(tonumber(data.KillerAimM1Smooth) or 0.25, 0.01, 0.5)
+		HV.FeatureState.KillerAimM1Head = (data.KillerAimM1Head == true)
+		HV.FeatureState.KillerAimM1Hold = (data.KillerAimM1Hold == true)
+		HV.FeatureState.KillerAimM1Zombie = (data.KillerAimM1Zombie == true)
+		HV.FeatureState.KillerAimM2 = (data.KillerAimM2 == true)
+		HV.FeatureState.KillerAimM2Smooth = HV.safeClamp(tonumber(data.KillerAimM2Smooth) or 0.35, 0.05, 0.5)
+		HV.FeatureState.KillerPerksInfo = (data.KillerPerksInfo == true)
+		HV.FeatureState.KillerAntiStun = (data.KillerAntiStun == true)
+		HV.FeatureState.KillerAntiStunPallet = (data.KillerAntiStunPallet ~= false)
+		HV.FeatureState.KillerAntiStunParry = (data.KillerAntiStunParry ~= false)
+		HV.FeatureState.KillerAntiStunTof = (data.KillerAntiStunTof ~= false)
+		HV.FeatureState.KillerAntiStunWall = (data.KillerAntiStunWall ~= false)
+		HV.FeatureState.CamDBD = (data.CamDBD == true)
+		HV.FeatureState.CamDBDSide = tonumber(data.CamDBDSide) or 1
+		HV.FeatureState.CamDBDSideOffset = tonumber(data.CamDBDSideOffset) or 2.6
+		HV.FeatureState.CamDBDHeight = tonumber(data.CamDBDHeight) or 1.2
+		HV.FeatureState.CamDBDZoom = tonumber(data.CamDBDZoom) or 9
+		HV.FeatureState.CamDBDFov = tonumber(data.CamDBDFov) or 75
+		HV.FeatureState.CamDBDLean = tonumber(data.CamDBDLean) or 0.35
+		HV.FeatureState.CamDBDDelay = HV.safeClamp(tonumber(data.CamDBDDelay) or 20, 5, 60)
+		HV.FeatureState.CamDBDFreeCursor = (data.CamDBDFreeCursor == true)
+		HV.FeatureState.CamDBDV2 = (data.CamDBDV2 == true)
+		HV.FeatureState.CamDBDV2Distance = HV.safeClamp(tonumber(data.CamDBDV2Distance) or 13, 6, 20)
+		HV.FeatureState.CamDBDV2Height = HV.safeClamp(tonumber(data.CamDBDV2Height) or 4.2, 0, 8)
+		HV.FeatureState.CamDBDV2RunSmooth = HV.safeClamp(tonumber(data.CamDBDV2RunSmooth) or 0.1, 0.02, 0.6)
+		HV.FeatureState.CamDBDV2LookSmooth = HV.safeClamp(tonumber(data.CamDBDV2LookSmooth) or 0.28, 0.02, 0.9)
+		HV.FeatureState.CamDBDV2Sens = HV.safeClamp(tonumber(data.CamDBDV2Sens) or 0.55, 0.1, 2)
+		HV.FeatureState.CamDBDV2PitchMin = HV.safeClamp(tonumber(data.CamDBDV2PitchMin) or -0.55, -1.2, 0)
+		HV.FeatureState.CamDBDV2PitchMax = HV.safeClamp(tonumber(data.CamDBDV2PitchMax) or 0.45, 0, 1.2)
+		HV.FeatureState.CamDBDV2FOV = HV.safeClamp(tonumber(data.CamDBDV2FOV) or 70, 50, 100)
+		HV.FeatureState.CamZoomOut = (data.CamZoomOut == true)
+		HV.FeatureState.CamZoomOutDistance = HV.safeClamp(tonumber(data.CamZoomOutDistance) or 80, 10, 500)
+		if HV.FeatureState.CamZoomOut then HV.FeatureState.CamDBD = false; HV.FeatureState.CamDBDV2 = false end
+		if HV.FeatureState.CamDBDV2 then HV.FeatureState.CamDBD = false end
+		HV.FeatureState.SkipLoading = (data.SkipLoading == true)
+		HV.FeatureState.TrapSkill = (data.TrapSkill == true)
+		HV.FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
 		-- mode lama (Normal/Perfect) otomatis jadi Legit; engine sekarang : Legit | Instant
-		FeatureState.GenSkillMode = (function(m) m = string.upper(tostring(m or "NORMAL")) if m == "INSTANT" then return "Instant" elseif m == "LEGIT" or m == "PERFECT" then return "Legit" else return "Normal" end end)(data.GenSkillMode)
-		FeatureState.GenSkill = (data.GenSkill == true)
-		FeatureState.GenSkillCenter = safeClamp(tonumber(data.GenSkillCenter) or 113, 0, 359)
-		FeatureState.GenSkillHalf = safeClamp(tonumber(data.GenSkillHalf) or 7, 1, 30)
-		FeatureState.GenSoundMode = (string.upper(tostring(data.GenSoundMode or "")) == "NORMAL") and "Normal" or "DBD"
-		FeatureState.AutoPallet = (data.AutoPallet == true)
-		FeatureState.AutoPalletDistance = safeClamp(tonumber(data.AutoPalletDistance) or 9, 5, 60)
-		FeatureState.InvisVipEnable = vip and (data.InvisVipEnable == true) or false
-		FeatureState.InvisGhost = (data.InvisGhost ~= false)
-		FeatureState.InvisAlpha = safeClamp(math.floor((tonumber(data.InvisAlpha) or 55) + 0.5), 0, 90)
-		FeatureState.InvisSpeed = safeClamp(math.floor((tonumber(data.InvisSpeed) or 110) + 0.5), 100, 200)
-		FeatureState.InvisLock = (data.InvisLock == true)
-		FeatureState.InvisFloat = (data.InvisFloat ~= false)
-		FeatureState.NoFallDamage = (data.NoFallDamage == true)
-		FeatureState.AntiSlowVault = (data.AntiSlowVault == true)
-		FeatureState.FakePerksEnable = (data.FakePerksEnable == true)
-		FeatureState.FakePerkCooldown = safeClamp(tonumber(data.FakePerkCooldown) or 10, 0, 60)
-		FeatureState.FakePerkQuickRecovery = (data.FakePerkQuickRecovery == true)
-		FeatureState.FakePerkPerfectLanding = (data.FakePerkPerfectLanding == true)
-		FeatureState.FakePerkAdrenalineRush = (data.FakePerkAdrenalineRush == true)
-		FeatureState.AutoRun = (data.AutoRun == true) or (data.AutoRunPC == true) or (data.AutoRunMobile == true)
-		FeatureState.AutoDodgeCrouch = (data.AutoDodgeCrouch == true)
-		FeatureState.AutoDodgeSpear = (data.AutoDodgeSpear == true)
-		FeatureState.AutoDodgeCrouchRange = safeClamp(tonumber(data.AutoDodgeCrouchRange) or 40, 5, 120)
-		FeatureState.AutoDodgeCrouchHold = safeClamp(tonumber(data.AutoDodgeCrouchHold) or 1.2, 0.2, 4)
-		FeatureState.AutoDodgeSpearStep = safeClamp(tonumber(data.AutoDodgeSpearStep) or 8, 3, 20)
-		FeatureState.AutoDodgeSpearHold = safeClamp(tonumber(data.AutoDodgeSpearHold) or 1, 0.3, 3)
+		HV.FeatureState.GenSkillMode = (function(m) m = string.upper(tostring(m or "NORMAL")) if m == "INSTANT" then return "Instant" elseif m == "LEGIT" or m == "PERFECT" then return "Legit" else return "Normal" end end)(data.GenSkillMode)
+		HV.FeatureState.GenSkill = (data.GenSkill == true)
+		HV.FeatureState.GenSkillCenter = HV.safeClamp(tonumber(data.GenSkillCenter) or 113, 0, 359)
+		HV.FeatureState.GenSkillHalf = HV.safeClamp(tonumber(data.GenSkillHalf) or 7, 1, 30)
+		HV.FeatureState.GenSoundMode = (string.upper(tostring(data.GenSoundMode or "")) == "NORMAL") and "Normal" or "DBD"
+		HV.FeatureState.AutoPallet = (data.AutoPallet == true)
+		HV.FeatureState.AutoPalletDistance = HV.safeClamp(tonumber(data.AutoPalletDistance) or 9, 5, 60)
+		HV.FeatureState.InvisVipEnable = vip and (data.InvisVipEnable == true) or false
+		HV.FeatureState.InvisGhost = (data.InvisGhost ~= false)
+		HV.FeatureState.InvisAlpha = HV.safeClamp(math.floor((tonumber(data.InvisAlpha) or 55) + 0.5), 0, 90)
+		HV.FeatureState.InvisSpeed = HV.safeClamp(math.floor((tonumber(data.InvisSpeed) or 110) + 0.5), 100, 200)
+		HV.FeatureState.InvisLock = (data.InvisLock == true)
+		HV.FeatureState.InvisFloat = (data.InvisFloat ~= false)
+		HV.FeatureState.NoFallDamage = (data.NoFallDamage == true)
+		HV.FeatureState.AntiSlowVault = (data.AntiSlowVault == true)
+		HV.FeatureState.FakePerksEnable = (data.FakePerksEnable == true)
+		HV.FeatureState.FakePerkCooldown = HV.safeClamp(tonumber(data.FakePerkCooldown) or 10, 0, 60)
+		HV.FeatureState.FakePerkQuickRecovery = (data.FakePerkQuickRecovery == true)
+		HV.FeatureState.FakePerkPerfectLanding = (data.FakePerkPerfectLanding == true)
+		HV.FeatureState.FakePerkAdrenalineRush = (data.FakePerkAdrenalineRush == true)
+		HV.FeatureState.AutoRun = (data.AutoRun == true) or (data.AutoRunPC == true) or (data.AutoRunMobile == true)
+		HV.FeatureState.AutoDodgeCrouch = (data.AutoDodgeCrouch == true)
+		HV.FeatureState.AutoDodgeSpear = (data.AutoDodgeSpear == true)
+		HV.FeatureState.AutoDodgeCrouchRange = HV.safeClamp(tonumber(data.AutoDodgeCrouchRange) or 40, 5, 120)
+		HV.FeatureState.AutoDodgeCrouchHold = HV.safeClamp(tonumber(data.AutoDodgeCrouchHold) or 1.2, 0.2, 4)
+		HV.FeatureState.AutoDodgeSpearStep = HV.safeClamp(tonumber(data.AutoDodgeSpearStep) or 8, 3, 20)
+		HV.FeatureState.AutoDodgeSpearHold = HV.safeClamp(tonumber(data.AutoDodgeSpearHold) or 1, 0.3, 3)
 
-		FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
-		FeatureState.AutoParryFreeRing = (data.AutoParryFreeRing ~= false)
-		FeatureState.AutoParryFreeRange = safeClamp(tonumber(data.AutoParryFreeRange) or 9, 1, 30)
-		FeatureState.AutoParryFreeRangeAuto = (data.AutoParryFreeRangeAuto ~= false)
-		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(data.AutoParryFreeTiming) or 0, 0, 400)
-		FeatureState.AutoParryFreeTimingAuto = (data.AutoParryFreeTimingAuto ~= false)
-		FeatureState.AutoParryVipEnable = (data.AutoParryVipEnable == true)
-		FeatureState.AutoParryVipRange = safeClamp(tonumber(data.AutoParryVipRange) or 9, 1, 30)
-		FeatureState.AutoParryVipRangeAuto = (data.AutoParryVipRangeAuto ~= false)
-		FeatureState.AutoParryVipTiming = safeClamp(tonumber(data.AutoParryVipTiming) or 0, 0, 400)
-		FeatureState.AutoParryVipTimingAuto = (data.AutoParryVipTimingAuto ~= false)
-		FeatureState.AutoParryVipHitbox = (data.AutoParryVipHitbox == true)
-		FeatureState.AutoParryVipMode = (data.AutoParryVipMode == "Aman" or data.AutoParryVipMode == "Agresif") and data.AutoParryVipMode or "Seimbang"
+		HV.FeatureState.AutoParryFreeEnable = (data.AutoParryFreeEnable == true)
+		HV.FeatureState.AutoParryFreeRing = (data.AutoParryFreeRing ~= false)
+		HV.FeatureState.AutoParryFreeRange = HV.safeClamp(tonumber(data.AutoParryFreeRange) or 9, 1, 30)
+		HV.FeatureState.AutoParryFreeRangeAuto = (data.AutoParryFreeRangeAuto ~= false)
+		HV.FeatureState.AutoParryFreeTiming = HV.safeClamp(tonumber(data.AutoParryFreeTiming) or 0, 0, 400)
+		HV.FeatureState.AutoParryFreeTimingAuto = (data.AutoParryFreeTimingAuto ~= false)
+		HV.FeatureState.AutoParryVipEnable = (data.AutoParryVipEnable == true)
+		HV.FeatureState.AutoParryVipRange = HV.safeClamp(tonumber(data.AutoParryVipRange) or 9, 1, 30)
+		HV.FeatureState.AutoParryVipRangeAuto = (data.AutoParryVipRangeAuto ~= false)
+		HV.FeatureState.AutoParryVipTiming = HV.safeClamp(tonumber(data.AutoParryVipTiming) or 0, 0, 400)
+		HV.FeatureState.AutoParryVipTimingAuto = (data.AutoParryVipTimingAuto ~= false)
+		HV.FeatureState.AutoParryVipHitbox = (data.AutoParryVipHitbox == true)
+		HV.FeatureState.AutoParryVipMode = (data.AutoParryVipMode == "Aman" or data.AutoParryVipMode == "Agresif") and data.AutoParryVipMode or "Seimbang"
 
-		invokeCallback("Survivor / AutoParryFreeRing", FeatureState.AutoParryFreeRing)
-		invokeCallback("Survivor / AutoParryFreeRange", FeatureState.AutoParryFreeRange)
-		invokeCallback("Survivor / AutoParryFreeRangeAuto", FeatureState.AutoParryFreeRangeAuto)
-		invokeCallback("Survivor / AutoParryFreeTiming", FeatureState.AutoParryFreeTiming)
-		invokeCallback("Survivor / AutoParryFreeTimingAuto", FeatureState.AutoParryFreeTimingAuto)
-		invokeCallback("Survivor / AutoParryVipRange", FeatureState.AutoParryVipRange)
-		invokeCallback("Survivor / AutoParryVipRangeAuto", FeatureState.AutoParryVipRangeAuto)
-		invokeCallback("Survivor / AutoParryVipTiming", FeatureState.AutoParryVipTiming)
-		invokeCallback("Survivor / AutoParryVipTimingAuto", FeatureState.AutoParryVipTimingAuto)
-		invokeCallback("Survivor / AutoParryVipHitbox", FeatureState.AutoParryVipHitbox)
-		invokeCallback("Survivor / AutoParryVipMode", FeatureState.AutoParryVipMode)
-		invokeCallback("Survivor / AutoParryFree", FeatureState.AutoParryFreeEnable)
-		invokeCallback("Survivor / AutoParryVip", FeatureState.AutoParryVipEnable)
+		invokeCallback("Survivor / AutoParryFreeRing", HV.FeatureState.AutoParryFreeRing)
+		invokeCallback("Survivor / AutoParryFreeRange", HV.FeatureState.AutoParryFreeRange)
+		invokeCallback("Survivor / AutoParryFreeRangeAuto", HV.FeatureState.AutoParryFreeRangeAuto)
+		invokeCallback("Survivor / AutoParryFreeTiming", HV.FeatureState.AutoParryFreeTiming)
+		invokeCallback("Survivor / AutoParryFreeTimingAuto", HV.FeatureState.AutoParryFreeTimingAuto)
+		invokeCallback("Survivor / AutoParryVipRange", HV.FeatureState.AutoParryVipRange)
+		invokeCallback("Survivor / AutoParryVipRangeAuto", HV.FeatureState.AutoParryVipRangeAuto)
+		invokeCallback("Survivor / AutoParryVipTiming", HV.FeatureState.AutoParryVipTiming)
+		invokeCallback("Survivor / AutoParryVipTimingAuto", HV.FeatureState.AutoParryVipTimingAuto)
+		invokeCallback("Survivor / AutoParryVipHitbox", HV.FeatureState.AutoParryVipHitbox)
+		invokeCallback("Survivor / AutoParryVipMode", HV.FeatureState.AutoParryVipMode)
+		invokeCallback("Survivor / AutoParryFree", HV.FeatureState.AutoParryFreeEnable)
+		invokeCallback("Survivor / AutoParryVip", HV.FeatureState.AutoParryVipEnable)
 
-		invokeCallback("Visuals / ESP", FeatureState.PlayerESP)
-		invokeCallback("Visuals / KillerOutline", FeatureState.KillerOutline)
-		invokeCallback("Killer / Tracker", FeatureState.Tracker)
-		invokeCallback("Misc / AntiAFK", FeatureState.AntiAFK)
-		invokeCallback("Misc / BoostFPS", FeatureState.BoostFPS)
-		invokeCallback("Misc / PingBooster", FeatureState.PingBooster)
-		invokeCallback("Misc / Fullbright", FeatureState.Fullbright)
-		invokeCallback("Misc / MusicVolume", FeatureState.MusicVolume)
-		invokeCallback("Misc / MusicAutoPlay", FeatureState.MusicAutoPlay)
-		invokeCallback("Misc / MusicAutoReplay", FeatureState.MusicAutoReplay)
-		invokeCallback("Misc / MusicAutoNext", FeatureState.MusicAutoNext)
-		invokeCallback("Misc / MusicStyle", FeatureState.MusicStyle)
-		invokeCallback("Misc / MusicCustom", FeatureState.MusicCustom)
-		invokeCallback("Misc / MusicTrack", FeatureState.MusicTrack)
-		invokeCallback("Misc / Music", FeatureState.MusicEnabled)
-		invokeCallback("Misc / HDMode", FeatureState.HDMode)
-		invokeCallback("TOF / FreeFOV", FeatureState.TofFreeFov)
-		invokeCallback("TOF / FreeZigZag", FeatureState.TofFreeZigZag)
-		invokeCallback("TOF / FreeShowCircle", FeatureState.TofFreeShowCircle)
-		invokeCallback("TOF / FreeShowLaser", FeatureState.TofFreeShowLaser)
-		invokeCallback("TOF / FreeEnable", FeatureState.TofFreeEnable)
-		invokeCallback("TOF / VipCamLock", FeatureState.TofVipCamLock)
-		invokeCallback("TOF / VipRange", FeatureState.TofVipRange)
-		invokeCallback("TOF / VipFov", FeatureState.TofVipFov)
-		invokeCallback("TOF / VipIgnoreFov", FeatureState.TofVipIgnoreFov)
-		invokeCallback("TOF / VipLeadScale", FeatureState.TofVipLeadScale)
-		invokeCallback("TOF / VipLineSmooth", FeatureState.TofVipLineSmooth)
-		invokeCallback("TOF / VipZigZag", FeatureState.TofVipZigZag)
-		invokeCallback("TOF / VipShowLaser", FeatureState.TofVipLaser)
-		invokeCallback("TOF / VipLaserOnlyAim", FeatureState.TofVipLaserOnlyAim)
-		invokeCallback("TOF / VipLaserLen", FeatureState.TofVipLaserLen)
-		invokeCallback("TOF / VipLaserThick", FeatureState.TofVipLaserThick)
-		invokeCallback("TOF / VipTargetBox", FeatureState.TofVipTargetBox)
-		invokeCallback("TOF / VipHitText", FeatureState.TofVipHitText)
-		invokeCallback("TOF / VipBulletSpeed", FeatureState.TofVipBulletSpeed)
-		invokeCallback("TOF / VipPingComp", FeatureState.TofVipPingComp)
-		invokeCallback("TOF / VipDropComp", FeatureState.TofVipDropComp)
-		invokeCallback("TOF / VipEnable", FeatureState.TofVipEnable)
-		invokeCallback("Misc / CamDBD", FeatureState.CamDBD)
-		invokeCallback("Misc / CamDBDSide", FeatureState.CamDBDSide)
-		invokeCallback("Misc / CamDBDSideOffset", FeatureState.CamDBDSideOffset)
-		invokeCallback("Misc / CamDBDHeight", FeatureState.CamDBDHeight)
-		invokeCallback("Misc / CamDBDZoom", FeatureState.CamDBDZoom)
-		invokeCallback("Misc / CamDBDFov", FeatureState.CamDBDFov)
-		invokeCallback("Misc / CamDBDLean", FeatureState.CamDBDLean)
-		invokeCallback("Misc / CamDBDDelay", FeatureState.CamDBDDelay)
-		invokeCallback("Misc / CamDBDFreeCursor", FeatureState.CamDBDFreeCursor)
-		invokeCallback("Misc / CamDBDV2Distance", FeatureState.CamDBDV2Distance)
-		invokeCallback("Misc / CamDBDV2Height", FeatureState.CamDBDV2Height)
-		invokeCallback("Misc / CamDBDV2RunSmooth", FeatureState.CamDBDV2RunSmooth)
-		invokeCallback("Misc / CamDBDV2LookSmooth", FeatureState.CamDBDV2LookSmooth)
-		invokeCallback("Misc / CamDBDV2Sens", FeatureState.CamDBDV2Sens)
-		invokeCallback("Misc / CamDBDV2PitchMin", FeatureState.CamDBDV2PitchMin)
-		invokeCallback("Misc / CamDBDV2PitchMax", FeatureState.CamDBDV2PitchMax)
-		invokeCallback("Misc / CamDBDV2FOV", FeatureState.CamDBDV2FOV)
-		invokeCallback("Misc / CamDBDV2", FeatureState.CamDBDV2)
-		invokeCallback("Misc / CamZoomOutDistance", FeatureState.CamZoomOutDistance)
-		invokeCallback("Misc / CamZoomOut", FeatureState.CamZoomOut)
-		invokeCallback("Misc / SkipLoading", FeatureState.SkipLoading)
-		if FeatureState.GenSkillMode == "Instant" then
+		invokeCallback("Visuals / ESP", HV.FeatureState.PlayerESP)
+		invokeCallback("Visuals / KillerOutline", HV.FeatureState.KillerOutline)
+		invokeCallback("Killer / Tracker", HV.FeatureState.Tracker)
+		invokeCallback("Misc / AntiAFK", HV.FeatureState.AntiAFK)
+		invokeCallback("Misc / BoostFPS", HV.FeatureState.BoostFPS)
+		invokeCallback("Misc / PingBooster", HV.FeatureState.PingBooster)
+		invokeCallback("Misc / Fullbright", HV.FeatureState.Fullbright)
+		invokeCallback("Misc / MusicVolume", HV.FeatureState.MusicVolume)
+		invokeCallback("Misc / MusicAutoPlay", HV.FeatureState.MusicAutoPlay)
+		invokeCallback("Misc / MusicAutoReplay", HV.FeatureState.MusicAutoReplay)
+		invokeCallback("Misc / MusicAutoNext", HV.FeatureState.MusicAutoNext)
+		invokeCallback("Misc / MusicStyle", HV.FeatureState.MusicStyle)
+		invokeCallback("Misc / MusicCustom", HV.FeatureState.MusicCustom)
+		invokeCallback("Misc / MusicTrack", HV.FeatureState.MusicTrack)
+		invokeCallback("Misc / Music", HV.FeatureState.MusicEnabled)
+		invokeCallback("Misc / HDMode", HV.FeatureState.HDMode)
+		invokeCallback("TOF / FreeFOV", HV.FeatureState.TofFreeFov)
+		invokeCallback("TOF / FreeZigZag", HV.FeatureState.TofFreeZigZag)
+		invokeCallback("TOF / FreeShowCircle", HV.FeatureState.TofFreeShowCircle)
+		invokeCallback("TOF / FreeShowLaser", HV.FeatureState.TofFreeShowLaser)
+		invokeCallback("TOF / FreeEnable", HV.FeatureState.TofFreeEnable)
+		invokeCallback("TOF / VipCamLock", HV.FeatureState.TofVipCamLock)
+		invokeCallback("TOF / VipRange", HV.FeatureState.TofVipRange)
+		invokeCallback("TOF / VipFov", HV.FeatureState.TofVipFov)
+		invokeCallback("TOF / VipIgnoreFov", HV.FeatureState.TofVipIgnoreFov)
+		invokeCallback("TOF / VipLeadScale", HV.FeatureState.TofVipLeadScale)
+		invokeCallback("TOF / VipLineSmooth", HV.FeatureState.TofVipLineSmooth)
+		invokeCallback("TOF / VipZigZag", HV.FeatureState.TofVipZigZag)
+		invokeCallback("TOF / VipShowLaser", HV.FeatureState.TofVipLaser)
+		invokeCallback("TOF / VipLaserOnlyAim", HV.FeatureState.TofVipLaserOnlyAim)
+		invokeCallback("TOF / VipLaserLen", HV.FeatureState.TofVipLaserLen)
+		invokeCallback("TOF / VipLaserThick", HV.FeatureState.TofVipLaserThick)
+		invokeCallback("TOF / VipTargetBox", HV.FeatureState.TofVipTargetBox)
+		invokeCallback("TOF / VipHitText", HV.FeatureState.TofVipHitText)
+		invokeCallback("TOF / VipBulletSpeed", HV.FeatureState.TofVipBulletSpeed)
+		invokeCallback("TOF / VipPingComp", HV.FeatureState.TofVipPingComp)
+		invokeCallback("TOF / VipDropComp", HV.FeatureState.TofVipDropComp)
+		invokeCallback("TOF / VipEnable", HV.FeatureState.TofVipEnable)
+		invokeCallback("Misc / CamDBD", HV.FeatureState.CamDBD)
+		invokeCallback("Misc / CamDBDSide", HV.FeatureState.CamDBDSide)
+		invokeCallback("Misc / CamDBDSideOffset", HV.FeatureState.CamDBDSideOffset)
+		invokeCallback("Misc / CamDBDHeight", HV.FeatureState.CamDBDHeight)
+		invokeCallback("Misc / CamDBDZoom", HV.FeatureState.CamDBDZoom)
+		invokeCallback("Misc / CamDBDFov", HV.FeatureState.CamDBDFov)
+		invokeCallback("Misc / CamDBDLean", HV.FeatureState.CamDBDLean)
+		invokeCallback("Misc / CamDBDDelay", HV.FeatureState.CamDBDDelay)
+		invokeCallback("Misc / CamDBDFreeCursor", HV.FeatureState.CamDBDFreeCursor)
+		invokeCallback("Misc / CamDBDV2Distance", HV.FeatureState.CamDBDV2Distance)
+		invokeCallback("Misc / CamDBDV2Height", HV.FeatureState.CamDBDV2Height)
+		invokeCallback("Misc / CamDBDV2RunSmooth", HV.FeatureState.CamDBDV2RunSmooth)
+		invokeCallback("Misc / CamDBDV2LookSmooth", HV.FeatureState.CamDBDV2LookSmooth)
+		invokeCallback("Misc / CamDBDV2Sens", HV.FeatureState.CamDBDV2Sens)
+		invokeCallback("Misc / CamDBDV2PitchMin", HV.FeatureState.CamDBDV2PitchMin)
+		invokeCallback("Misc / CamDBDV2PitchMax", HV.FeatureState.CamDBDV2PitchMax)
+		invokeCallback("Misc / CamDBDV2FOV", HV.FeatureState.CamDBDV2FOV)
+		invokeCallback("Misc / CamDBDV2", HV.FeatureState.CamDBDV2)
+		invokeCallback("Misc / CamZoomOutDistance", HV.FeatureState.CamZoomOutDistance)
+		invokeCallback("Misc / CamZoomOut", HV.FeatureState.CamZoomOut)
+		invokeCallback("Misc / SkipLoading", HV.FeatureState.SkipLoading)
+		if HV.FeatureState.GenSkillMode == "Instant" then
 			invokeCallback("Survivor / GenInstant", true)
-		elseif FeatureState.GenSkillMode == "Normal" then
+		elseif HV.FeatureState.GenSkillMode == "Normal" then
 			invokeCallback("Survivor / GenNormal", true)
 		else
 			invokeCallback("Survivor / GenLegit", true)
 		end
-		invokeCallback("Survivor / GenCenter", FeatureState.GenSkillCenter)
-		invokeCallback("Survivor / GenHalf", FeatureState.GenSkillHalf)
-		invokeCallback("Survivor / GenSkill", FeatureState.GenSkill)
-		invokeCallback("Survivor / GenSoundMode", FeatureState.GenSoundMode)
-		invokeCallback("Survivor / AutoPalletDistance", FeatureState.AutoPalletDistance)
-		invokeCallback("Survivor / AutoPallet", FeatureState.AutoPallet)
-		if FeatureState.TrapSkillMode == "Instant" then
+		invokeCallback("Survivor / GenCenter", HV.FeatureState.GenSkillCenter)
+		invokeCallback("Survivor / GenHalf", HV.FeatureState.GenSkillHalf)
+		invokeCallback("Survivor / GenSkill", HV.FeatureState.GenSkill)
+		invokeCallback("Survivor / GenSoundMode", HV.FeatureState.GenSoundMode)
+		invokeCallback("Survivor / AutoPalletDistance", HV.FeatureState.AutoPalletDistance)
+		invokeCallback("Survivor / AutoPallet", HV.FeatureState.AutoPallet)
+		if HV.FeatureState.TrapSkillMode == "Instant" then
 			invokeCallback("Survivor / TrapInstant", true)
 		else
 			invokeCallback("Survivor / TrapLegit", true)
 		end
-		invokeCallback("Survivor / TrapSkill", FeatureState.TrapSkill)
+		invokeCallback("Survivor / TrapSkill", HV.FeatureState.TrapSkill)
 		invokeCallback("Survivor / MW2_Float", data.MW_V2_Float == true)
 		invokeCallback("Survivor / MoonwalkV2", data.MW_V2 == true)
 		invokeCallback("Survivor / MW1_Float", data.MW_V1_Float == true)
 		invokeCallback("Survivor / MW1_Spam", tonumber(data.MW_V1_Spam) or 35)
 		invokeCallback("Survivor / MW1_Intensity", tonumber(data.MW_V1_Intensity) or 30)
 		invokeCallback("Survivor / MoonwalkV1", data.MW_V1 == true)
-		invokeCallback("Survivor / InvisGhost", FeatureState.InvisGhost)
-		invokeCallback("Survivor / InvisAlpha", FeatureState.InvisAlpha)
-		invokeCallback("Survivor / InvisSpeed", FeatureState.InvisSpeed)
-		invokeCallback("Survivor / InvisLock", FeatureState.InvisLock)
-		invokeCallback("Survivor / InvisFloat", FeatureState.InvisFloat)
-		invokeCallback("Survivor / InvisVip", FeatureState.InvisVipEnable)
-		invokeCallback("Survivor / NoFallDamage", FeatureState.NoFallDamage == true)
-		invokeCallback("Survivor / AntiSlowVault", FeatureState.AntiSlowVault == true)
-		invokeCallback("Survivor / FP_Cooldown", FeatureState.FakePerkCooldown)
-		invokeCallback("Survivor / FP_QuickRecovery", FeatureState.FakePerkQuickRecovery)
-		invokeCallback("Survivor / FP_PerfectLanding", FeatureState.FakePerkPerfectLanding)
-		invokeCallback("Survivor / FP_AdrenalineRush", FeatureState.FakePerkAdrenalineRush)
-		invokeCallback("Survivor / FakePerks", FeatureState.FakePerksEnable)
-		invokeCallback("Survivor / AutoRun", FeatureState.AutoRun == true)
-		invokeCallback("Survivor / AutoDodgeCrouchRange", FeatureState.AutoDodgeCrouchRange)
-		invokeCallback("Survivor / AutoDodgeCrouchHold", FeatureState.AutoDodgeCrouchHold)
-		invokeCallback("Survivor / AutoDodgeSpearStep", FeatureState.AutoDodgeSpearStep)
-		invokeCallback("Survivor / AutoDodgeSpearHold", FeatureState.AutoDodgeSpearHold)
-		invokeCallback("Survivor / AutoDodgeCrouch", FeatureState.AutoDodgeCrouch == true)
-		invokeCallback("Survivor / AutoDodgeSpear", FeatureState.AutoDodgeSpear == true)
-		invokeCallback("Survivor / VaultModeAlways", FeatureState.VaultMode == "Always")
-		invokeCallback("Survivor / VaultFast", FeatureState.VaultEnabled)
-		invokeCallback("Survivor / VaultUnlimited", FeatureState.VaultUnlimited)
-		invokeCallback("Killer / ButcherFree", FeatureState.ButcherFreeEnabled)
-		invokeCallback("Killer / ButcherVip", FeatureState.ButcherVipEnabled)
-		invokeCallback("Killer / ButcherPredict", FeatureState.ButcherPrediction)
-		invokeCallback("Killer / ButcherPredMult", FeatureState.ButcherPredMult)
-		invokeCallback("Killer / ButcherRange", FeatureState.ButcherRange)
-		invokeCallback("Killer / ButcherSpeed", FeatureState.ButcherSpeed)
-		invokeCallback("Killer / ButcherAimH", FeatureState.ButcherAimHeight)
-		invokeCallback("Killer / ButcherLowHp", FeatureState.ButcherLowHp)
-		invokeCallback("Killer / ButcherAimHead", FeatureState.ButcherAimHead)
-		invokeCallback("Killer / VeilFree", FeatureState.VeilFreeEnabled)
-		invokeCallback("Killer / VeilVip", FeatureState.VeilVipEnabled)
-		invokeCallback("Killer / VeilPredict", FeatureState.VeilVipPredict)
-		invokeCallback("Killer / VeilZig", FeatureState.VeilVipZig)
-		invokeCallback("Killer / VeilRange", FeatureState.VeilVipRange)
-		invokeCallback("Killer / VeilFov", FeatureState.VeilVipFov)
-		invokeCallback("Killer / VeilSpeed", FeatureState.VeilVipSpeed)
-		invokeCallback("Killer / VeilDrop", math.floor((tonumber(FeatureState.VeilVipDrop) or 0.5) * 10 + 0.5))
-		invokeCallback("Killer / VeilMarker", FeatureState.VeilVipMarker)
-		invokeCallback("Killer / VeilLine", FeatureState.VeilVipLine)
-		invokeCallback("Killer / AntiBlind", FeatureState.KillerAntiBlind)
-		invokeCallback("Killer / AntiLoop", FeatureState.KillerAntiLoop)
-		invokeCallback("Killer / AimM1Distance", FeatureState.KillerAimM1Distance)
-		invokeCallback("Killer / AimM1Smooth", FeatureState.KillerAimM1Smooth)
-		invokeCallback("Killer / AimM1Head", FeatureState.KillerAimM1Head)
-		invokeCallback("Killer / AimM1Hold", FeatureState.KillerAimM1Hold)
-		invokeCallback("Killer / AimM1Zombie", FeatureState.KillerAimM1Zombie)
-		invokeCallback("Killer / AimM1", FeatureState.KillerAimM1)
-		invokeCallback("Killer / AimM2Smooth", FeatureState.KillerAimM2Smooth)
-		invokeCallback("Killer / AimM2", FeatureState.KillerAimM2)
-		invokeCallback("Killer / PerksInfo", FeatureState.KillerPerksInfo)
-		invokeCallback("Killer / AntiStun", FeatureState.KillerAntiStun)
-		invokeCallback("Killer / AntiStunPallet", FeatureState.KillerAntiStunPallet)
-		invokeCallback("Killer / AntiStunParry", FeatureState.KillerAntiStunParry)
-		invokeCallback("Killer / AntiStunTof", FeatureState.KillerAntiStunTof)
-		invokeCallback("Killer / AntiStunWall", FeatureState.KillerAntiStunWall)
+		invokeCallback("Survivor / InvisGhost", HV.FeatureState.InvisGhost)
+		invokeCallback("Survivor / InvisAlpha", HV.FeatureState.InvisAlpha)
+		invokeCallback("Survivor / InvisSpeed", HV.FeatureState.InvisSpeed)
+		invokeCallback("Survivor / InvisLock", HV.FeatureState.InvisLock)
+		invokeCallback("Survivor / InvisFloat", HV.FeatureState.InvisFloat)
+		invokeCallback("Survivor / InvisVip", HV.FeatureState.InvisVipEnable)
+		invokeCallback("Survivor / NoFallDamage", HV.FeatureState.NoFallDamage == true)
+		invokeCallback("Survivor / AntiSlowVault", HV.FeatureState.AntiSlowVault == true)
+		invokeCallback("Survivor / FP_Cooldown", HV.FeatureState.FakePerkCooldown)
+		invokeCallback("Survivor / FP_QuickRecovery", HV.FeatureState.FakePerkQuickRecovery)
+		invokeCallback("Survivor / FP_PerfectLanding", HV.FeatureState.FakePerkPerfectLanding)
+		invokeCallback("Survivor / FP_AdrenalineRush", HV.FeatureState.FakePerkAdrenalineRush)
+		invokeCallback("Survivor / FakePerks", HV.FeatureState.FakePerksEnable)
+		invokeCallback("Survivor / AutoRun", HV.FeatureState.AutoRun == true)
+		invokeCallback("Survivor / AutoDodgeCrouchRange", HV.FeatureState.AutoDodgeCrouchRange)
+		invokeCallback("Survivor / AutoDodgeCrouchHold", HV.FeatureState.AutoDodgeCrouchHold)
+		invokeCallback("Survivor / AutoDodgeSpearStep", HV.FeatureState.AutoDodgeSpearStep)
+		invokeCallback("Survivor / AutoDodgeSpearHold", HV.FeatureState.AutoDodgeSpearHold)
+		invokeCallback("Survivor / AutoDodgeCrouch", HV.FeatureState.AutoDodgeCrouch == true)
+		invokeCallback("Survivor / AutoDodgeSpear", HV.FeatureState.AutoDodgeSpear == true)
+		invokeCallback("Survivor / VaultModeAlways", HV.FeatureState.VaultMode == "Always")
+		invokeCallback("Survivor / VaultFast", HV.FeatureState.VaultEnabled)
+		invokeCallback("Survivor / VaultUnlimited", HV.FeatureState.VaultUnlimited)
+		invokeCallback("Killer / ButcherFree", HV.FeatureState.ButcherFreeEnabled)
+		invokeCallback("Killer / ButcherVip", HV.FeatureState.ButcherVipEnabled)
+		invokeCallback("Killer / ButcherPredict", HV.FeatureState.ButcherPrediction)
+		invokeCallback("Killer / ButcherPredMult", HV.FeatureState.ButcherPredMult)
+		invokeCallback("Killer / ButcherRange", HV.FeatureState.ButcherRange)
+		invokeCallback("Killer / ButcherSpeed", HV.FeatureState.ButcherSpeed)
+		invokeCallback("Killer / ButcherAimH", HV.FeatureState.ButcherAimHeight)
+		invokeCallback("Killer / ButcherLowHp", HV.FeatureState.ButcherLowHp)
+		invokeCallback("Killer / ButcherAimHead", HV.FeatureState.ButcherAimHead)
+		invokeCallback("Killer / VeilFree", HV.FeatureState.VeilFreeEnabled)
+		invokeCallback("Killer / VeilVip", HV.FeatureState.VeilVipEnabled)
+		invokeCallback("Killer / VeilPredict", HV.FeatureState.VeilVipPredict)
+		invokeCallback("Killer / VeilZig", HV.FeatureState.VeilVipZig)
+		invokeCallback("Killer / VeilRange", HV.FeatureState.VeilVipRange)
+		invokeCallback("Killer / VeilFov", HV.FeatureState.VeilVipFov)
+		invokeCallback("Killer / VeilSpeed", HV.FeatureState.VeilVipSpeed)
+		invokeCallback("Killer / VeilDrop", math.floor((tonumber(HV.FeatureState.VeilVipDrop) or 0.5) * 10 + 0.5))
+		invokeCallback("Killer / VeilMarker", HV.FeatureState.VeilVipMarker)
+		invokeCallback("Killer / VeilLine", HV.FeatureState.VeilVipLine)
+		invokeCallback("Killer / AntiBlind", HV.FeatureState.KillerAntiBlind)
+		invokeCallback("Killer / AntiLoop", HV.FeatureState.KillerAntiLoop)
+		invokeCallback("Killer / AimM1Distance", HV.FeatureState.KillerAimM1Distance)
+		invokeCallback("Killer / AimM1Smooth", HV.FeatureState.KillerAimM1Smooth)
+		invokeCallback("Killer / AimM1Head", HV.FeatureState.KillerAimM1Head)
+		invokeCallback("Killer / AimM1Hold", HV.FeatureState.KillerAimM1Hold)
+		invokeCallback("Killer / AimM1Zombie", HV.FeatureState.KillerAimM1Zombie)
+		invokeCallback("Killer / AimM1", HV.FeatureState.KillerAimM1)
+		invokeCallback("Killer / AimM2Smooth", HV.FeatureState.KillerAimM2Smooth)
+		invokeCallback("Killer / AimM2", HV.FeatureState.KillerAimM2)
+		invokeCallback("Killer / PerksInfo", HV.FeatureState.KillerPerksInfo)
+		invokeCallback("Killer / AntiStun", HV.FeatureState.KillerAntiStun)
+		invokeCallback("Killer / AntiStunPallet", HV.FeatureState.KillerAntiStunPallet)
+		invokeCallback("Killer / AntiStunParry", HV.FeatureState.KillerAntiStunParry)
+		invokeCallback("Killer / AntiStunTof", HV.FeatureState.KillerAntiStunTof)
+		invokeCallback("Killer / AntiStunWall", HV.FeatureState.KillerAntiStunWall)
 		
 		-- Terapkan setting halaman Visuals (toggle + slider + warna).
 		local viz = (type(data.Visuals) == "table") and data.Visuals or nil
 		if viz then
 			local function toCol(v)
 				if type(v) == "table" and tonumber(v[1]) and tonumber(v[2]) and tonumber(v[3]) then
-					return Color3.new(safeClamp(tonumber(v[1]), 0, 1), safeClamp(tonumber(v[2]), 0, 1), safeClamp(tonumber(v[3]), 0, 1))
+					return Color3.new(HV.safeClamp(tonumber(v[1]), 0, 1), HV.safeClamp(tonumber(v[2]), 0, 1), HV.safeClamp(tonumber(v[3]), 0, 1))
 				end
 				return nil
 			end
-			invokeCallback("Visuals / PlayerMaxDist", safeClamp(tonumber(viz.PlayerMaxDist) or 500, 50, 2000))
-			invokeCallback("Visuals / ObjectDistance", safeClamp(tonumber(viz.Distance) or 500, 50, 1000))
-			invokeCallback("Visuals / FillTransparency", safeClamp(tonumber(viz.Transparency) or 0.7, 0.1, 0.95))
+			invokeCallback("Visuals / PlayerMaxDist", HV.safeClamp(tonumber(viz.PlayerMaxDist) or 500, 50, 2000))
+			invokeCallback("Visuals / ObjectDistance", HV.safeClamp(tonumber(viz.Distance) or 500, 50, 1000))
+			invokeCallback("Visuals / FillTransparency", HV.safeClamp(tonumber(viz.Transparency) or 0.7, 0.1, 0.95))
 			local c1 = toCol(viz.SurvivorColor); if c1 then invokeCallback("Visuals / C_Survivor", c1) end
 			local c2 = toCol(viz.KillerColor); if c2 then invokeCallback("Visuals / C_Killer", c2) end
 			local c3 = toCol(viz.GenColor); if c3 then invokeCallback("Visuals / C_Gen", c3) end
@@ -1749,70 +1750,70 @@ do
 			invokeCallback("Visuals / SurvivorESP", data.PlayerESP == true)
 			invokeCallback("Visuals / KillerESP", data.KillerOutline == true)
 		end
-		if type(SharedEnv.HanxRefreshToggleVisuals) == "function" then
-			pcall(SharedEnv.HanxRefreshToggleVisuals)
+		if type(HV.SharedEnv.HanxRefreshToggleVisuals) == "function" then
+			pcall(HV.SharedEnv.HanxRefreshToggleVisuals)
 			task.delay(0.15, function()
-				if type(SharedEnv.HanxRefreshToggleVisuals) == "function" then pcall(SharedEnv.HanxRefreshToggleVisuals) end
+				if type(HV.SharedEnv.HanxRefreshToggleVisuals) == "function" then pcall(HV.SharedEnv.HanxRefreshToggleVisuals) end
 			end)
 		end
 		return true
 	end
 
-	function ConfigManager.LoadSlot(slotName)
+	function HV.ConfigManager.LoadSlot(slotName)
 		local name = sanitizeSlotName(slotName)
 		local data = readSlotData(name)
 		if not data then
 			return false, "Slot '" .. name .. "' not found"
 		end
-		FeatureState.ActiveSlotName = name
-		ConfigManager.ApplySnapshot(data)
+		HV.FeatureState.ActiveSlotName = name
+		HV.ConfigManager.ApplySnapshot(data)
 		return true, "Loaded slot '" .. name .. "'"
 	end
 
-	function ConfigManager.SetAutoLoad(enabled, slotName)
-		local name = sanitizeSlotName(slotName or FeatureState.AutoLoadSlotName or FeatureState.ActiveSlotName or "default")
-		FeatureState.AutoLoadEnabled = (enabled == true)
-		FeatureState.AutoLoadSlotName = name
-		SharedEnv.HanxHubV4_AutoLoadSlot = {
-			enabled = FeatureState.AutoLoadEnabled,
+	function HV.ConfigManager.SetAutoLoad(enabled, slotName)
+		local name = sanitizeSlotName(slotName or HV.FeatureState.AutoLoadSlotName or HV.FeatureState.ActiveSlotName or "default")
+		HV.FeatureState.AutoLoadEnabled = (enabled == true)
+		HV.FeatureState.AutoLoadSlotName = name
+		HV.SharedEnv.HanxHubV4_AutoLoadSlot = {
+			enabled = HV.FeatureState.AutoLoadEnabled,
 			slot = name,
 		}
 		if hasFileIO() and ensureFolder() then
 			pcall(function()
-				writefile(AUTO_FILE, HttpService:JSONEncode(SharedEnv.HanxHubV4_AutoLoadSlot))
+				writefile(AUTO_FILE, HV.HttpService:JSONEncode(HV.SharedEnv.HanxHubV4_AutoLoadSlot))
 			end)
 		end
-		if FeatureState.AutoLoadEnabled then
+		if HV.FeatureState.AutoLoadEnabled then
 			return true, "Auto Load ON • Slot '" .. name .. "'"
 		end
 		return true, "Auto Load OFF"
 	end
 
-	function ConfigManager.ReadAutoLoadState()
+	function HV.ConfigManager.ReadAutoLoadState()
 		if hasFileIO() and ensureFolder() then
 			local ok, raw = pcall(function()
 				if isfile(AUTO_FILE) then return readfile(AUTO_FILE) end
 				return nil
 			end)
 			if ok and type(raw) == "string" and #raw > 0 then
-				local decOk, decoded = pcall(function() return HttpService:JSONDecode(raw) end)
+				local decOk, decoded = pcall(function() return HV.HttpService:JSONDecode(raw) end)
 				if decOk and type(decoded) == "table" then
-					FeatureState.AutoLoadEnabled = (decoded.enabled == true)
-					FeatureState.AutoLoadSlotName = sanitizeSlotName(decoded.slot or "default")
-					return FeatureState.AutoLoadEnabled, FeatureState.AutoLoadSlotName
+					HV.FeatureState.AutoLoadEnabled = (decoded.enabled == true)
+					HV.FeatureState.AutoLoadSlotName = sanitizeSlotName(decoded.slot or "default")
+					return HV.FeatureState.AutoLoadEnabled, HV.FeatureState.AutoLoadSlotName
 				end
 			end
 		end
-		local mem = SharedEnv.HanxHubV4_AutoLoadSlot
+		local mem = HV.SharedEnv.HanxHubV4_AutoLoadSlot
 		if type(mem) == "table" then
-			FeatureState.AutoLoadEnabled = (mem.enabled == true)
-			FeatureState.AutoLoadSlotName = sanitizeSlotName(mem.slot or "default")
+			HV.FeatureState.AutoLoadEnabled = (mem.enabled == true)
+			HV.FeatureState.AutoLoadSlotName = sanitizeSlotName(mem.slot or "default")
 		end
-		return FeatureState.AutoLoadEnabled, FeatureState.AutoLoadSlotName
+		return HV.FeatureState.AutoLoadEnabled, HV.FeatureState.AutoLoadSlotName
 	end
 end
 
-local function httpRequestJson(url, payloadTable)
+function HV.httpRequestJson(url, payloadTable)
 	local reqFn = (type(request) == "function" and request)
 		or (type(http_request) == "function" and http_request)
 		or (type(http) == "table" and type(http.request) == "function" and http.request)
@@ -1823,13 +1824,13 @@ local function httpRequestJson(url, payloadTable)
 			Url = url,
 			Method = "POST",
 			Headers = { ["Content-Type"] = "application/json" },
-			Body = HttpService:JSONEncode(payloadTable or {}),
+			Body = HV.HttpService:JSONEncode(payloadTable or {}),
 		})
 	end)
 	if not ok or not res then return false, nil end
 	if type(res.Body) ~= "string" then res = { Body = res.body } end
 	if type(res.Body) ~= "string" then return false, nil end
-	local decOk, decoded = pcall(function() return HttpService:JSONDecode(res.Body) end)
+	local decOk, decoded = pcall(function() return HV.HttpService:JSONDecode(res.Body) end)
 	if decOk and type(decoded) == "table" then
 		if type(decoded.data) == "table" then
 			for k, v in pairs(decoded.data) do
@@ -1845,7 +1846,7 @@ local function httpRequestJson(url, payloadTable)
 	return false, nil
 end
 
-local function supabaseRpc(fnName, bodyTable)
+function HV.supabaseRpc(fnName, bodyTable)
 	local reqFn = (type(request) == "function" and request)
 		or (type(http_request) == "function" and http_request)
 		or (type(http) == "table" and type(http.request) == "function" and http.request)
@@ -1862,20 +1863,20 @@ local function supabaseRpc(fnName, bodyTable)
 				["apikey"] = SUPABASE_ANON,
 				["Authorization"] = "Bearer " .. SUPABASE_ANON,
 			},
-			Body = HttpService:JSONEncode(bodyTable or {}),
+			Body = HV.HttpService:JSONEncode(bodyTable or {}),
 		})
 	end)
 	if not ok or not res then return false, nil end
 	if type(res.Body) ~= "string" then res = { Body = res.body } end
 	if type(res.Body) ~= "string" then return false, nil end
-	local decOk, decoded = pcall(function() return HttpService:JSONDecode(res.Body) end)
+	local decOk, decoded = pcall(function() return HV.HttpService:JSONDecode(res.Body) end)
 	if decOk and type(decoded) == "table" then return true, decoded end
 	return false, nil
 end
 
-local function extractExpiryClock(data)
+function HV.extractExpiryClock(data)
 	if type(data) ~= "table" then return nil end
-	if data.expired == true or string.lower(safeToString(data.status, "")) == "expired" then return -1 end
+	if data.expired == true or string.lower(HV.safeToString(data.status, "")) == "expired" then return -1 end
 	local rem = tonumber(
 		data.remainingSeconds or data.remaining_seconds or data.expiresIn
 		or data.expires_in or data.secondsLeft or data.seconds_left
@@ -1886,7 +1887,7 @@ local function extractExpiryClock(data)
 		return os.clock() + rem
 	end
 	local exp = data.expiresAt or data.expires_at or data.expiredAt or data.expired_at
-	if type(exp) == "string" then exp = tonumber(exp) or parseIsoToUnix(exp) end
+	if type(exp) == "string" then exp = tonumber(exp) or HV.parseIsoToUnix(exp) end
 	if type(exp) == "number" then
 		if exp > 1e11 then
 			local diffSec = (exp - (os.time() * 1000)) / 1000
@@ -1901,144 +1902,144 @@ local function extractExpiryClock(data)
 	return nil
 end
 
-local function isPayloadVipSuccess(data)
+function HV.isPayloadVipSuccess(data)
 	if type(data) ~= "table" then return false end
 	if data.valid == true or data.active == true or data.success == true or data.vip == true then return true end
-	local roleLower = string.lower(safeToString(data.role or data.plan or data.tier, ""))
+	local roleLower = string.lower(HV.safeToString(data.role or data.plan or data.tier, ""))
 	return roleLower == "vip" or roleLower == "premium"
 end
 
 --=====GUI LAYOUT & FLOATING DRAG FREE======----
-local GUIRefs = {}
-GUIRefs.ScreenGui = make("ScreenGui", {
+HV.GUIRefs = {}
+HV.GUIRefs.ScreenGui = HV.make("ScreenGui", {
 	Name = "HANX_HUB_V4_MAIN",
 	ResetOnSpawn = false,
 	IgnoreGuiInset = true,
 	Enabled = false, -- baru ditampilkan setelah halaman pertama siap (anti freeze di HP kentang)
 	ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-}, GUIParent)
+}, HV.GUIParent)
 
-GUIRefs.camera = workspace.CurrentCamera
-GUIRefs.viewport = (GUIRefs.camera and GUIRefs.camera.ViewportSize) or Vector2.new(1280, 720)
-GUIRefs.baseWidth, GUIRefs.baseHeight = 900, 470
-GUIRefs.screenMargin = 10
-GUIRefs.floatTopSafeMargin = 62
+HV.GUIRefs.camera = workspace.CurrentCamera
+HV.GUIRefs.viewport = (HV.GUIRefs.camera and HV.GUIRefs.camera.ViewportSize) or Vector2.new(1280, 720)
+HV.GUIRefs.baseWidth, HV.GUIRefs.baseHeight = 900, 470
+HV.GUIRefs.screenMargin = 10
+HV.GUIRefs.floatTopSafeMargin = 62
 
-local function computeSafeScale(vp)
+function HV.computeSafeScale(vp)
 	local isCompact = math.min(vp.X, vp.Y) <= 560
 	local maxCap = isCompact and 0.68 or 0.82
 	local minFloor = 0.28
-	local availW = math.max(240, vp.X - GUIRefs.screenMargin * 2)
-	local availH = math.max(180, vp.Y - GUIRefs.screenMargin * 2)
+	local availW = math.max(240, vp.X - HV.GUIRefs.screenMargin * 2)
+	local availH = math.max(180, vp.Y - HV.GUIRefs.screenMargin * 2)
 	local mobileFactor = isCompact and 0.85 or 1.0
-	return safeClamp(math.min((availW / GUIRefs.baseWidth) * mobileFactor, (availH / GUIRefs.baseHeight) * mobileFactor, maxCap), minFloor, maxCap)
+	return HV.safeClamp(math.min((availW / HV.GUIRefs.baseWidth) * mobileFactor, (availH / HV.GUIRefs.baseHeight) * mobileFactor, maxCap), minFloor, maxCap)
 end
 
 -- Hanya teks yang diperbesar di layar HP. Panel diperlebar ke 1040x500 agar judul fitur tidak terpotong.
-local FONT_BOOST = (math.min(GUIRefs.viewport.X, GUIRefs.viewport.Y) <= 560) and 1.25 or 1
-local function fsz(px)
-	return math.floor((px * FONT_BOOST) + 0.5)
+HV.FONT_BOOST = (math.min(HV.GUIRefs.viewport.X, HV.GUIRefs.viewport.Y) <= 560) and 1.25 or 1
+function HV.fsz(px)
+	return math.floor((px * HV.FONT_BOOST) + 0.5)
 end
 
-GUIRefs.UIScale = make("UIScale", { Scale = computeSafeScale(GUIRefs.viewport) }, nil)
+HV.GUIRefs.UIScale = HV.make("UIScale", { Scale = HV.computeSafeScale(HV.GUIRefs.viewport) }, nil)
 
-GUIRefs.Root = make("Frame", {
+HV.GUIRefs.Root = HV.make("Frame", {
 	Name = "Root",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(GUIRefs.baseWidth, GUIRefs.baseHeight),
+	Size = UDim2.fromOffset(HV.GUIRefs.baseWidth, HV.GUIRefs.baseHeight),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	ClipsDescendants = true,
-}, GUIRefs.ScreenGui)
-GUIRefs.UIScale.Parent = GUIRefs.Root
+}, HV.GUIRefs.ScreenGui)
+HV.GUIRefs.UIScale.Parent = HV.GUIRefs.Root
 
-local function lockRootInsideScreen()
-	if not GUIRefs.Root or not GUIRefs.Root.Parent then return end
+function HV.lockRootInsideScreen()
+	if not HV.GUIRefs.Root or not HV.GUIRefs.Root.Parent then return end
 	local cam = workspace.CurrentCamera
 	local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
-	local sc = math.max(GUIRefs.UIScale.Scale or 1, 0.05)
+	local sc = math.max(HV.GUIRefs.UIScale.Scale or 1, 0.05)
 
-	local maxAllowedScale = safeClamp(
-		math.min(math.max(120, vp.X - GUIRefs.screenMargin * 2) / GUIRefs.baseWidth, math.max(120, vp.Y - GUIRefs.screenMargin * 2) / GUIRefs.baseHeight),
+	local maxAllowedScale = HV.safeClamp(
+		math.min(math.max(120, vp.X - HV.GUIRefs.screenMargin * 2) / HV.GUIRefs.baseWidth, math.max(120, vp.Y - HV.GUIRefs.screenMargin * 2) / HV.GUIRefs.baseHeight),
 		0.24, 1.0
 	)
 	if sc > maxAllowedScale then
-		GUIRefs.UIScale.Scale = maxAllowedScale
+		HV.GUIRefs.UIScale.Scale = maxAllowedScale
 		sc = maxAllowedScale
 	end
 
-	local scaledW = GUIRefs.Root.Size.X.Offset * sc
-	local scaledH = GUIRefs.Root.Size.Y.Offset * sc
+	local scaledW = HV.GUIRefs.Root.Size.X.Offset * sc
+	local scaledH = HV.GUIRefs.Root.Size.Y.Offset * sc
 
-	if scaledW > vp.X - GUIRefs.screenMargin * 2 then
-		local newW = math.max(360, (vp.X - GUIRefs.screenMargin * 2) / sc)
-		GUIRefs.Root.Size = UDim2.fromOffset(newW, GUIRefs.Root.Size.Y.Offset)
-		scaledW = GUIRefs.Root.Size.X.Offset * sc
+	if scaledW > vp.X - HV.GUIRefs.screenMargin * 2 then
+		local newW = math.max(360, (vp.X - HV.GUIRefs.screenMargin * 2) / sc)
+		HV.GUIRefs.Root.Size = UDim2.fromOffset(newW, HV.GUIRefs.Root.Size.Y.Offset)
+		scaledW = HV.GUIRefs.Root.Size.X.Offset * sc
 	end
-	if scaledH > vp.Y - GUIRefs.screenMargin * 2 then
-		local newH = math.max(260, (vp.Y - GUIRefs.screenMargin * 2) / sc)
-		GUIRefs.Root.Size = UDim2.fromOffset(GUIRefs.Root.Size.X.Offset, newH)
-		scaledH = GUIRefs.Root.Size.Y.Offset * sc
+	if scaledH > vp.Y - HV.GUIRefs.screenMargin * 2 then
+		local newH = math.max(260, (vp.Y - HV.GUIRefs.screenMargin * 2) / sc)
+		HV.GUIRefs.Root.Size = UDim2.fromOffset(HV.GUIRefs.Root.Size.X.Offset, newH)
+		scaledH = HV.GUIRefs.Root.Size.Y.Offset * sc
 	end
 
 	local halfW = scaledW * 0.5
 	local halfH = scaledH * 0.5
-	local minCenterX = GUIRefs.screenMargin + halfW
-	local maxCenterX = math.max(minCenterX, vp.X - GUIRefs.screenMargin - halfW)
-	local minCenterY = GUIRefs.screenMargin + halfH
-	local maxCenterY = math.max(minCenterY, vp.Y - GUIRefs.screenMargin - halfH)
+	local minCenterX = HV.GUIRefs.screenMargin + halfW
+	local maxCenterX = math.max(minCenterX, vp.X - HV.GUIRefs.screenMargin - halfW)
+	local minCenterY = HV.GUIRefs.screenMargin + halfH
+	local maxCenterY = math.max(minCenterY, vp.Y - HV.GUIRefs.screenMargin - halfH)
 
-	local rawCenterX = (vp.X * GUIRefs.Root.Position.X.Scale) + (GUIRefs.Root.Position.X.Offset * sc)
-	local rawCenterY = (vp.Y * GUIRefs.Root.Position.Y.Scale) + (GUIRefs.Root.Position.Y.Offset * sc)
+	local rawCenterX = (vp.X * HV.GUIRefs.Root.Position.X.Scale) + (HV.GUIRefs.Root.Position.X.Offset * sc)
+	local rawCenterY = (vp.Y * HV.GUIRefs.Root.Position.Y.Scale) + (HV.GUIRefs.Root.Position.Y.Offset * sc)
 
-	local lockedCenterX = safeClamp(rawCenterX, minCenterX, maxCenterX)
-	local lockedCenterY = safeClamp(rawCenterY, minCenterY, maxCenterY)
+	local lockedCenterX = HV.safeClamp(rawCenterX, minCenterX, maxCenterX)
+	local lockedCenterY = HV.safeClamp(rawCenterY, minCenterY, maxCenterY)
 
-	GUIRefs.Root.Position = UDim2.new(
+	HV.GUIRefs.Root.Position = UDim2.new(
 		0.5, math.floor(((lockedCenterX - vp.X * 0.5) / sc) + 0.5),
 		0.5, math.floor(((lockedCenterY - vp.Y * 0.5) / sc) + 0.5)
 	)
 end
 
-GUIRefs.FloatButton = nil
-local function lockFloatInsideScreen()
-	if not GUIRefs.FloatButton or not GUIRefs.FloatButton.Parent then return end
+HV.GUIRefs.FloatButton = nil
+function HV.lockFloatInsideScreen()
+	if not HV.GUIRefs.FloatButton or not HV.GUIRefs.FloatButton.Parent then return end
 	local cam = workspace.CurrentCamera
 	local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
-	local w = GUIRefs.FloatButton.AbsoluteSize.X > 0 and GUIRefs.FloatButton.AbsoluteSize.X or GUIRefs.FloatButton.Size.X.Offset
-	local h = GUIRefs.FloatButton.AbsoluteSize.Y > 0 and GUIRefs.FloatButton.AbsoluteSize.Y or GUIRefs.FloatButton.Size.Y.Offset
+	local w = HV.GUIRefs.FloatButton.AbsoluteSize.X > 0 and HV.GUIRefs.FloatButton.AbsoluteSize.X or HV.GUIRefs.FloatButton.Size.X.Offset
+	local h = HV.GUIRefs.FloatButton.AbsoluteSize.Y > 0 and HV.GUIRefs.FloatButton.AbsoluteSize.Y or HV.GUIRefs.FloatButton.Size.Y.Offset
 
-	local minX = GUIRefs.screenMargin
-	local maxX = math.max(minX, vp.X - GUIRefs.screenMargin - w)
-	local minY = GUIRefs.floatTopSafeMargin
-	local maxY = math.max(minY, vp.Y - GUIRefs.screenMargin - h)
+	local minX = HV.GUIRefs.screenMargin
+	local maxX = math.max(minX, vp.X - HV.GUIRefs.screenMargin - w)
+	local minY = HV.GUIRefs.floatTopSafeMargin
+	local maxY = math.max(minY, vp.Y - HV.GUIRefs.screenMargin - h)
 
-	local curX = GUIRefs.FloatButton.Position.X.Offset
-	local curY = GUIRefs.FloatButton.Position.Y.Offset
+	local curX = HV.GUIRefs.FloatButton.Position.X.Offset
+	local curY = HV.GUIRefs.FloatButton.Position.Y.Offset
 
-	local clampedX = safeClamp(curX, minX, maxX)
-	local clampedY = safeClamp(curY, minY, maxY)
+	local clampedX = HV.safeClamp(curX, minX, maxX)
+	local clampedY = HV.safeClamp(curY, minY, maxY)
 
-	GUIRefs.FloatButton.AnchorPoint = Vector2.new(0, 0)
-	GUIRefs.FloatButton.Position = UDim2.fromOffset(math.floor(clampedX + 0.5), math.floor(clampedY + 0.5))
+	HV.GUIRefs.FloatButton.AnchorPoint = Vector2.new(0, 0)
+	HV.GUIRefs.FloatButton.Position = UDim2.fromOffset(math.floor(clampedX + 0.5), math.floor(clampedY + 0.5))
 end
 
-if GUIRefs.camera then
-	trackConn(GUIRefs.camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
-		GUIRefs.UIScale.Scale = computeSafeScale(GUIRefs.camera.ViewportSize)
-		lockRootInsideScreen()
-		lockFloatInsideScreen()
+if HV.GUIRefs.camera then
+	HV.trackConn(HV.GUIRefs.camera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+		HV.GUIRefs.UIScale.Scale = HV.computeSafeScale(HV.GUIRefs.camera.ViewportSize)
+		HV.lockRootInsideScreen()
+		HV.lockFloatInsideScreen()
 	end))
 end
 
-GUIRefs.sidebarWidth = 190
-GUIRefs.panelGap = 10
-GUIRefs.panelRadius = 22
+HV.GUIRefs.sidebarWidth = 190
+HV.GUIRefs.panelGap = 10
+HV.GUIRefs.panelRadius = 22
 
-local function attachStaticRoundedBg(parentFrame, tintAlpha, radius)
-	local r = radius or GUIRefs.panelRadius
-	local bgClip = make("Frame", {
+function HV.attachStaticRoundedBg(parentFrame, tintAlpha, radius)
+	local r = radius or HV.GUIRefs.panelRadius
+	local bgClip = HV.make("Frame", {
 		Name = "HanxRoundedBgClip",
 		Size = UDim2.fromScale(1, 1),
 		Position = UDim2.fromScale(0, 0),
@@ -2049,20 +2050,20 @@ local function attachStaticRoundedBg(parentFrame, tintAlpha, radius)
 	}, parentFrame)
 	corner(bgClip, r)
 
-	local bgImg = make("ImageLabel", {
+	local bgImg = HV.make("ImageLabel", {
 		Name = "HanxStaticBg",
 		Size = UDim2.fromScale(1, 1),
 		Position = UDim2.fromScale(0, 0),
 		BackgroundTransparency = 1,
-		Image = HANX_ASSETS.bg_id,
+		Image = HV.HANX_ASSETS.bg_id,
 		ImageColor3 = Color3.fromRGB(150, 130, 230),
-		ImageTransparency = math.min(0.92, (HANX_ASSETS.bg_transparency or 0.5) + 0.28),
+		ImageTransparency = math.min(0.92, (HV.HANX_ASSETS.bg_transparency or 0.5) + 0.28),
 		ScaleType = Enum.ScaleType.Crop,
 		ZIndex = 0,
 	}, bgClip)
 	corner(bgImg, r)
 
-	local tint = make("Frame", {
+	local tint = HV.make("Frame", {
 		Name = "HanxStaticTint",
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.fromRGB(11, 10, 22),
@@ -2073,20 +2074,20 @@ local function attachStaticRoundedBg(parentFrame, tintAlpha, radius)
 	corner(tint, r)
 end
 
-local function createRoundedImage(parent, sizeOffset, posOffset, radius, imageId, scaleType, padInner)
-	local holder = make("Frame", {
+function HV.createRoundedImage(parent, sizeOffset, posOffset, radius, imageId, scaleType, padInner)
+	local holder = HV.make("Frame", {
 		Size = sizeOffset,
 		Position = posOffset,
-		BackgroundColor3 = Theme.Control,
+		BackgroundColor3 = HV.Theme.Control,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, parent)
 	corner(holder, radius or 14)
-	stroke(holder, Theme.Stroke, 1, 0.35)
-	luxFill(holder, Color3.fromRGB(30, 30, 52), Color3.fromRGB(19, 19, 34))
+	HV.stroke(holder, HV.Theme.Stroke, 1, 0.35)
+	HV.luxFill(holder, Color3.fromRGB(30, 30, 52), Color3.fromRGB(19, 19, 34))
 
 	local p = padInner or 0
-	local img = make("ImageLabel", {
+	local img = HV.make("ImageLabel", {
 		Size = UDim2.new(1, -p * 2, 1, -p * 2),
 		Position = UDim2.fromOffset(p, p),
 		BackgroundTransparency = 1,
@@ -2098,19 +2099,19 @@ local function createRoundedImage(parent, sizeOffset, posOffset, radius, imageId
 end
 
 -- Logo badge: sama persis dengan kotaknya (Fit, isi penuh, digeser sedikit ke atas).
-local function createLogoBadge(parent, sizeOffset, posOffset, radius, imageId)
-	local holder = make("Frame", {
+function HV.createLogoBadge(parent, sizeOffset, posOffset, radius, imageId)
+	local holder = HV.make("Frame", {
 		Size = sizeOffset,
 		Position = posOffset,
-		BackgroundColor3 = Theme.Control,
+		BackgroundColor3 = HV.Theme.Control,
 		BorderSizePixel = 0,
 		ClipsDescendants = true,
 	}, parent)
 	corner(holder, radius or 14)
-	stroke(holder, Theme.Stroke, 1, 0.35)
-	luxFill(holder, Color3.fromRGB(30, 30, 52), Color3.fromRGB(19, 19, 34))
+	HV.stroke(holder, HV.Theme.Stroke, 1, 0.35)
+	HV.luxFill(holder, Color3.fromRGB(30, 30, 52), Color3.fromRGB(19, 19, 34))
 
-	local img = make("ImageLabel", {
+	local img = HV.make("ImageLabel", {
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.new(1, -6, 1, -6),
@@ -2126,29 +2127,29 @@ local function createLogoBadge(parent, sizeOffset, posOffset, radius, imageId)
 end
 
 -- ================= SIDEBAR KIRI =================
-local Sidebar = make("Frame", {
+HV.Sidebar = HV.make("Frame", {
 	Name = "Sidebar",
 	Position = UDim2.fromOffset(0, 0),
-	Size = UDim2.new(0, GUIRefs.sidebarWidth, 1, 0),
-	BackgroundColor3 = Theme.Sidebar,
+	Size = UDim2.new(0, HV.GUIRefs.sidebarWidth, 1, 0),
+	BackgroundColor3 = HV.Theme.Sidebar,
 	BackgroundTransparency = 0.03,
 	BorderSizePixel = 0,
 	ClipsDescendants = true,
 	ZIndex = 2,
-}, GUIRefs.Root)
-corner(Sidebar, GUIRefs.panelRadius)
-luxFill(Sidebar, Color3.fromRGB(19, 18, 38), Color3.fromRGB(9, 9, 19))
-GUIRefs.SidebarOutline = stroke(Sidebar, Theme.Stroke, 1.25, 0.32)
-attachStaticRoundedBg(Sidebar, 0.9, GUIRefs.panelRadius)
+}, HV.GUIRefs.Root)
+corner(HV.Sidebar, HV.GUIRefs.panelRadius)
+HV.luxFill(HV.Sidebar, Color3.fromRGB(19, 18, 38), Color3.fromRGB(9, 9, 19))
+HV.GUIRefs.SidebarOutline = HV.stroke(HV.Sidebar, HV.Theme.Stroke, 1.25, 0.32)
+HV.attachStaticRoundedBg(HV.Sidebar, 0.9, HV.GUIRefs.panelRadius)
 
-GUIRefs.SidebarTop = make("Frame", {
+HV.GUIRefs.SidebarTop = HV.make("Frame", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(12, 12),
 	Size = UDim2.new(1, -24, 0, 46),
 	ZIndex = 3,
-}, Sidebar)
+}, HV.Sidebar)
 
-	local topLogo = createLogoBadge(GUIRefs.SidebarTop, UDim2.fromOffset(38, 38), UDim2.fromOffset(0, 3), 12, HANX_ASSETS.logo_id)
+	local topLogo = HV.createLogoBadge(HV.GUIRefs.SidebarTop, UDim2.fromOffset(38, 38), UDim2.fromOffset(0, 3), 12, HV.HANX_ASSETS.logo_id)
 	local topLogoStroke = Instance.new("UIStroke")
 	topLogoStroke.Thickness = 1.4
 	topLogoStroke.Transparency = 0.1
@@ -2164,140 +2165,140 @@ GUIRefs.SidebarTop = make("Frame", {
 	topLogoStrokeGrad.Rotation = 45
 	topLogoStrokeGrad.Parent = topLogoStroke
 
-GUIRefs.TitleLabel = make("TextLabel", {
+HV.GUIRefs.TitleLabel = HV.make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(46, 0),
 	Size = UDim2.new(1, -46 - 6, 0, 17),
 	Text = "HANX HUB",
-	TextColor3 = WHITE,
-	TextSize = fsz(14.5),
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(14.5),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
-}, GUIRefs.SidebarTop)
-GUIRefs.TitleGradient = Instance.new("UIGradient")
-GUIRefs.TitleGradient.Color = ColorSequence.new({
+}, HV.GUIRefs.SidebarTop)
+HV.GUIRefs.TitleGradient = Instance.new("UIGradient")
+HV.GUIRefs.TitleGradient.Color = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(165, 178, 198)),
 	ColorSequenceKeypoint.new(0.32, Color3.fromRGB(165, 178, 198)),
 	ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 255, 255)),
 	ColorSequenceKeypoint.new(0.68, Color3.fromRGB(165, 178, 198)),
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(165, 178, 198)),
 })
-GUIRefs.TitleGradient.Offset = Vector2.new(-0.6, 0)
-GUIRefs.TitleGradient.Parent = GUIRefs.TitleLabel
+HV.GUIRefs.TitleGradient.Offset = Vector2.new(-0.6, 0)
+HV.GUIRefs.TitleGradient.Parent = HV.GUIRefs.TitleLabel
 
-	local heroUserName = SharedEnv.HanxHubV4_ProfileName
+	local heroUserName = HV.SharedEnv.HanxHubV4_ProfileName
 	if type(heroUserName) ~= "string" or heroUserName == "" then
 		heroUserName = tostring(LocalPlayer.DisplayName or LocalPlayer.Name)
 	end
-	GUIRefs.SidebarUserLabel = make("TextLabel", {
+	HV.GUIRefs.SidebarUserLabel = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(46, 18),
 		Size = UDim2.new(1, -46 - 6, 0, 12),
 		Text = heroUserName,
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.5),
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(8.5),
 		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, GUIRefs.SidebarTop)
+	}, HV.GUIRefs.SidebarTop)
 
-	local verPill = make("Frame", {
+	local verPill = HV.make("Frame", {
 		Position = UDim2.fromOffset(46, 32),
 		Size = UDim2.fromOffset(28, 13),
 		BackgroundColor3 = Color3.fromRGB(132, 124, 184),
 		BackgroundTransparency = 0.78,
 		BorderSizePixel = 0,
-	}, GUIRefs.SidebarTop)
+	}, HV.GUIRefs.SidebarTop)
 	corner(verPill, 99)
-	make("TextLabel", {
+	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		Text = "V4",
-		TextColor3 = WHITE,
-		TextSize = fsz(7.2),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(7.2),
 		Font = Enum.Font.GothamBold,
 	}, verPill)
-	make("TextLabel", {
+	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(78, 31),
 		Size = UDim2.new(1, -78, 0, 14),
 		Text = "PREMIUM SUITE",
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(7.2),
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(7.2),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, GUIRefs.SidebarTop)
+	}, HV.GUIRefs.SidebarTop)
 
-GUIRefs.SearchBox = make("Frame", {
+HV.GUIRefs.SearchBox = HV.make("Frame", {
 	Position = UDim2.fromOffset(12, 64),
 	Size = UDim2.new(1, -24, 0, 32),
-	BackgroundColor3 = Theme.Control,
+	BackgroundColor3 = HV.Theme.Control,
 	BackgroundTransparency = 0.3,
 	BorderSizePixel = 0,
 	ZIndex = 3,
-}, Sidebar)
-corner(GUIRefs.SearchBox, 11)
-GUIRefs.SearchStroke = stroke(GUIRefs.SearchBox, Theme.Stroke, 1, 0.42)
-addIcon(GUIRefs.SearchBox, "search", 13, WHITE, UDim2.fromOffset(10, 9.5))
+}, HV.Sidebar)
+corner(HV.GUIRefs.SearchBox, 11)
+HV.GUIRefs.SearchStroke = HV.stroke(HV.GUIRefs.SearchBox, HV.Theme.Stroke, 1, 0.42)
+HV.addIcon(HV.GUIRefs.SearchBox, "search", 13, HV.WHITE, UDim2.fromOffset(10, 9.5))
 
-GUIRefs.SearchInput = make("TextBox", {
+HV.GUIRefs.SearchInput = HV.make("TextBox", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(28, 0),
 	Size = UDim2.new(1, -34, 1, 0),
 	ClearTextOnFocus = false,
 	PlaceholderText = "Search features...",
-	PlaceholderColor3 = Theme.Muted,
+	PlaceholderColor3 = HV.Theme.Muted,
 	Text = "",
-	TextColor3 = WHITE,
-	TextSize = fsz(10.5),
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(10.5),
 	Font = Enum.Font.Gotham,
 	TextXAlignment = Enum.TextXAlignment.Left,
-}, GUIRefs.SearchBox)
+}, HV.GUIRefs.SearchBox)
 
-trackConn(GUIRefs.SearchInput.Focused:Connect(function()
-	tween(GUIRefs.SearchBox, { BackgroundColor3 = Theme.Hover, BackgroundTransparency = 0.18 }, 0.16)
-	tween(GUIRefs.SearchStroke, { Color = WHITE, Transparency = 0.25 }, 0.16)
+HV.trackConn(HV.GUIRefs.SearchInput.Focused:Connect(function()
+	HV.tween(HV.GUIRefs.SearchBox, { BackgroundColor3 = HV.Theme.Hover, BackgroundTransparency = 0.18 }, 0.16)
+	HV.tween(HV.GUIRefs.SearchStroke, { Color = HV.WHITE, Transparency = 0.25 }, 0.16)
 end))
-trackConn(GUIRefs.SearchInput.FocusLost:Connect(function()
-	tween(GUIRefs.SearchBox, { BackgroundColor3 = Theme.Control, BackgroundTransparency = 0.3 }, 0.2)
-	tween(GUIRefs.SearchStroke, { Color = Theme.Stroke, Transparency = 0.42 }, 0.2)
+HV.trackConn(HV.GUIRefs.SearchInput.FocusLost:Connect(function()
+	HV.tween(HV.GUIRefs.SearchBox, { BackgroundColor3 = HV.Theme.Control, BackgroundTransparency = 0.3 }, 0.2)
+	HV.tween(HV.GUIRefs.SearchStroke, { Color = HV.Theme.Stroke, Transparency = 0.42 }, 0.2)
 end))
 
-GUIRefs.NavScroll = make("ScrollingFrame", {
+HV.GUIRefs.NavScroll = HV.make("ScrollingFrame", {
 	Name = "Navigation",
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	Position = UDim2.fromOffset(12, 114),
 	Size = UDim2.new(1, -24, 1, -204),
 	ScrollBarThickness = 2,
-	ScrollBarImageColor3 = Theme.Stroke,
+	ScrollBarImageColor3 = HV.Theme.Stroke,
 	CanvasSize = UDim2.new(),
 	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	ZIndex = 3,
-}, Sidebar)
-pad(GUIRefs.NavScroll, 0, 0, 4, 4)
-listLayout(GUIRefs.NavScroll, Enum.FillDirection.Vertical, 10)
+}, HV.Sidebar)
+HV.pad(HV.GUIRefs.NavScroll, 0, 0, 4, 4)
+listLayout(HV.GUIRefs.NavScroll, Enum.FillDirection.Vertical, 10)
 
-GUIRefs.ProfileCard = make("Frame", {
+HV.GUIRefs.ProfileCard = HV.make("Frame", {
 	Name = "ProfileCard",
 	Position = UDim2.new(0, 12, 1, -80),
 	Size = UDim2.new(1, -24, 0, 68),
-	BackgroundColor3 = Theme.Section,
+	BackgroundColor3 = HV.Theme.Section,
 	BackgroundTransparency = 0.28,
 	BorderSizePixel = 0,
 	ClipsDescendants = true,
 	ZIndex = 3,
-}, Sidebar)
-corner(GUIRefs.ProfileCard, 15)
-GUIRefs.ProfileStroke = stroke(GUIRefs.ProfileCard, Color3.fromRGB(92, 124, 158), 1.2, 0.25)
-GUIRefs.ProfileGlowGrads = {}
-GUIRefs.ProfileGlowBars = {}
+}, HV.Sidebar)
+corner(HV.GUIRefs.ProfileCard, 15)
+HV.GUIRefs.ProfileStroke = HV.stroke(HV.GUIRefs.ProfileCard, Color3.fromRGB(92, 124, 158), 1.2, 0.25)
+HV.GUIRefs.ProfileGlowGrads = {}
+HV.GUIRefs.ProfileGlowBars = {}
 ;(function()
 	-- Garis cahaya yang muter mengelilingi kartu profil
 	local glowColor = Color3.fromRGB(104, 140, 172)
 	local function addGlowBar(name, size, position, vertical, index)
-		local bar = make("Frame", {
+		local bar = HV.make("Frame", {
 			Name = name,
 			Size = size,
 			Position = position,
@@ -2305,7 +2306,7 @@ GUIRefs.ProfileGlowBars = {}
 			BackgroundTransparency = 0,
 			BorderSizePixel = 0,
 			ZIndex = 6,
-		}, GUIRefs.ProfileCard)
+		}, HV.GUIRefs.ProfileCard)
 		local g = Instance.new("UIGradient")
 		g.Color = ColorSequence.new(glowColor)
 		if vertical then g.Rotation = 90 end
@@ -2317,8 +2318,8 @@ GUIRefs.ProfileGlowBars = {}
 			NumberSequenceKeypoint.new(1, 1),
 		})
 		g.Parent = bar
-		GUIRefs.ProfileGlowGrads[index] = g
-		GUIRefs.ProfileGlowBars[index] = bar
+		HV.GUIRefs.ProfileGlowGrads[index] = g
+		HV.GUIRefs.ProfileGlowBars[index] = bar
 	end
 	-- ujung tiap sisi masuk sedikit supaya tidak nembus sudut bulat kartu
 	addGlowBar("GlowTop", UDim2.new(1, -16, 0, 2), UDim2.new(0, 8, 0, 0), false, 1)
@@ -2326,11 +2327,11 @@ GUIRefs.ProfileGlowBars = {}
 	addGlowBar("GlowBottom", UDim2.new(1, -16, 0, 2), UDim2.new(0, 8, 1, -2), false, 3)
 	addGlowBar("GlowLeft", UDim2.new(0, 2, 1, -16), UDim2.new(0, 0, 0, 8), true, 4)
 	-- Ekor cahaya yang jalan terus mengelilingi kartu, nyambung dari sisi ke sisi
-	GUIRefs.ProfileGlowUpdate = function(now, ringCol)
-		local card = GUIRefs.ProfileCard
+	HV.GUIRefs.ProfileGlowUpdate = function(now, ringCol)
+		local card = HV.GUIRefs.ProfileCard
 		if not card then return end
-		local grads = GUIRefs.ProfileGlowGrads
-		local bars = GUIRefs.ProfileGlowBars
+		local grads = HV.GUIRefs.ProfileGlowGrads
+		local bars = HV.GUIRefs.ProfileGlowBars
 		local bw = math.max(card.AbsoluteSize.X - 16, 1)
 		local bh = math.max(card.AbsoluteSize.Y - 16, 1)
 		local perim = 2 * (bw + bh)
@@ -2404,7 +2405,7 @@ GUIRefs.ProfileGlowBars = {}
 	end
 end)()
 
-local _, AvatarImg = createRoundedImage(GUIRefs.ProfileCard, UDim2.fromOffset(34, 34), UDim2.fromOffset(9, 7), 11, HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 0)
+local _, AvatarImg = HV.createRoundedImage(HV.GUIRefs.ProfileCard, UDim2.fromOffset(34, 34), UDim2.fromOffset(9, 7), 11, HV.HANX_ASSETS.logo_id, Enum.ScaleType.Crop, 0)
 pcall(function()
 	local image = Players:GetUserThumbnailAsync(
 		LocalPlayer.UserId, Enum.ThumbnailType.HeadShot, Enum.ThumbnailSize.Size100x100
@@ -2412,49 +2413,49 @@ pcall(function()
 	if image then AvatarImg.Image = image end
 end)
 
-GUIRefs.GetProfileName = function()
-	local saved = SharedEnv.HanxHubV4_ProfileName
+HV.GUIRefs.GetProfileName = function()
+	local saved = HV.SharedEnv.HanxHubV4_ProfileName
 	if type(saved) == "string" and saved ~= "" then return saved end
 	return tostring(LocalPlayer.DisplayName or LocalPlayer.Name)
 end
 
-GUIRefs.ProfileName = make("TextLabel", {
+HV.GUIRefs.ProfileName = HV.make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(49, 6),
 	Size = UDim2.new(1, -72, 0, 15),
-	Text = GUIRefs.GetProfileName(),
-	TextColor3 = WHITE,
-	TextSize = fsz(11),
+	Text = HV.GUIRefs.GetProfileName(),
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(11),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextTruncate = Enum.TextTruncate.AtEnd,
-}, GUIRefs.ProfileCard)
+}, HV.GUIRefs.ProfileCard)
 
-GUIRefs.ProfileHandle = make("TextLabel", {
+HV.GUIRefs.ProfileHandle = HV.make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(49, 21),
 	Size = UDim2.new(1, -74, 0, 14),
 	Text = "@" .. tostring(LocalPlayer.Name) .. " [FREE]",
-	TextColor3 = Theme.Muted,
-	TextSize = fsz(9),
+	TextColor3 = HV.Theme.Muted,
+	TextSize = HV.fsz(9),
 	Font = Enum.Font.Gotham,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextTruncate = Enum.TextTruncate.AtEnd,
-}, GUIRefs.ProfileCard)
+}, HV.GUIRefs.ProfileCard)
 
-GUIRefs.ProfileMeta = make("TextLabel", {
+HV.GUIRefs.ProfileMeta = HV.make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(10, 46),
 	Size = UDim2.new(1, -20, 0, 14),
 	Text = "Time: 00:00 | VIP: --:--",
-	TextColor3 = WHITE,
-	TextSize = fsz(9),
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(9),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextTruncate = Enum.TextTruncate.AtEnd,
-}, GUIRefs.ProfileCard)
+}, HV.GUIRefs.ProfileCard)
 
-GUIRefs.ProfileActionBtn = make("TextButton", {
+HV.GUIRefs.ProfileActionBtn = HV.make("TextButton", {
 	AutoButtonColor = false,
 	BackgroundColor3 = Color3.fromRGB(0, 0, 0),
 	BackgroundTransparency = 1,
@@ -2462,107 +2463,107 @@ GUIRefs.ProfileActionBtn = make("TextButton", {
 	Position = UDim2.new(1, -9, 0, 10),
 	Size = UDim2.fromOffset(20, 20),
 	Text = "",
-}, GUIRefs.ProfileCard)
-addIcon(GUIRefs.ProfileActionBtn, "square-pen", 12, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+}, HV.GUIRefs.ProfileCard)
+HV.addIcon(HV.GUIRefs.ProfileActionBtn, "square-pen", 12, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
-trackConn(GUIRefs.ProfileActionBtn.MouseButton1Click:Connect(function()
-	if GUIRefs.ProfileNamePopup and GUIRefs.ProfileNamePopup.Parent then
-		GUIRefs.ProfileNamePopup:Destroy()
-		GUIRefs.ProfileNamePopup = nil
+HV.trackConn(HV.GUIRefs.ProfileActionBtn.MouseButton1Click:Connect(function()
+	if HV.GUIRefs.ProfileNamePopup and HV.GUIRefs.ProfileNamePopup.Parent then
+		HV.GUIRefs.ProfileNamePopup:Destroy()
+		HV.GUIRefs.ProfileNamePopup = nil
 		return
 	end
-	local popup = make("Frame", {
+	local popup = HV.make("Frame", {
 		Name = "ProfileNamePopup",
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.fromOffset(320, 150),
-		BackgroundColor3 = Theme.Panel,
+		BackgroundColor3 = HV.Theme.Panel,
 		BackgroundTransparency = 0.04,
 		BorderSizePixel = 0,
 		Active = true,
 		ZIndex = 60,
-	}, GUIRefs.Root)
+	}, HV.GUIRefs.Root)
 	corner(popup, 14)
-	stroke(popup, Theme.Stroke, 1.2, 0.2)
-	GUIRefs.ProfileNamePopup = popup
+	HV.stroke(popup, HV.Theme.Stroke, 1.2, 0.2)
+	HV.GUIRefs.ProfileNamePopup = popup
 
-	make("TextLabel", {
+	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(16, 12),
 		Size = UDim2.new(1, -32, 0, 20),
 		Text = "Change Name",
-		TextColor3 = WHITE,
-		TextSize = fsz(12),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(12),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ZIndex = 61,
 	}, popup)
 
-	local box = make("TextBox", {
+	local box = HV.make("TextBox", {
 		Position = UDim2.fromOffset(16, 40),
 		Size = UDim2.new(1, -32, 0, 34),
-		BackgroundColor3 = Theme.Control,
+		BackgroundColor3 = HV.Theme.Control,
 		BackgroundTransparency = 0.1,
-		Text = GUIRefs.GetProfileName(),
+		Text = HV.GUIRefs.GetProfileName(),
 		PlaceholderText = "Enter your name...",
-		PlaceholderColor3 = Theme.Muted,
-		TextColor3 = WHITE,
-		TextSize = fsz(11),
+		PlaceholderColor3 = HV.Theme.Muted,
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(11),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		ClearTextOnFocus = false,
 		ZIndex = 61,
 	}, popup)
 	corner(box, 9)
-	stroke(box, Theme.Stroke, 1, 0.35)
+	HV.stroke(box, HV.Theme.Stroke, 1, 0.35)
 
 	local function closePopup()
 		if popup and popup.Parent then popup:Destroy() end
-		if GUIRefs.ProfileNamePopup == popup then GUIRefs.ProfileNamePopup = nil end
+		if HV.GUIRefs.ProfileNamePopup == popup then HV.GUIRefs.ProfileNamePopup = nil end
 	end
 
 	local function saveName()
-		local clean = string.gsub(safeToString(box.Text, ""), "^%s*(.-)%s*$", "%1")
+		local clean = string.gsub(HV.safeToString(box.Text, ""), "^%s*(.-)%s*$", "%1")
 		clean = string.sub(clean, 1, 24)
 		if clean ~= "" then
-			SharedEnv.HanxHubV4_ProfileName = clean
-			if GUIRefs.ProfileName then GUIRefs.ProfileName.Text = clean end
-			if GUIRefs.SidebarUserLabel then GUIRefs.SidebarUserLabel.Text = clean end
+			HV.SharedEnv.HanxHubV4_ProfileName = clean
+			if HV.GUIRefs.ProfileName then HV.GUIRefs.ProfileName.Text = clean end
+			if HV.GUIRefs.SidebarUserLabel then HV.GUIRefs.SidebarUserLabel.Text = clean end
 		end
 		closePopup()
 	end
 
-	local saveBtn = make("TextButton", {
+	local saveBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = Theme.Accent,
+		BackgroundColor3 = HV.Theme.Accent,
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -16, 0, 88),
 		Size = UDim2.fromOffset(88, 28),
 		Text = "Save",
-		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(10.5),
 		Font = Enum.Font.GothamBold,
 		ZIndex = 61,
 	}, popup)
 	corner(saveBtn, 9)
 
-	local cancelBtn = make("TextButton", {
+	local cancelBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = Theme.Control,
+		BackgroundColor3 = HV.Theme.Control,
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -112, 0, 88),
 		Size = UDim2.fromOffset(88, 28),
 		Text = "Cancel",
-		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(10.5),
 		Font = Enum.Font.GothamBold,
 		ZIndex = 61,
 	}, popup)
 	corner(cancelBtn, 9)
 
-	trackConn(saveBtn.MouseButton1Click:Connect(saveName))
-	trackConn(cancelBtn.MouseButton1Click:Connect(closePopup))
-	trackConn(box.FocusLost:Connect(function(enterPressed)
+	HV.trackConn(saveBtn.MouseButton1Click:Connect(saveName))
+	HV.trackConn(cancelBtn.MouseButton1Click:Connect(closePopup))
+	HV.trackConn(box.FocusLost:Connect(function(enterPressed)
 		if enterPressed then saveName() end
 	end))
 	task.defer(function()
@@ -2571,29 +2572,29 @@ trackConn(GUIRefs.ProfileActionBtn.MouseButton1Click:Connect(function()
 end))
 
 -- ================= PANEL KANAN =================
-GUIRefs.Right = make("Frame", {
+HV.GUIRefs.Right = HV.make("Frame", {
 	Name = "RightContent",
-	Position = UDim2.new(0, GUIRefs.sidebarWidth + GUIRefs.panelGap, 0, 0),
-	Size = UDim2.new(1, -(GUIRefs.sidebarWidth + GUIRefs.panelGap), 1, 0),
-	BackgroundColor3 = Theme.Panel,
+	Position = UDim2.new(0, HV.GUIRefs.sidebarWidth + HV.GUIRefs.panelGap, 0, 0),
+	Size = UDim2.new(1, -(HV.GUIRefs.sidebarWidth + HV.GUIRefs.panelGap), 1, 0),
+	BackgroundColor3 = HV.Theme.Panel,
 	BackgroundTransparency = 0.03,
 	BorderSizePixel = 0,
 	ClipsDescendants = true,
 	ZIndex = 2,
-}, GUIRefs.Root)
-corner(GUIRefs.Right, GUIRefs.panelRadius)
-luxFill(GUIRefs.Right, Color3.fromRGB(20, 19, 40), Color3.fromRGB(10, 10, 20))
-GUIRefs.RightOutline = stroke(GUIRefs.Right, Theme.Stroke, 1.25, 0.32)
-attachStaticRoundedBg(GUIRefs.Right, 0.9, GUIRefs.panelRadius)
+}, HV.GUIRefs.Root)
+corner(HV.GUIRefs.Right, HV.GUIRefs.panelRadius)
+HV.luxFill(HV.GUIRefs.Right, Color3.fromRGB(20, 19, 40), Color3.fromRGB(10, 10, 20))
+HV.GUIRefs.RightOutline = HV.stroke(HV.GUIRefs.Right, HV.Theme.Stroke, 1.25, 0.32)
+HV.attachStaticRoundedBg(HV.GUIRefs.Right, 0.9, HV.GUIRefs.panelRadius)
 
-GUIRefs.PageHeader = make("Frame", {
+HV.GUIRefs.PageHeader = HV.make("Frame", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(18, 10),
 	Size = UDim2.new(1, -36, 0, 46),
 	ZIndex = 3,
-}, GUIRefs.Right)
+}, HV.GUIRefs.Right)
 
-GUIRefs.DragHeaderStrip = make("TextButton", {
+HV.GUIRefs.DragHeaderStrip = HV.make("TextButton", {
 	Name = "DragHeaderStrip",
 	AutoButtonColor = false,
 	BackgroundTransparency = 1,
@@ -2601,142 +2602,142 @@ GUIRefs.DragHeaderStrip = make("TextButton", {
 	Size = UDim2.new(1, -270, 1, 0),
 	Text = "",
 	ZIndex = 2,
-}, GUIRefs.PageHeader)
+}, HV.GUIRefs.PageHeader)
 
-GUIRefs.PageTitle = make("TextLabel", {
+HV.GUIRefs.PageTitle = HV.make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(0, 1),
 	Size = UDim2.new(1, -270, 0, 21),
 	Text = "Home",
-	TextColor3 = WHITE,
-	TextSize = fsz(16.5),
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(16.5),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	ZIndex = 3,
-}, GUIRefs.PageHeader)
+}, HV.GUIRefs.PageHeader)
 
-GUIRefs.PageSubTitle = make("TextLabel", {
+HV.GUIRefs.PageSubTitle = HV.make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(0, 23),
 	Size = UDim2.new(1, -270, 0, 16),
 	Text = "Script information, links & redeem key",
-	TextColor3 = Theme.Muted,
-	TextSize = fsz(10.5),
+	TextColor3 = HV.Theme.Muted,
+	TextSize = HV.fsz(10.5),
 	Font = Enum.Font.Gotham,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextTruncate = Enum.TextTruncate.AtEnd,
 	ZIndex = 3,
-}, GUIRefs.PageHeader)
+}, HV.GUIRefs.PageHeader)
 
-GUIRefs.VipBadge = make("Frame", {
+HV.GUIRefs.VipBadge = HV.make("Frame", {
 	Name = "VipBadge",
 	AnchorPoint = Vector2.new(1, 0.5),
 	Position = UDim2.new(1, -116, 0.5, 0),
 	Size = UDim2.fromOffset(106, 30),
-	BackgroundColor3 = Theme.GoldSoft,
+	BackgroundColor3 = HV.Theme.GoldSoft,
 	BackgroundTransparency = 0.25,
 	ClipsDescendants = true,
 	ZIndex = 4,
-}, GUIRefs.PageHeader)
-corner(GUIRefs.VipBadge, 99)
-GUIRefs.VipBadgeStroke = stroke(GUIRefs.VipBadge, Theme.Stroke, 1.1, 0.32)
+}, HV.GUIRefs.PageHeader)
+corner(HV.GUIRefs.VipBadge, 99)
+HV.GUIRefs.VipBadgeStroke = HV.stroke(HV.GUIRefs.VipBadge, HV.Theme.Stroke, 1.1, 0.32)
 
-GUIRefs.VipExpBar = make("Frame", {
+HV.GUIRefs.VipExpBar = HV.make("Frame", {
 	Name = "VipExpBar",
 	Size = UDim2.new(0, 0, 1, 0),
-	BackgroundColor3 = Theme.Accent,
+	BackgroundColor3 = HV.Theme.Accent,
 	BackgroundTransparency = 0.45,
 	BorderSizePixel = 0,
 	ZIndex = 1,
-}, GUIRefs.VipBadge)
-corner(GUIRefs.VipExpBar, 99)
+}, HV.GUIRefs.VipBadge)
+corner(HV.GUIRefs.VipExpBar, 99)
 
-GUIRefs.VipBadgeIcon = addIcon(GUIRefs.VipBadge, "crown", 13, WHITE, UDim2.fromOffset(10, 8.5))
-GUIRefs.VipBadgeIcon.ZIndex = 2
+HV.GUIRefs.VipBadgeIcon = HV.addIcon(HV.GUIRefs.VipBadge, "crown", 13, HV.WHITE, UDim2.fromOffset(10, 8.5))
+HV.GUIRefs.VipBadgeIcon.ZIndex = 2
 
-GUIRefs.VipBadgeLabel = make("TextLabel", {
+HV.GUIRefs.VipBadgeLabel = HV.make("TextLabel", {
 	Position = UDim2.fromOffset(26, 0),
 	Size = UDim2.new(1, -30, 1, 0),
 	BackgroundTransparency = 1,
 	Text = "FREE",
-	TextColor3 = WHITE,
-	TextSize = fsz(10.5),
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(10.5),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Center,
 	ZIndex = 2,
-}, GUIRefs.VipBadge)
+}, HV.GUIRefs.VipBadge)
 
-GUIRefs.ExpandBtn = make("TextButton", {
+HV.GUIRefs.ExpandBtn = HV.make("TextButton", {
 	Name = "Expand",
 	AutoButtonColor = false,
-	BackgroundColor3 = Theme.Control,
+	BackgroundColor3 = HV.Theme.Control,
 	BackgroundTransparency = 0.3,
 	AnchorPoint = Vector2.new(1, 0.5),
 	Position = UDim2.new(1, -76, 0.5, 0),
 	Size = UDim2.fromOffset(32, 32),
 	Text = "",
 	ZIndex = 4,
-}, GUIRefs.PageHeader)
-corner(GUIRefs.ExpandBtn, 11)
-GUIRefs.ExpandStroke = stroke(GUIRefs.ExpandBtn, Theme.Stroke, 1, 0.4)
-addIcon(GUIRefs.ExpandBtn, "plus", 14, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-addHover(GUIRefs.ExpandBtn, Theme.Control, Theme.Hover, GUIRefs.ExpandStroke, WHITE)
+}, HV.GUIRefs.PageHeader)
+corner(HV.GUIRefs.ExpandBtn, 11)
+HV.GUIRefs.ExpandStroke = HV.stroke(HV.GUIRefs.ExpandBtn, HV.Theme.Stroke, 1, 0.4)
+HV.addIcon(HV.GUIRefs.ExpandBtn, "plus", 14, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+HV.addHover(HV.GUIRefs.ExpandBtn, HV.Theme.Control, HV.Theme.Hover, HV.GUIRefs.ExpandStroke, HV.WHITE)
 
-GUIRefs.Minimize = make("TextButton", {
+HV.GUIRefs.Minimize = HV.make("TextButton", {
 	Name = "Minimize",
 	AutoButtonColor = false,
-	BackgroundColor3 = Theme.Control,
+	BackgroundColor3 = HV.Theme.Control,
 	BackgroundTransparency = 0.3,
 	AnchorPoint = Vector2.new(1, 0.5),
 	Position = UDim2.new(1, -39, 0.5, 0),
 	Size = UDim2.fromOffset(32, 32),
 	Text = "",
 	ZIndex = 4,
-}, GUIRefs.PageHeader)
-corner(GUIRefs.Minimize, 11)
-GUIRefs.MinStroke = stroke(GUIRefs.Minimize, Theme.Stroke, 1, 0.4)
-addIcon(GUIRefs.Minimize, "minus", 14, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-addHover(GUIRefs.Minimize, Theme.Control, Theme.Hover, GUIRefs.MinStroke, WHITE)
+}, HV.GUIRefs.PageHeader)
+corner(HV.GUIRefs.Minimize, 11)
+HV.GUIRefs.MinStroke = HV.stroke(HV.GUIRefs.Minimize, HV.Theme.Stroke, 1, 0.4)
+HV.addIcon(HV.GUIRefs.Minimize, "minus", 14, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+HV.addHover(HV.GUIRefs.Minimize, HV.Theme.Control, HV.Theme.Hover, HV.GUIRefs.MinStroke, HV.WHITE)
 
-GUIRefs.Close = make("TextButton", {
+HV.GUIRefs.Close = HV.make("TextButton", {
 	Name = "Close",
 	AutoButtonColor = false,
-	BackgroundColor3 = Theme.Control,
+	BackgroundColor3 = HV.Theme.Control,
 	BackgroundTransparency = 0.3,
 	AnchorPoint = Vector2.new(1, 0.5),
 	Position = UDim2.new(1, 0, 0.5, 0),
 	Size = UDim2.fromOffset(32, 32),
 	Text = "",
 	ZIndex = 4,
-}, GUIRefs.PageHeader)
-corner(GUIRefs.Close, 11)
-GUIRefs.CloseStroke = stroke(GUIRefs.Close, Theme.Stroke, 1, 0.4)
-addIcon(GUIRefs.Close, "x", 14, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-addHover(GUIRefs.Close, Theme.Control, Theme.Hover, GUIRefs.CloseStroke, WHITE)
+}, HV.GUIRefs.PageHeader)
+corner(HV.GUIRefs.Close, 11)
+HV.GUIRefs.CloseStroke = HV.stroke(HV.GUIRefs.Close, HV.Theme.Stroke, 1, 0.4)
+HV.addIcon(HV.GUIRefs.Close, "x", 14, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+HV.addHover(HV.GUIRefs.Close, HV.Theme.Control, HV.Theme.Hover, HV.GUIRefs.CloseStroke, HV.WHITE)
 
 ;(function()
 -- ===== TOMBOL BAHASA (EN / ID) DI SAMPING LOGO VIP =====
-GUIRefs.LangBtn = make("TextButton", {
+HV.GUIRefs.LangBtn = HV.make("TextButton", {
 	Name = "LangBtn",
 	AutoButtonColor = false,
-	BackgroundColor3 = Theme.Control,
+	BackgroundColor3 = HV.Theme.Control,
 	BackgroundTransparency = 0.3,
 	AnchorPoint = Vector2.new(1, 0.5),
 	Position = UDim2.new(1, -226, 0.5, 0),
 	Size = UDim2.fromOffset(42, 32),
 	Text = "EN",
-	TextColor3 = WHITE,
-	TextSize = fsz(10.5),
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(10.5),
 	Font = Enum.Font.GothamBold,
 	ZIndex = 4,
-}, GUIRefs.PageHeader)
-corner(GUIRefs.LangBtn, 10)
-GUIRefs.LangStroke = stroke(GUIRefs.LangBtn, Theme.Stroke, 1, 0.4)
-addHover(GUIRefs.LangBtn, Theme.Control, Theme.Hover, GUIRefs.LangStroke, WHITE)
+}, HV.GUIRefs.PageHeader)
+corner(HV.GUIRefs.LangBtn, 10)
+HV.GUIRefs.LangStroke = HV.stroke(HV.GUIRefs.LangBtn, HV.Theme.Stroke, 1, 0.4)
+HV.addHover(HV.GUIRefs.LangBtn, HV.Theme.Control, HV.Theme.Hover, HV.GUIRefs.LangStroke, HV.WHITE)
 
 -- ===== TERJEMAHAN ID / EN =====
-local LangState = { Code = "EN" }
-local ID_DICT = {
+HV.LangState = { Code = "EN" }
+HV.ID_DICT = {
 	["Home"] = "Beranda", ["Visuals"] = "Visual", ["Misc"] = "Lainnya", ["Config"] = "Konfigurasi",
 	["Script information, links & redeem key"] = "Info script, link & redeem key",
 	["Combat & killer tracking tools"] = "Alat tempur & pelacak killer",
@@ -2980,9 +2981,9 @@ local ID_DICT = {
 	["Mode Normal"] = "Mode Normal", ["Mode Legit"] = "Mode Legit", ["Mode Instant"] = "Mode Instant",
 }
 
-local function langTranslate(text)
-	if LangState.Code ~= "ID" then return text end
-	local t = ID_DICT[text]
+function HV.langTranslate(text)
+	if HV.LangState.Code ~= "ID" then return text end
+	local t = HV.ID_DICT[text]
 	if t then return t end
 	-- Pola pesan dinamis (slot, VIP, dll)
 	local s = text
@@ -3005,9 +3006,9 @@ local function langTranslate(text)
 	s = string.gsub(s, "^Time: (.-) | VIP: (.*)$", "Waktu: %1 | VIP: %2")
 	return s
 end
-SharedEnv.HanxLangTranslate = langTranslate
+HV.SharedEnv.HanxLangTranslate = HV.langTranslate
 
-local function langApplyLabel(inst)
+function HV.langApplyLabel(inst)
 	if not (inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox")) then return end
 	local base = inst:GetAttribute("HanxBase")
 	local shown = inst:GetAttribute("HanxShown")
@@ -3016,59 +3017,59 @@ local function langApplyLabel(inst)
 		inst:SetAttribute("HanxBase", base)
 	end
 	local target = base
-	if LangState.Code == "ID" then target = langTranslate(base) end
+	if HV.LangState.Code == "ID" then target = HV.langTranslate(base) end
 	if inst.Text ~= target then
 		inst.Text = target
 		inst:SetAttribute("HanxShown", target)
 	end
 end
 
-local function langApplyAll()
-	if not GUIRefs.Root then return end
-	for _, d in ipairs(GUIRefs.Root:GetDescendants()) do
-		pcall(langApplyLabel, d)
+function HV.langApplyAll()
+	if not HV.GUIRefs.Root then return end
+	for _, d in ipairs(HV.GUIRefs.Root:GetDescendants()) do
+		pcall(HV.langApplyLabel, d)
 	end
 end
 
-GUIRefs.LangBtn.MouseButton1Click:Connect(function()
-	LangState.Code = (LangState.Code == "ID") and "EN" or "ID"
-	GUIRefs.LangBtn.Text = LangState.Code
-	GUIRefs.LangBtn:SetAttribute("HanxBase", LangState.Code)
-	GUIRefs.LangBtn:SetAttribute("HanxShown", LangState.Code)
-	langApplyAll()
+HV.GUIRefs.LangBtn.MouseButton1Click:Connect(function()
+	HV.LangState.Code = (HV.LangState.Code == "ID") and "EN" or "ID"
+	HV.GUIRefs.LangBtn.Text = HV.LangState.Code
+	HV.GUIRefs.LangBtn:SetAttribute("HanxBase", HV.LangState.Code)
+	HV.GUIRefs.LangBtn:SetAttribute("HanxShown", HV.LangState.Code)
+	HV.langApplyAll()
 end)
 
 task.defer(function()
-	if not GUIRefs.Root then return end
-	langApplyAll()
-	GUIRefs.Root.DescendantAdded:Connect(function(d)
+	if not HV.GUIRefs.Root then return end
+	HV.langApplyAll()
+	HV.GUIRefs.Root.DescendantAdded:Connect(function(d)
 		if d:IsA("TextLabel") or d:IsA("TextButton") or d:IsA("TextBox") then
-			task.defer(function() pcall(langApplyLabel, d) end)
+			task.defer(function() pcall(HV.langApplyLabel, d) end)
 		end
 	end)
 end)
 
 end)()
 
-GUIRefs.HeaderDivider = make("Frame", {
-	BackgroundColor3 = Theme.Stroke,
+HV.GUIRefs.HeaderDivider = HV.make("Frame", {
+	BackgroundColor3 = HV.Theme.Stroke,
 	BackgroundTransparency = 0.55,
 	BorderSizePixel = 0,
 	Position = UDim2.new(0, 18, 0, 60),
 	Size = UDim2.new(1, -36, 0, 1),
 	ZIndex = 3,
-}, GUIRefs.Right)
+}, HV.GUIRefs.Right)
 
-GUIRefs.Columns = make("Frame", {
+HV.GUIRefs.Columns = HV.make("Frame", {
 	Name = "Columns",
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(18, 70),
 	Size = UDim2.new(1, -36, 1, -114),
 	ClipsDescendants = true,
 	ZIndex = 3,
-}, GUIRefs.Right)
+}, HV.GUIRefs.Right)
 
-local function nextOrder(parent)
+function HV.nextOrder(parent)
 	if not parent then return 0 end
 	local n = (tonumber(parent:GetAttribute("HanxOrder")) or 0) + 1
 	parent:SetAttribute("HanxOrder", n)
@@ -3076,20 +3077,20 @@ local function nextOrder(parent)
 end
 
 -- Penyimpanan sementara saat halaman membangun kartu. Kartu lalu dipindah ke layout halaman aktif.
-local columnStore = make("Frame", {
+HV.columnStore = HV.make("Frame", {
 	Name = "ColumnStore",
 	BackgroundTransparency = 1,
 	Visible = false,
 	Size = UDim2.new(1, 0, 0, 0),
-}, GUIRefs.Right)
-GUIRefs.LeftColumn = make("Frame", { Name = "Column1", BackgroundTransparency = 1, Visible = false, Size = UDim2.new(1, 0, 0, 0) }, columnStore)
-GUIRefs.RightColumn = make("Frame", { Name = "Column2", BackgroundTransparency = 1, Visible = false, Size = UDim2.new(1, 0, 0, 0) }, columnStore)
+}, HV.GUIRefs.Right)
+HV.GUIRefs.LeftColumn = HV.make("Frame", { Name = "Column1", BackgroundTransparency = 1, Visible = false, Size = UDim2.new(1, 0, 0, 0) }, HV.columnStore)
+HV.GUIRefs.RightColumn = HV.make("Frame", { Name = "Column2", BackgroundTransparency = 1, Visible = false, Size = UDim2.new(1, 0, 0, 0) }, HV.columnStore)
 
 -- Layout dibuat ulang untuk tiap halaman. Tiap kolom punya area scroll sendiri.
-local ActiveLayout = nil
+HV.ActiveLayout = nil
 
-local function newColumnScroll(name, position, fullWidth)
-	local scroll = make("ScrollingFrame", {
+function HV.newColumnScroll(name, position, fullWidth)
+	local scroll = HV.make("ScrollingFrame", {
 		Name = name,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -3098,70 +3099,70 @@ local function newColumnScroll(name, position, fullWidth)
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.Y,
 		ScrollBarThickness = 5,
-		ScrollBarImageColor3 = Theme.Stroke,
+		ScrollBarImageColor3 = HV.Theme.Stroke,
 		ScrollBarImageTransparency = 0.1,
 		VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
 		ScrollingDirection = Enum.ScrollingDirection.Y,
 		ElasticBehavior = Enum.ElasticBehavior.Never,
 		ClipsDescendants = true,
 		ZIndex = 3,
-	}, GUIRefs.Columns)
-	pad(scroll, fullWidth and 4 or 2, fullWidth and 12 or 10, 2, fullWidth and 18 or 14)
+	}, HV.GUIRefs.Columns)
+	HV.pad(scroll, fullWidth and 4 or 2, fullWidth and 12 or 10, 2, fullWidth and 18 or 14)
 	listLayout(scroll, Enum.FillDirection.Vertical, fullWidth and 15 or 12)
 	return scroll
 end
 
-local function setupPageLayout(pageName)
+function HV.setupPageLayout(pageName)
 	local layout = { page = pageName, pairs = {}, conns = {}, rowCount = 0 }
 	if pageName == "Home" then
 		-- Home: dua kolom tetap, tanpa scroll halaman.
 		layout.mode = "home"
-		layout.left = make("Frame", {
+		layout.left = HV.make("Frame", {
 			Name = "HomeColumnLeft",
 			BackgroundTransparency = 1,
 			Size = UDim2.new(0.5, -7, 1, 0),
-		}, GUIRefs.Columns)
-		layout.right = make("Frame", {
+		}, HV.GUIRefs.Columns)
+		layout.right = HV.make("Frame", {
 			Name = "HomeColumnRight",
 			BackgroundTransparency = 1,
 			Position = UDim2.new(0.5, 7, 0, 0),
 			Size = UDim2.new(0.5, -7, 1, 0),
-		}, GUIRefs.Columns)
+		}, HV.GUIRefs.Columns)
 		listLayout(layout.left, Enum.FillDirection.Vertical, 12)
 		listLayout(layout.right, Enum.FillDirection.Vertical, 12)
 	elseif pageName == "Misc" then
 		-- Misc: selalu dua kolom, baik di HP maupun PC.
 		layout.mode = "grid"
-		layout.leftScroll = newColumnScroll("MiscLeftScroll", UDim2.new(0, 0, 0, 0))
-		layout.rightScroll = newColumnScroll("MiscRightScroll", UDim2.new(0.5, 7, 0, 0))
+		layout.leftScroll = HV.newColumnScroll("MiscLeftScroll", UDim2.new(0, 0, 0, 0))
+		layout.rightScroll = HV.newColumnScroll("MiscRightScroll", UDim2.new(0.5, 7, 0, 0))
 	elseif pageName == "Music" then
 		-- Music: satu panggung penuh, tanpa scroll halaman.
 		layout.mode = "stage"
-		layout.stage = make("Frame", {
+		layout.stage = HV.make("Frame", {
 			Name = "MusicStage",
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			Position = UDim2.new(0, 0, 0, 0),
 			Size = UDim2.new(1, 0, 1, 0),
-		}, GUIRefs.Columns)
+		}, HV.GUIRefs.Columns)
 	else
 		-- Halaman lain: dua kolom scroll terpisah, baris tetap berpasangan.
 		layout.mode = "grid"
-		layout.leftScroll = newColumnScroll("PageLeftScroll", UDim2.new(0, 0, 0, 0))
-		layout.rightScroll = newColumnScroll("PageRightScroll", UDim2.new(0.5, 7, 0, 0))
+		layout.leftScroll = HV.newColumnScroll("PageLeftScroll", UDim2.new(0, 0, 0, 0))
+		layout.rightScroll = HV.newColumnScroll("PageRightScroll", UDim2.new(0.5, 7, 0, 0))
 	end
-	ActiveLayout = layout
+	HV.ActiveLayout = layout
 	return layout
 end
 
-local function syncLayoutRows(layout)
+function HV.syncLayoutRows(layout)
 	-- [RAPIKAN] Tiap kolom mengalir sendiri (AutomaticSize.Y), jadi tidak ada ruang kosong
 	-- yang tersisa akibat menyamakan tinggi baris kiri/kanan.
 	if true then return end
-	layout = layout or ActiveLayout
+	layout = layout or HV.ActiveLayout
 	if not layout or layout.mode ~= "grid" then return end
 	local sc = 1
-	pcall(function() sc = (GUIRefs.UIScale and GUIRefs.UIScale.Scale) or 1 end)
+	pcall(function() sc = (HV.GUIRefs.UIScale and HV.GUIRefs.UIScale.Scale) or 1 end)
 	if not sc or sc <= 0 then sc = 1 end
 	for _, pair in ipairs(layout.pairs) do
 		-- Baris terakhir tidak perlu disamakan tingginya; tiap kolom berakhir sesuai kartunya.
@@ -3181,27 +3182,27 @@ local function syncLayoutRows(layout)
 	end
 end
 
-local function scheduleSyncLayout(layout)
-	layout = layout or ActiveLayout
+function HV.scheduleSyncLayout(layout)
+	layout = layout or HV.ActiveLayout
 	if not layout or layout.mode ~= "grid" or layout.syncing then return end
 	layout.syncing = true
 	task.defer(function()
 		layout.syncing = false
-		if ActiveLayout == layout then pcall(syncLayoutRows, layout) end
+		if HV.ActiveLayout == layout then pcall(HV.syncLayoutRows, layout) end
 	end)
 end
 
 -- Buat satu baris berpasangan: sel kiri masuk scroll kiri, sel kanan masuk scroll kanan.
 -- Tinggi slot disamakan supaya kartu FREE/VIP tetap sejajar di awal, tapi scroll tetap terpisah.
-local function addModuleRow(leftList, rightList)
-	local layout = ActiveLayout
+function HV.addModuleRow(leftList, rightList)
+	local layout = HV.ActiveLayout
 	if not layout or (layout.mode ~= "grid" and layout.mode ~= "single") then return nil end
 	if layout.mode == "single" then
 		local stream = layout.scroll
 		local function pushList(list)
 			layout.rowCount = layout.rowCount + 1
 			local order = layout.rowCount
-			local slot = make("Frame", {
+			local slot = HV.make("Frame", {
 				Name = "MRow_" .. tostring(order) .. "_S",
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, 0, 0, 0),
@@ -3209,7 +3210,7 @@ local function addModuleRow(leftList, rightList)
 				ClipsDescendants = false,
 				LayoutOrder = order,
 			}, stream)
-			local cell = make("Frame", {
+			local cell = HV.make("Frame", {
 				Name = "MCell_S",
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, 0, 0, 0),
@@ -3234,7 +3235,7 @@ local function addModuleRow(leftList, rightList)
 	layout.rowCount = layout.rowCount + 1
 	local order = layout.rowCount
 	local function buildSlot(scroll, side, list)
-		local slot = make("Frame", {
+		local slot = HV.make("Frame", {
 			Name = "MRow_" .. tostring(order) .. "_" .. side,
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, 0),
@@ -3242,7 +3243,7 @@ local function addModuleRow(leftList, rightList)
 			ClipsDescendants = false,
 			LayoutOrder = order,
 		}, scroll)
-		local cell = make("Frame", {
+		local cell = HV.make("Frame", {
 			Name = "MCell_" .. side,
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, 0),
@@ -3268,15 +3269,15 @@ local function addModuleRow(leftList, rightList)
 	table.insert(layout.pairs, pair)
 	for _, cell in ipairs({ leftCell, rightCell }) do
 		table.insert(layout.conns, cell:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-			scheduleSyncLayout(layout)
+			HV.scheduleSyncLayout(layout)
 		end))
 	end
-	scheduleSyncLayout(layout)
+	HV.scheduleSyncLayout(layout)
 	return pair
 end
 
-local function finishPageLayout()
-	local layout = ActiveLayout
+function HV.finishPageLayout()
+	local layout = HV.ActiveLayout
 	if not layout then return end
 	if layout.mode == "grid" then
 		layout.lastPair = layout.pairs[#layout.pairs]
@@ -3288,171 +3289,171 @@ local function finishPageLayout()
 			pair.leftSlot.Size = UDim2.new(1, 0, 0, 0)
 			pair.rightSlot.Size = UDim2.new(1, 0, 0, 0)
 		end
-		syncLayoutRows(layout)
+		HV.syncLayoutRows(layout)
 		task.defer(function()
-			if ActiveLayout == layout then pcall(syncLayoutRows, layout) end
+			if HV.ActiveLayout == layout then pcall(HV.syncLayoutRows, layout) end
 		end)
 	end
 end
 
 -- FOOTER 3 PILL SEJAJAR
-GUIRefs.FooterBar = make("Frame", {
+HV.GUIRefs.FooterBar = HV.make("Frame", {
 	Name = "FooterBar",
 	Position = UDim2.new(0, 18, 1, -36),
 	Size = UDim2.new(1, -36, 0, 26),
 	BackgroundTransparency = 1,
 	BorderSizePixel = 0,
 	ZIndex = 3,
-}, GUIRefs.Right)
+}, HV.GUIRefs.Right)
 
-GUIRefs.FpsPill = make("Frame", {
+HV.GUIRefs.FpsPill = HV.make("Frame", {
 	Position = UDim2.new(0, 0, 0, 0),
 	Size = UDim2.new(0.24, -5, 1, 0),
-	BackgroundColor3 = Theme.Section,
+	BackgroundColor3 = HV.Theme.Section,
 	BackgroundTransparency = 0.3,
 	BorderSizePixel = 0,
-}, GUIRefs.FooterBar)
-corner(GUIRefs.FpsPill, 99)
-stroke(GUIRefs.FpsPill, Theme.Stroke, 1, 0.42)
-addIcon(GUIRefs.FpsPill, "gauge", 12, WHITE, UDim2.fromOffset(10, 7))
-GUIRefs.FpsLabel = make("TextLabel", {
+}, HV.GUIRefs.FooterBar)
+corner(HV.GUIRefs.FpsPill, 99)
+HV.stroke(HV.GUIRefs.FpsPill, HV.Theme.Stroke, 1, 0.42)
+HV.addIcon(HV.GUIRefs.FpsPill, "gauge", 12, HV.WHITE, UDim2.fromOffset(10, 7))
+HV.GUIRefs.FpsLabel = HV.make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(26, 0),
 	Size = UDim2.new(1, -30, 1, 0),
 	Text = "FPS: 60",
-	TextColor3 = WHITE,
-	TextSize = fsz(10),
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(10),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
-}, GUIRefs.FpsPill)
+}, HV.GUIRefs.FpsPill)
 
-GUIRefs.PingPill = make("Frame", {
+HV.GUIRefs.PingPill = HV.make("Frame", {
 	Position = UDim2.new(0.24, 2.5, 0, 0),
 	Size = UDim2.new(0.32, -5, 1, 0),
-	BackgroundColor3 = Theme.Section,
+	BackgroundColor3 = HV.Theme.Section,
 	BackgroundTransparency = 0.3,
 	BorderSizePixel = 0,
-}, GUIRefs.FooterBar)
-corner(GUIRefs.PingPill, 99)
-stroke(GUIRefs.PingPill, Theme.Stroke, 1, 0.42)
-addIcon(GUIRefs.PingPill, "activity", 12, WHITE, UDim2.fromOffset(10, 7))
-GUIRefs.PingLabel = make("TextLabel", {
+}, HV.GUIRefs.FooterBar)
+corner(HV.GUIRefs.PingPill, 99)
+HV.stroke(HV.GUIRefs.PingPill, HV.Theme.Stroke, 1, 0.42)
+HV.addIcon(HV.GUIRefs.PingPill, "activity", 12, HV.WHITE, UDim2.fromOffset(10, 7))
+HV.GUIRefs.PingLabel = HV.make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(26, 0),
 	Size = UDim2.new(1, -30, 1, 0),
 	Text = "PING: 0ms",
-	TextColor3 = WHITE,
-	TextSize = fsz(10),
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(10),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
-}, GUIRefs.PingPill)
+}, HV.GUIRefs.PingPill)
 
-GUIRefs.RolePill = make("Frame", {
+HV.GUIRefs.RolePill = HV.make("Frame", {
 	Name = "RolePill",
 	Position = UDim2.new(0.56, 2.5, 0, 0),
 	Size = UDim2.new(0.44, -2.5, 1, 0),
-	BackgroundColor3 = Theme.GoldSoft,
+	BackgroundColor3 = HV.Theme.GoldSoft,
 	BackgroundTransparency = 0.25,
 	BorderSizePixel = 0,
 	ClipsDescendants = true,
-}, GUIRefs.FooterBar)
-corner(GUIRefs.RolePill, 99)
-GUIRefs.RolePillStroke = stroke(GUIRefs.RolePill, Theme.Stroke, 1, 0.38)
+}, HV.GUIRefs.FooterBar)
+corner(HV.GUIRefs.RolePill, 99)
+HV.GUIRefs.RolePillStroke = HV.stroke(HV.GUIRefs.RolePill, HV.Theme.Stroke, 1, 0.38)
 
-GUIRefs.RolePillIcon = addIcon(GUIRefs.RolePill, "crown", 12, WHITE, UDim2.fromOffset(10, 7))
-GUIRefs.RoleLabel = make("TextLabel", {
+HV.GUIRefs.RolePillIcon = HV.addIcon(HV.GUIRefs.RolePill, "crown", 12, HV.WHITE, UDim2.fromOffset(10, 7))
+HV.GUIRefs.RoleLabel = HV.make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(26, 0),
 	Size = UDim2.new(1, -32, 1, 0),
 	Text = "ROLE: FREE",
-	TextColor3 = WHITE,
-	TextSize = fsz(10),
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(10),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextTruncate = Enum.TextTruncate.AtEnd,
-}, GUIRefs.RolePill)
+}, HV.GUIRefs.RolePill)
 
-local DynamicVipHooks = {}
-local PageSyncHooks = {}
+HV.DynamicVipHooks = {}
+HV.PageSyncHooks = {}
 
-local function refreshToggleVisuals()
-	for _, fn in ipairs(PageSyncHooks) do
+function HV.refreshToggleVisuals()
+	for _, fn in ipairs(HV.PageSyncHooks) do
 		pcall(fn)
 	end
 end
-SharedEnv.HanxRefreshToggleVisuals = refreshToggleVisuals
-local animTick = 0
-local lastVipHookState = nil
+HV.SharedEnv.HanxRefreshToggleVisuals = HV.refreshToggleVisuals
+HV.animTick = 0
+HV.lastVipHookState = nil
 
 --=====BASE ESP & KILLER TRACKER VIP======----
-local EspHighlights = {}
-local TrackerBillboard = nil
+HV.EspHighlights = {}
+HV.TrackerBillboard = nil
 
 local function isKillerPlayer(plr)
 	if not plr or plr == LocalPlayer then return false end
-	local team = plr.Team and string.lower(safeToString(plr.Team.Name, "")) or ""
+	local team = plr.Team and string.lower(HV.safeToString(plr.Team.Name, "")) or ""
 	if string.find(team, "killer", 1, true) then return true end
 	local ch = plr.Character
-	return ch and safeFind(ch, "Lookscriptkiller", true) ~= nil
+	return ch and HV.safeFind(ch, "Lookscriptkiller", true) ~= nil
 end
 
-local function clearAllEsp()
-	for plr, hl in pairs(EspHighlights) do
+function HV.clearAllEsp()
+	for plr, hl in pairs(HV.EspHighlights) do
 		if hl then pcall(function() hl:Destroy() end) end
-		EspHighlights[plr] = nil
+		HV.EspHighlights[plr] = nil
 	end
 end
 
-local function refreshEsp()
+function HV.refreshEsp()
 	-- ESP lama (outline putih) dimatikan; ESP berwarna ada di halaman Visuals.
-	clearAllEsp()
+	HV.clearAllEsp()
 end
 
-local function ensureTrackerGui()
-	if TrackerBillboard and TrackerBillboard.Parent then return TrackerBillboard end
+function HV.ensureTrackerGui()
+	if HV.TrackerBillboard and HV.TrackerBillboard.Parent then return HV.TrackerBillboard end
 	local bb = Instance.new("BillboardGui")
 	bb.Name = "HanxHubV4_TrackerGui"
 	bb.Size = UDim2.fromOffset(170, 28)
 	bb.StudsOffset = Vector3.new(0, 3.6, 0)
 	bb.AlwaysOnTop = true
-	bb.Parent = GUIParent
+	bb.Parent = HV.GUIParent
 
-	local lbl = make("TextLabel", {
+	local lbl = HV.make("TextLabel", {
 		Name = "Info",
 		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Theme.Panel,
+		BackgroundColor3 = HV.Theme.Panel,
 		BackgroundTransparency = 0.25,
 		Text = "",
-		TextColor3 = WHITE,
-		TextSize = fsz(11),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(11),
 		Font = Enum.Font.GothamBold,
 	}, bb)
 	corner(lbl, 8)
-	stroke(lbl, Theme.Stroke, 1, 0.35)
-	TrackerBillboard = bb
+	HV.stroke(lbl, HV.Theme.Stroke, 1, 0.35)
+	HV.TrackerBillboard = bb
 	return bb
 end
 
-local trackerLastAt = 0
-trackConn(RunService.Heartbeat:Connect(function()
-	if unloaded or not isTokenValid() then return end
+HV.trackerLastAt = 0
+HV.trackConn(RunService.Heartbeat:Connect(function()
+	if HV.unloaded or not HV.isTokenValid() then return end
 
-	if next(EspHighlights) ~= nil then
-		clearAllEsp()
+	if next(HV.EspHighlights) ~= nil then
+		HV.clearAllEsp()
 	end
 
 	-- [FIX LAG] Nama + jarak survivor terdekat cukup diperbarui 5x/dtk.
 	local nowTracker = os.clock()
-	if (nowTracker - trackerLastAt) < (FeatureState.SlowMode and 0.4 or 0.2) then return end
-	trackerLastAt = nowTracker
+	if (nowTracker - HV.trackerLastAt) < (HV.FeatureState.SlowMode and 0.4 or 0.2) then return end
+	HV.trackerLastAt = nowTracker
 
-	if isVipUnlocked() and FeatureState.Tracker then
-		local myHrp = LocalPlayer.Character and safeFind(LocalPlayer.Character, "HumanoidRootPart", false)
+	if HV.isVipUnlocked() and HV.FeatureState.Tracker then
+		local myHrp = LocalPlayer.Character and HV.safeFind(LocalPlayer.Character, "HumanoidRootPart", false)
 		local nearestChar, nearestDist = nil, math.huge
 		if myHrp then
 			for _, plr in ipairs(Players:GetPlayers()) do
 				if plr ~= LocalPlayer and plr.Character and not isKillerPlayer(plr) then
-					local hrp = safeFind(plr.Character, "HumanoidRootPart", false)
+					local hrp = HV.safeFind(plr.Character, "HumanoidRootPart", false)
 					local hum = plr.Character:FindFirstChildOfClass("Humanoid")
 					if hrp and hum and hum.Health > 0 then
 						local dist = (hrp.Position - myHrp.Position).Magnitude
@@ -3464,45 +3465,45 @@ trackConn(RunService.Heartbeat:Connect(function()
 				end
 			end
 		end
-		local bb = ensureTrackerGui()
-		local targetHrp = nearestChar and safeFind(nearestChar, "HumanoidRootPart", false)
+		local bb = HV.ensureTrackerGui()
+		local targetHrp = nearestChar and HV.safeFind(nearestChar, "HumanoidRootPart", false)
 		if targetHrp then
 			bb.Adornee = targetHrp
 			bb.Enabled = true
-			local lbl = safeFind(bb, "Info", false)
+			local lbl = HV.safeFind(bb, "Info", false)
 			if lbl and lbl:IsA("TextLabel") then
-				lbl.Text = string.format("%s • %.0fm", safeToString(nearestChar.Name, "Survivor"), nearestDist)
+				lbl.Text = string.format("%s • %.0fm", HV.safeToString(nearestChar.Name, "Survivor"), nearestDist)
 			end
 		else
 			bb.Enabled = false
 		end
-	elseif TrackerBillboard then
-		TrackerBillboard.Enabled = false
+	elseif HV.TrackerBillboard then
+		HV.TrackerBillboard.Enabled = false
 	end
 
 end))
 
 --=====ANTI AFK FREE======----
-trackConn(LocalPlayer.Idled:Connect(function()
-	if not FeatureState.AntiAFK or unloaded then return end
+HV.trackConn(LocalPlayer.Idled:Connect(function()
+	if not HV.FeatureState.AntiAFK or HV.unloaded then return end
 	pcall(function()
 		local cam = workspace.CurrentCamera
-		VirtualUser:CaptureController()
-		if cam then VirtualUser:ClickButton2(Vector2.zero, cam.CFrame) end
+		HV.VirtualUser:CaptureController()
+		if cam then HV.VirtualUser:ClickButton2(Vector2.zero, cam.CFrame) end
 	end)
 end))
 
-local function applyVipVisuals(isVip, expiringSoon, remainingSec)
-	animTick += 1
-	local pulse = (animTick % 2 == 0)
+function HV.applyVipVisuals(isVip, expiringSoon, remainingSec)
+	HV.animTick += 1
+	local pulse = (HV.animTick % 2 == 0)
 
-	State.RoleText = isVip and "VIP" or "FREE"
-	State.RedeemLocked = (isVip == true)
+	HV.State.RoleText = isVip and "VIP" or "FREE"
+	HV.State.RedeemLocked = (isVip == true)
 
 	local ratio = 0
 	if isVip and remainingSec and remainingSec > 0 then
-		if State.TotalDuration and State.TotalDuration > 0 then
-			ratio = safeClamp(remainingSec / State.TotalDuration, 0, 1)
+		if HV.State.TotalDuration and HV.State.TotalDuration > 0 then
+			ratio = HV.safeClamp(remainingSec / HV.State.TotalDuration, 0, 1)
 		else
 			ratio = 1
 		end
@@ -3511,144 +3512,144 @@ local function applyVipVisuals(isVip, expiringSoon, remainingSec)
 	end
 
 	local modeKey = tostring(isVip) .. "_" .. tostring(expiringSoon)
-	if lastVipHookState ~= modeKey then
-		lastVipHookState = modeKey
-		setIconGlyph(GUIRefs.VipBadgeIcon, "crown", 13, WHITE)
-		setIconGlyph(GUIRefs.RolePillIcon, "crown", 12, WHITE)
+	if HV.lastVipHookState ~= modeKey then
+		HV.lastVipHookState = modeKey
+		HV.setIconGlyph(HV.GUIRefs.VipBadgeIcon, "crown", 13, HV.WHITE)
+		HV.setIconGlyph(HV.GUIRefs.RolePillIcon, "crown", 12, HV.WHITE)
 	end
 
-	GUIRefs.VipBadgeLabel.Text = expiringSoon
+	HV.GUIRefs.VipBadgeLabel.Text = expiringSoon
 		and string.format("%.1fs", math.max(0, remainingSec or 0))
 		or (isVip and "VIP" or "FREE")
-	GUIRefs.VipBadgeLabel.TextColor3 = WHITE
-	GUIRefs.VipBadgeStroke.Color = Theme.Stroke
-	GUIRefs.VipBadgeStroke.Transparency = expiringSoon and 0.18 or 0.32
-	GUIRefs.VipBadge.BackgroundColor3 = isVip and Theme.AccentDeep or Theme.Control
-	GUIRefs.VipExpBar.BackgroundColor3 = Theme.Accent
-	tween(GUIRefs.VipExpBar, { Size = isVip and UDim2.new(ratio, 0, 1, 0) or UDim2.new(0, 0, 1, 0) }, 0.16)
+	HV.GUIRefs.VipBadgeLabel.TextColor3 = HV.WHITE
+	HV.GUIRefs.VipBadgeStroke.Color = HV.Theme.Stroke
+	HV.GUIRefs.VipBadgeStroke.Transparency = expiringSoon and 0.18 or 0.32
+	HV.GUIRefs.VipBadge.BackgroundColor3 = isVip and HV.Theme.AccentDeep or HV.Theme.Control
+	HV.GUIRefs.VipExpBar.BackgroundColor3 = HV.Theme.Accent
+	HV.tween(HV.GUIRefs.VipExpBar, { Size = isVip and UDim2.new(ratio, 0, 1, 0) or UDim2.new(0, 0, 1, 0) }, 0.16)
 
-	GUIRefs.SidebarOutline.Color = Theme.Stroke
-	GUIRefs.SidebarOutline.Transparency = 0.32
-	GUIRefs.RightOutline.Color = Theme.Stroke
-	GUIRefs.RightOutline.Transparency = 0.32
-	GUIRefs.RolePillStroke.Color = Theme.Stroke
-	GUIRefs.RolePillStroke.Transparency = 0.38
+	HV.GUIRefs.SidebarOutline.Color = HV.Theme.Stroke
+	HV.GUIRefs.SidebarOutline.Transparency = 0.32
+	HV.GUIRefs.RightOutline.Color = HV.Theme.Stroke
+	HV.GUIRefs.RightOutline.Transparency = 0.32
+	HV.GUIRefs.RolePillStroke.Color = HV.Theme.Stroke
+	HV.GUIRefs.RolePillStroke.Transparency = 0.38
 
-	GUIRefs.RoleLabel.Text = expiringSoon
+	HV.GUIRefs.RoleLabel.Text = expiringSoon
 		and string.format("ROLE: VIP (%.1fs)", math.max(0, remainingSec or 0))
-		or ("ROLE: " .. State.RoleText)
-	GUIRefs.RoleLabel.TextColor3 = WHITE
-	GUIRefs.RolePill.BackgroundColor3 = isVip and Theme.AccentDeep or Theme.Control
+		or ("ROLE: " .. HV.State.RoleText)
+	HV.GUIRefs.RoleLabel.TextColor3 = HV.WHITE
+	HV.GUIRefs.RolePill.BackgroundColor3 = isVip and HV.Theme.AccentDeep or HV.Theme.Control
 
-	GUIRefs.ProfileHandle.Text = "@" .. tostring(LocalPlayer.Name) .. " [" .. State.RoleText .. "]"
+	HV.GUIRefs.ProfileHandle.Text = "@" .. tostring(LocalPlayer.Name) .. " [" .. HV.State.RoleText .. "]"
 
-	local elapsedStr = formatDuration(os.clock() - (State.StartedAt or os.clock()))
+	local elapsedStr = HV.formatDuration(os.clock() - (HV.State.StartedAt or os.clock()))
 	local vipStr = "--:--"
 	if isVip and remainingSec and remainingSec > 0 then
-		vipStr = formatDuration(remainingSec)
+		vipStr = HV.formatDuration(remainingSec)
 	elseif isVip then
 		vipStr = "ALL"
 	end
-	GUIRefs.ProfileMeta.Text = (SharedEnv.HanxLangTranslate or function(x) return x end)("Time: " .. elapsedStr .. " | VIP: " .. vipStr)
-	GUIRefs.ProfileMeta.TextColor3 = WHITE
+	HV.GUIRefs.ProfileMeta.Text = (HV.SharedEnv.HanxLangTranslate or function(x) return x end)("Time: " .. elapsedStr .. " | VIP: " .. vipStr)
+	HV.GUIRefs.ProfileMeta.TextColor3 = HV.WHITE
 
-	for _, fn in ipairs(DynamicVipHooks) do
+	for _, fn in ipairs(HV.DynamicVipHooks) do
 		pcall(fn, isVip, expiringSoon, remainingSec, pulse)
 	end
 end
 
-local TOFDowngradeHooks = {}
-local TOFCleanupHooks = {}
+HV.TOFDowngradeHooks = {}
+HV.TOFCleanupHooks = {}
 
-local function tickVipState()
-	local isVip = State.IsVip == true
+function HV.tickVipState()
+	local isVip = HV.State.IsVip == true
 	local expiringSoon = false
 	local remSec = nil
 
-	if isVip and State.ExpiresAt then
-		remSec = State.ExpiresAt - os.clock()
+	if isVip and HV.State.ExpiresAt then
+		remSec = HV.State.ExpiresAt - os.clock()
 		if remSec <= 0 then
-			if State.Key and State.Key ~= "" then
-				SharedEnv.HanxHubV4_UsedKeys[State.Key] = true
+			if HV.State.Key and HV.State.Key ~= "" then
+				HV.SharedEnv.HanxHubV4_UsedKeys[HV.State.Key] = true
 			end
-			clearSavedVip()
-			State.IsVip = false
-			State.ExpiresAt = nil
-			State.TotalDuration = nil
-			State.ExpiringSoon = false
-			State.RedeemLocked = false
-			State.StatusMsg = "Key expired — VIP unsaved, FREE active"
-			FeatureState.KillerOutline = false
-			FeatureState.Tracker = false
-			FeatureState.TofVipEnable = false
+			HV.clearSavedVip()
+			HV.State.IsVip = false
+			HV.State.ExpiresAt = nil
+			HV.State.TotalDuration = nil
+			HV.State.ExpiringSoon = false
+			HV.State.RedeemLocked = false
+			HV.State.StatusMsg = "Key expired — VIP unsaved, FREE active"
+			HV.FeatureState.KillerOutline = false
+			HV.FeatureState.Tracker = false
+			HV.FeatureState.TofVipEnable = false
 			isVip = false
 			remSec = nil
-			refreshEsp()
-			for _, fn in ipairs(TOFDowngradeHooks) do
+			HV.refreshEsp()
+			for _, fn in ipairs(HV.TOFDowngradeHooks) do
 				pcall(fn)
 			end
-			invokeCallback("Home / VipExpired", { key = State.Key })
+			invokeCallback("Home / VipExpired", { key = HV.State.Key })
 		else
-			saveActiveVip(State.Key, State.ExpiresAt, State.TotalDuration)
+			HV.saveActiveVip(HV.State.Key, HV.State.ExpiresAt, HV.State.TotalDuration)
 			if remSec < 5 then
 				expiringSoon = true
 			end
 		end
 	elseif isVip then
-		saveActiveVip(State.Key, nil, nil)
+		HV.saveActiveVip(HV.State.Key, nil, nil)
 	end
 
-	State.ExpiringSoon = expiringSoon
-	applyVipVisuals(isVip, expiringSoon, remSec)
+	HV.State.ExpiringSoon = expiringSoon
+	HV.applyVipVisuals(isVip, expiringSoon, remSec)
 end
 
 -- ================= SECTION CARD & FEATURE ROW =================
-local function pulseLockedCard(card, lockIcon)
+function HV.pulseLockedCard(card, lockIcon)
 	if not card or not card.Parent then return end
 	local cStroke = card:FindFirstChildOfClass("UIStroke")
-	if cStroke then tween(cStroke, { Color = WHITE, Transparency = 0.15 }, 0.08) end
-	if lockIcon then tween(lockIcon, { ImageColor3 = WHITE }, 0.08) end
-	tween(card, { Position = card.Position + UDim2.fromOffset(4, 0) }, 0.06)
+	if cStroke then HV.tween(cStroke, { Color = HV.WHITE, Transparency = 0.15 }, 0.08) end
+	if lockIcon then HV.tween(lockIcon, { ImageColor3 = HV.WHITE }, 0.08) end
+	HV.tween(card, { Position = card.Position + UDim2.fromOffset(4, 0) }, 0.06)
 	task.delay(0.06, function()
 		if card and card.Parent then
-			tween(card, { Position = card.Position - UDim2.fromOffset(8, 0) }, 0.06)
+			HV.tween(card, { Position = card.Position - UDim2.fromOffset(8, 0) }, 0.06)
 			task.delay(0.06, function()
 				if card and card.Parent then
-					tween(card, { Position = card.Position + UDim2.fromOffset(4, 0) }, 0.06)
+					HV.tween(card, { Position = card.Position + UDim2.fromOffset(4, 0) }, 0.06)
 				end
 				if cStroke and cStroke.Parent then
-					tween(cStroke, { Color = Theme.Stroke, Transparency = 0.44 }, 0.18)
+					HV.tween(cStroke, { Color = HV.Theme.Stroke, Transparency = 0.44 }, 0.18)
 				end
 			end)
 		end
 	end)
 end
 
-local function sectionCard(parent, titleText, accent)
-	local cleanTitle = safeToString(titleText, "SECTION")
-	local outer = make("Frame", {
+function HV.sectionCard(parent, titleText, accent)
+	local cleanTitle = HV.safeToString(titleText, "SECTION")
+	local outer = HV.make("Frame", {
 		Name = "Section_" .. string.gsub(cleanTitle, "%W", ""),
-		BackgroundColor3 = Theme.Section,
+		BackgroundColor3 = HV.Theme.Section,
 		BackgroundTransparency = 0.12,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = nextOrder(parent),
+		LayoutOrder = HV.nextOrder(parent),
 	}, parent)
 	corner(outer, 20)
-	luxFill(outer, Color3.fromRGB(28, 28, 56), Color3.fromRGB(17, 17, 36))
+	HV.luxFill(outer, Color3.fromRGB(28, 28, 56), Color3.fromRGB(17, 17, 36))
 	local pageCol = accent or Color3.fromRGB(236, 234, 246)
-	stroke(outer, Theme.StrokeSoft, 1, 0.35)
-	pad(outer, 14, 14, 13, 14)
+	HV.stroke(outer, HV.Theme.StrokeSoft, 1, 0.35)
+	HV.pad(outer, 14, 14, 13, 14)
 	listLayout(outer, Enum.FillDirection.Vertical, 10)
 
-	local head = make("Frame", {
+	local head = HV.make("Frame", {
 		Name = "SectionHead",
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 18),
 		LayoutOrder = 0,
 	}, outer)
-	make("Frame", {
+	HV.make("Frame", {
 		Name = "AccentBar",
 		BackgroundColor3 = pageCol,
 		BackgroundTransparency = 0.15,
@@ -3657,14 +3658,14 @@ local function sectionCard(parent, titleText, accent)
 		Size = UDim2.fromOffset(3, 12),
 	}, head)
 	corner(head:FindFirstChild("AccentBar"), 99)
-	make("TextLabel", {
+	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(10, 0),
 		Size = UDim2.new(1, -10, 1, 0),
 		Text = string.upper(cleanTitle),
 		TextColor3 = pageCol,
 		TextTransparency = 0.1,
-		TextSize = fsz(10.5),
+		TextSize = HV.fsz(10.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -3673,10 +3674,10 @@ local function sectionCard(parent, titleText, accent)
 	return outer
 end
 
-local function addFeatureRow(parentSection, opts)
-	local titleText = safeToString(opts.Title, "Feature")
-	local subText = safeToString(opts.Subtitle, "")
-	local iconName = safeToString(opts.Icon, "layers")
+function HV.addFeatureRow(parentSection, opts)
+	local titleText = HV.safeToString(opts.Title, "Feature")
+	local subText = HV.safeToString(opts.Subtitle, "")
+	local iconName = HV.safeToString(opts.Icon, "layers")
 	local key = opts.Key or titleText
 	local vipRequired = (opts.Vip == true)
 	local defaultOn = (opts.Default == true)
@@ -3685,74 +3686,74 @@ local function addFeatureRow(parentSection, opts)
 	local alwaysOn = (opts.AlwaysOn == true)
 	local enabled = alwaysOn
 
-	local card = make("Frame", {
+	local card = HV.make("Frame", {
 		Name = "Row_" .. string.gsub(titleText, "%W", ""),
-		BackgroundColor3 = Theme.Control,
+		BackgroundColor3 = HV.Theme.Control,
 		BackgroundTransparency = 0.06,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = nextOrder(parentSection),
+		LayoutOrder = HV.nextOrder(parentSection),
 	}, parentSection)
 	corner(card, 16)
-	luxFill(card, Color3.fromRGB(30, 30, 52), Color3.fromRGB(20, 20, 36))
-	local cStroke = stroke(card, Theme.StrokeSoft, 1, 0.4)
-	local cardGlow = stroke(card, Theme.Accent, 1.4, 1)
+	HV.luxFill(card, Color3.fromRGB(30, 30, 52), Color3.fromRGB(20, 20, 36))
+	local cStroke = HV.stroke(card, HV.Theme.StrokeSoft, 1, 0.4)
+	local cardGlow = HV.stroke(card, HV.Theme.Accent, 1.4, 1)
 	listLayout(card, Enum.FillDirection.Vertical, 0)
 
-	local topRow = make("Frame", {
+	local topRow = HV.make("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 62),
 		LayoutOrder = 1,
 	}, card)
-	trackConn(topRow.MouseEnter:Connect(function()
-		pcall(function() tween(cardGlow, { Transparency = 0.45 }, 0.16) end)
+	HV.trackConn(topRow.MouseEnter:Connect(function()
+		pcall(function() HV.tween(cardGlow, { Transparency = 0.45 }, 0.16) end)
 	end))
-	trackConn(topRow.MouseLeave:Connect(function()
-		pcall(function() tween(cardGlow, { Transparency = 1 }, 0.22) end)
+	HV.trackConn(topRow.MouseLeave:Connect(function()
+		pcall(function() HV.tween(cardGlow, { Transparency = 1 }, 0.22) end)
 	end))
 
-	local iconChip = make("Frame", {
+	local iconChip = HV.make("Frame", {
 		Name = "IconChip",
-		BackgroundColor3 = vipRequired and Color3.fromRGB(58, 48, 104) or Theme.AccentDeep,
+		BackgroundColor3 = vipRequired and Color3.fromRGB(58, 48, 104) or HV.Theme.AccentDeep,
 		BackgroundTransparency = 0.35,
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(12, 16),
 		Size = UDim2.fromOffset(32, 32),
 	}, topRow)
 	corner(iconChip, 11)
-	stroke(iconChip, vipRequired and Theme.Stroke or Theme.Accent, 1, 0.6)
-	addIcon(iconChip, vipRequired and "crown" or iconName, 16, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	HV.stroke(iconChip, vipRequired and HV.Theme.Stroke or HV.Theme.Accent, 1, 0.6)
+	HV.addIcon(iconChip, vipRequired and "crown" or iconName, 16, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
-	local rowTitle = make("TextLabel", {
+	local rowTitle = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(54, 11),
 		Size = UDim2.new(1, -160, 0, 18),
 		Text = titleText,
-		TextColor3 = WHITE,
-		TextSize = fsz(12),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(12),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextScaled = true,
 	}, topRow)
-	make("UITextSizeConstraint", { MaxTextSize = fsz(12), MinTextSize = 7 }, rowTitle)
+	HV.make("UITextSizeConstraint", { MaxTextSize = HV.fsz(12), MinTextSize = 7 }, rowTitle)
 
-	local rowSub = make("TextLabel", {
+	local rowSub = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(54, 32),
 		Size = UDim2.new(1, -160, 0, 16),
 		Text = subText,
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(9.5),
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(9.5),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextScaled = true,
 	}, topRow)
-	make("UITextSizeConstraint", { MaxTextSize = fsz(9.5), MinTextSize = 7 }, rowSub)
+	HV.make("UITextSizeConstraint", { MaxTextSize = HV.fsz(9.5), MinTextSize = 7 }, rowSub)
 
-	local expandBtn = make("TextButton", {
+	local expandBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = Theme.Section,
+		BackgroundColor3 = HV.Theme.Section,
 		BackgroundTransparency = 0.25,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -68, 0.5, 0),
@@ -3760,13 +3761,13 @@ local function addFeatureRow(parentSection, opts)
 		Text = "",
 	}, topRow)
 	corner(expandBtn, 10)
-	local expStroke = stroke(expandBtn, Theme.Stroke, 1, 0.42)
-	addIcon(expandBtn, "sliders-horizontal", 12, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	addHover(expandBtn, Theme.Section, Theme.Hover, expStroke, WHITE)
+	local expStroke = HV.stroke(expandBtn, HV.Theme.Stroke, 1, 0.42)
+	HV.addIcon(expandBtn, "sliders-horizontal", 12, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	HV.addHover(expandBtn, HV.Theme.Section, HV.Theme.Hover, expStroke, HV.WHITE)
 
-	local pillBtn = make("TextButton", {
+	local pillBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = vipRequired and Theme.GoldSoft or Theme.FreePillBg,
+		BackgroundColor3 = vipRequired and HV.Theme.GoldSoft or HV.Theme.FreePillBg,
 		BackgroundTransparency = 0.22,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
@@ -3774,34 +3775,34 @@ local function addFeatureRow(parentSection, opts)
 		Text = "",
 	}, topRow)
 	corner(pillBtn, 99)
-	local pillScale = make("UIScale", { Scale = 1 }, pillBtn)
-	trackConn(pillBtn.InputBegan:Connect(function(inp)
+	local pillScale = HV.make("UIScale", { Scale = 1 }, pillBtn)
+	HV.trackConn(pillBtn.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			pcall(function() tween(pillScale, { Scale = 0.94 }, 0.06) end)
+			pcall(function() HV.tween(pillScale, { Scale = 0.94 }, 0.06) end)
 		end
 	end))
-	trackConn(pillBtn.InputEnded:Connect(function(inp)
+	HV.trackConn(pillBtn.InputEnded:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			pcall(function() tween(pillScale, { Scale = 1 }, 0.16) end)
+			pcall(function() HV.tween(pillScale, { Scale = 1 }, 0.16) end)
 		end
 	end))
-	local pillStroke = stroke(pillBtn, Theme.Stroke, 1, 0.35)
-	local pillGlow = stroke(pillBtn, Theme.Accent, 2, 1)
+	local pillStroke = HV.stroke(pillBtn, HV.Theme.Stroke, 1, 0.35)
+	local pillGlow = HV.stroke(pillBtn, HV.Theme.Accent, 2, 1)
 
 	-- Ukuran genap + posisi bulat: ikon 11px di tengah 28px berada di setengah piksel dan terlihat berkedut di HP.
-	local pillIcon = addIcon(pillBtn, vipRequired and "lock" or "sparkles", 12, WHITE, UDim2.fromOffset(7, 9))
-	local pillLabel = make("TextLabel", {
+	local pillIcon = HV.addIcon(pillBtn, vipRequired and "lock" or "sparkles", 12, HV.WHITE, UDim2.fromOffset(7, 9))
+	local pillLabel = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(22, 0),
 		Size = UDim2.new(1, -24, 1, 0),
 		Text = vipRequired and "VIP" or "FREE",
-		TextColor3 = WHITE,
-		TextSize = fsz(9.5),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(9.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, pillBtn)
 
-	local drawer = make("Frame", {
+	local drawer = HV.make("Frame", {
 		Name = "SubDrawer",
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
@@ -3810,59 +3811,59 @@ local function addFeatureRow(parentSection, opts)
 		ClipsDescendants = true,
 		LayoutOrder = 2,
 	}, card)
-	pad(drawer, 10, 10, 2, 10)
+	HV.pad(drawer, 10, 10, 2, 10)
 	listLayout(drawer, Enum.FillDirection.Vertical, 7)
 
-	local powerRow = make("Frame", {
+	local powerRow = HV.make("Frame", {
 		Name = "PowerRow",
-		BackgroundColor3 = Theme.Section,
+		BackgroundColor3 = HV.Theme.Section,
 		BackgroundTransparency = 0.12,
 		Size = UDim2.new(1, 0, 0, 34),
 		LayoutOrder = 0,
 	}, drawer)
 	corner(powerRow, 11)
-	pad(powerRow, 10, 10, 0, 0)
-	stroke(powerRow, Theme.Stroke, 1, 0.45)
+	HV.pad(powerRow, 10, 10, 0, 0)
+	HV.stroke(powerRow, HV.Theme.Stroke, 1, 0.45)
 
-	make("TextLabel", {
+	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, -72, 1, 0),
 		Text = "Feature Status",
-		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(10.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, powerRow)
 
-	local powerBtn = make("TextButton", {
+	local powerBtn = HV.make("TextButton", {
 		Name = "OnOffButton",
 		AutoButtonColor = false,
-		BackgroundColor3 = Theme.Off,
+		BackgroundColor3 = HV.Theme.Off,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
 		Size = UDim2.fromOffset(48, 26),
 		Text = "",
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(10),
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(10),
 		Font = Enum.Font.GothamBold,
 	}, powerRow)
 	corner(powerBtn, 99)
-	local powerScale = make("UIScale", { Scale = 1 }, powerBtn)
-	trackConn(powerBtn.InputBegan:Connect(function(inp)
+	local powerScale = HV.make("UIScale", { Scale = 1 }, powerBtn)
+	HV.trackConn(powerBtn.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			pcall(function() tween(powerScale, { Scale = 0.93 }, 0.06) end)
+			pcall(function() HV.tween(powerScale, { Scale = 0.93 }, 0.06) end)
 		end
 	end))
-	trackConn(powerBtn.InputEnded:Connect(function(inp)
+	HV.trackConn(powerBtn.InputEnded:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			pcall(function() tween(powerScale, { Scale = 1 }, 0.16) end)
+			pcall(function() HV.tween(powerScale, { Scale = 1 }, 0.16) end)
 		end
 	end))
-	local powerStroke = stroke(powerBtn, Theme.Stroke, 1, 0.4)
-	local powerGlow = stroke(powerBtn, Theme.Accent, 2, 1)
+	local powerStroke = HV.stroke(powerBtn, HV.Theme.Stroke, 1, 0.4)
+	local powerGlow = HV.stroke(powerBtn, HV.Theme.Accent, 2, 1)
 	if alwaysOn then powerRow.Visible = false end
-	local powerKnob = make("Frame", {
-		BackgroundColor3 = WHITE,
+	local powerKnob = HV.make("Frame", {
+		BackgroundColor3 = HV.WHITE,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 4, 0.5, 0),
 		Size = UDim2.fromOffset(18, 18),
@@ -3870,7 +3871,7 @@ local function addFeatureRow(parentSection, opts)
 	corner(powerKnob, 99)
 
 	local function canUse()
-		return (not vipRequired) or (State.IsVip == true)
+		return (not vipRequired) or (HV.State.IsVip == true)
 	end
 
 	local lastVisualKey = nil
@@ -3881,58 +3882,58 @@ local function addFeatureRow(parentSection, opts)
 		if lastVisualKey == visKey then return end
 		lastVisualKey = visKey
 		if vipRequired then
-			cStroke.Color = Theme.Stroke
+			cStroke.Color = HV.Theme.Stroke
 			cStroke.Transparency = unlocked and 0.34 or 0.48
 							if unlocked then
-					setIconGlyph(pillIcon, enabled and "check" or "crown", 12, WHITE)
+					HV.setIconGlyph(pillIcon, enabled and "check" or "crown", 12, HV.WHITE)
 					pillLabel.Text = enabled and "ON" or "VIP"
-				pillLabel.TextColor3 = WHITE
-				pillStroke.Color = WHITE
-				tween(pillBtn, { BackgroundColor3 = enabled and Theme.Accent or Theme.GoldSoft }, 0.18)
+				pillLabel.TextColor3 = HV.WHITE
+				pillStroke.Color = HV.WHITE
+				HV.tween(pillBtn, { BackgroundColor3 = enabled and HV.Theme.Accent or HV.Theme.GoldSoft }, 0.18)
 							else
-					setIconGlyph(pillIcon, "lock", 12, WHITE)
+					HV.setIconGlyph(pillIcon, "lock", 12, HV.WHITE)
 					pillLabel.Text = "VIP"
-				pillLabel.TextColor3 = WHITE
-				pillStroke.Color = Theme.Stroke
-				tween(pillBtn, { BackgroundColor3 = Theme.GoldSoft }, 0.18)
+				pillLabel.TextColor3 = HV.WHITE
+				pillStroke.Color = HV.Theme.Stroke
+				HV.tween(pillBtn, { BackgroundColor3 = HV.Theme.GoldSoft }, 0.18)
 				if enabled then
 					enabled = false
 					invokeCallback(key, false)
 				end
 			end
 		else
-			cStroke.Color = Theme.Stroke
+			cStroke.Color = HV.Theme.Stroke
 			cStroke.Transparency = 0.44
-			setIconGlyph(pillIcon, enabled and "check" or "sparkles", 12, WHITE)
+			HV.setIconGlyph(pillIcon, enabled and "check" or "sparkles", 12, HV.WHITE)
 			pillLabel.Text = enabled and "ON" or "FREE"
-			pillLabel.TextColor3 = WHITE
-			pillStroke.Color = Theme.Stroke
-			tween(pillBtn, { BackgroundColor3 = enabled and Theme.AccentDeep or Theme.FreePillBg }, 0.18)
+			pillLabel.TextColor3 = HV.WHITE
+			pillStroke.Color = HV.Theme.Stroke
+			HV.tween(pillBtn, { BackgroundColor3 = enabled and HV.Theme.AccentDeep or HV.Theme.FreePillBg }, 0.18)
 		end
 
 		pillGlow.Transparency = (enabled and unlocked) and 0.5 or 1
 		if enabled and unlocked then
-			tween(powerBtn, { BackgroundColor3 = Theme.Accent }, 0.14)
-			tween(powerKnob, { Position = UDim2.new(1, -22, 0.5, 0) }, 0.14)
-			powerStroke.Color = WHITE
+			HV.tween(powerBtn, { BackgroundColor3 = HV.Theme.Accent }, 0.14)
+			HV.tween(powerKnob, { Position = UDim2.new(1, -22, 0.5, 0) }, 0.14)
+			powerStroke.Color = HV.WHITE
 			powerStroke.Transparency = 0.55
 			powerGlow.Transparency = 0.45
 		else
-			tween(powerBtn, { BackgroundColor3 = Theme.Off }, 0.14)
-			tween(powerKnob, { Position = UDim2.new(0, 4, 0.5, 0) }, 0.14)
-			powerStroke.Color = Theme.Stroke
+			HV.tween(powerBtn, { BackgroundColor3 = HV.Theme.Off }, 0.14)
+			HV.tween(powerKnob, { Position = UDim2.new(0, 4, 0.5, 0) }, 0.14)
+			powerStroke.Color = HV.Theme.Stroke
 			powerStroke.Transparency = 0.4
 			powerGlow.Transparency = 1
 		end
 	end
 
-	table.insert(DynamicVipHooks, refreshStateVisual)
+	table.insert(HV.DynamicVipHooks, refreshStateVisual)
 	refreshStateVisual()
 
 	local function setEnabled(v, silent)
 		if alwaysOn then v = true end
 		if not canUse() then
-			if not silent then pulseLockedCard(card, pillIcon) end
+			if not silent then HV.pulseLockedCard(card, pillIcon) end
 			enabled = false
 			refreshStateVisual()
 			return
@@ -3946,7 +3947,7 @@ local function addFeatureRow(parentSection, opts)
 	end
 
 	if opts.SyncKey or opts.GetState then
-		table.insert(PageSyncHooks, function()
+		table.insert(HV.PageSyncHooks, function()
 			local curVal = opts.GetState and opts.GetState()
 			if type(curVal) == "boolean" then
 				enabled = curVal and canUse()
@@ -3955,71 +3956,71 @@ local function addFeatureRow(parentSection, opts)
 		end)
 	end
 
-	trackConn(pillBtn.MouseButton1Click:Connect(function()
+	HV.trackConn(pillBtn.MouseButton1Click:Connect(function()
 		setEnabled(not enabled, false)
 	end))
 
-	trackConn(powerBtn.MouseButton1Click:Connect(function()
+	HV.trackConn(powerBtn.MouseButton1Click:Connect(function()
 		setEnabled(not enabled, false)
 	end))
 
 	local drawerOpen = false
-	trackConn(expandBtn.MouseButton1Click:Connect(function()
+	HV.trackConn(expandBtn.MouseButton1Click:Connect(function()
 		if not canUse() then
-			pulseLockedCard(card, pillIcon)
+			HV.pulseLockedCard(card, pillIcon)
 			return
 		end
 		drawerOpen = not drawerOpen
 		drawer.Visible = drawerOpen
 		if drawerOpen then
-			tween(card, { BackgroundColor3 = Theme.Hover, BackgroundTransparency = 0.05 }, 0.18)
+			HV.tween(card, { BackgroundColor3 = HV.Theme.Hover, BackgroundTransparency = 0.05 }, 0.18)
 		else
-			tween(card, { BackgroundColor3 = Theme.Control, BackgroundTransparency = 0.06 }, 0.18)
+			HV.tween(card, { BackgroundColor3 = HV.Theme.Control, BackgroundTransparency = 0.06 }, 0.18)
 		end
 	end))
 
 	local toggleRefreshers = {}
-	table.insert(PageSyncHooks, function()
+	table.insert(HV.PageSyncHooks, function()
 		for _, fn in ipairs(toggleRefreshers) do pcall(fn) end
 	end)
 
 	for idx, ctrl in ipairs(subControls) do
 		if ctrl.Type == "toggle" then
-			local subRow = make("Frame", {
-				BackgroundColor3 = Theme.Section,
+			local subRow = HV.make("Frame", {
+				BackgroundColor3 = HV.Theme.Section,
 				BackgroundTransparency = 0.12,
 				Size = UDim2.new(1, 0, 0, 32),
 				LayoutOrder = idx,
 			}, drawer)
 			corner(subRow, 10)
-			pad(subRow, 10, 10, 0, 0)
-			stroke(subRow, Theme.Stroke, 1, 0.45)
+			HV.pad(subRow, 10, 10, 0, 0)
+			HV.stroke(subRow, HV.Theme.Stroke, 1, 0.45)
 
-			make("TextLabel", {
+			HV.make("TextLabel", {
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -54, 1, 0),
-				Text = safeToString(ctrl.Label, "Option"),
-				TextColor3 = WHITE,
-				TextSize = fsz(10.5),
+				Text = HV.safeToString(ctrl.Label, "Option"),
+				TextColor3 = HV.WHITE,
+				TextSize = HV.fsz(10.5),
 				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, subRow)
 
 			local st = (ctrl.GetState and ctrl.GetState()) or (ctrl.Default == true)
-			local tBtn = make("TextButton", {
+			local tBtn = HV.make("TextButton", {
 				AutoButtonColor = false,
-				BackgroundColor3 = st and Theme.Accent or Theme.Off,
+				BackgroundColor3 = st and HV.Theme.Accent or HV.Theme.Off,
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, 0, 0.5, 0),
 				Size = UDim2.fromOffset(46, 22),
 				Text = "",
 			}, subRow)
 			corner(tBtn, 99)
-			local tGlow = stroke(tBtn, Theme.Accent, 1.5, st and 0.4 or 1)
+			local tGlow = HV.stroke(tBtn, HV.Theme.Accent, 1.5, st and 0.4 or 1)
 
-			local knob = make("Frame", {
-				BackgroundColor3 = WHITE,
+			local knob = HV.make("Frame", {
+				BackgroundColor3 = HV.WHITE,
 				Position = st and UDim2.new(1, -20, 0.5, 0) or UDim2.new(0, 3, 0.5, 0),
 				AnchorPoint = Vector2.new(0, 0.5),
 				Size = UDim2.fromOffset(16, 16),
@@ -4027,8 +4028,8 @@ local function addFeatureRow(parentSection, opts)
 			corner(knob, 99)
 
 			local function drawToggle()
-				tween(tBtn, { BackgroundColor3 = st and Theme.Accent or Theme.Off }, 0.14)
-				tween(knob, { Position = st and UDim2.new(1, -20, 0.5, 0) or UDim2.new(0, 3, 0.5, 0) }, 0.14)
+				HV.tween(tBtn, { BackgroundColor3 = st and HV.Theme.Accent or HV.Theme.Off }, 0.14)
+				HV.tween(knob, { Position = st and UDim2.new(1, -20, 0.5, 0) or UDim2.new(0, 3, 0.5, 0) }, 0.14)
 				tGlow.Transparency = st and 0.4 or 1
 			end
 
@@ -4042,9 +4043,9 @@ local function addFeatureRow(parentSection, opts)
 				end
 			end)
 
-			trackConn(tBtn.MouseButton1Click:Connect(function()
+			HV.trackConn(tBtn.MouseButton1Click:Connect(function()
 				if not canUse() then
-					pulseLockedCard(card, pillIcon)
+					HV.pulseLockedCard(card, pillIcon)
 					return
 				end
 				st = not st
@@ -4060,52 +4061,52 @@ local function addFeatureRow(parentSection, opts)
 			if minV > maxV then minV, maxV = maxV, minV end
 			if maxV <= minV then maxV = minV + 1 end
 			local initVal = (ctrl.GetState and ctrl.GetState()) or ctrl.Default or minV
-			local curV = safeClamp(tonumber(initVal) or minV, minV, maxV)
+			local curV = HV.safeClamp(tonumber(initVal) or minV, minV, maxV)
 
-			local sRow = make("Frame", {
-				BackgroundColor3 = Theme.Section,
+			local sRow = HV.make("Frame", {
+				BackgroundColor3 = HV.Theme.Section,
 				BackgroundTransparency = 0.12,
 				Size = UDim2.new(1, 0, 0, 44),
 				LayoutOrder = idx,
 			}, drawer)
 			corner(sRow, 10)
-			pad(sRow, 10, 10, 6, 6)
-			stroke(sRow, Theme.Stroke, 1, 0.45)
+			HV.pad(sRow, 10, 10, 6, 6)
+			HV.stroke(sRow, HV.Theme.Stroke, 1, 0.45)
 
-			make("TextLabel", {
+			HV.make("TextLabel", {
 				BackgroundTransparency = 1,
 				Size = UDim2.new(0.65, 0, 0, 15),
-				Text = safeToString(ctrl.Label, "Slider"),
-				TextColor3 = WHITE,
-				TextSize = fsz(10.5),
+				Text = HV.safeToString(ctrl.Label, "Slider"),
+				TextColor3 = HV.WHITE,
+				TextSize = HV.fsz(10.5),
 				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}, sRow)
 
-			local vLbl = make("TextLabel", {
+			local vLbl = HV.make("TextLabel", {
 				BackgroundTransparency = 1,
 				AnchorPoint = Vector2.new(1, 0),
 				Position = ctrl.StepButtons and UDim2.new(1, -62, 0, 0) or UDim2.new(1, 0, 0, 0),
 				Size = ctrl.StepButtons and UDim2.new(0.5, 0, 0, 15) or UDim2.new(0.35, 0, 0, 15),
-				Text = tostring(curV) .. safeToString(ctrl.Suffix, ""),
-				TextColor3 = WHITE,
-				TextSize = fsz(10),
+				Text = tostring(curV) .. HV.safeToString(ctrl.Suffix, ""),
+				TextColor3 = HV.WHITE,
+				TextSize = HV.fsz(10),
 				Font = Enum.Font.GothamBold,
 				TextXAlignment = Enum.TextXAlignment.Right,
 			}, sRow)
 
-			local bar = make("TextButton", {
+			local bar = HV.make("TextButton", {
 				AutoButtonColor = false,
 				Text = "",
-				BackgroundColor3 = Theme.Off,
+				BackgroundColor3 = HV.Theme.Off,
 				BackgroundTransparency = 0.22,
 				Position = UDim2.fromOffset(0, 21),
 				Size = UDim2.new(1, 0, 0, 8),
 			}, sRow)
 			corner(bar, 99)
 
-			local ratio = safeClamp((curV - minV) / (maxV - minV), 0, 1)
-			local fill = make("Frame", {
+			local ratio = HV.safeClamp((curV - minV) / (maxV - minV), 0, 1)
+			local fill = HV.make("Frame", {
 				BackgroundColor3 = Color3.fromRGB(128, 116, 190),
 				Size = UDim2.new(ratio, 0, 1, 0),
 				BorderSizePixel = 0,
@@ -4119,7 +4120,7 @@ local function addFeatureRow(parentSection, opts)
 			fillGrad.Parent = fill
 
 			-- Pegangan bulat: slider hanya berubah kalau pegangan ini digeser (tidak gampang kepencet).
-			local knobHit = make("TextButton", {
+			local knobHit = HV.make("TextButton", {
 				AutoButtonColor = false,
 				BackgroundTransparency = 1,
 				Text = "",
@@ -4128,8 +4129,8 @@ local function addFeatureRow(parentSection, opts)
 				Size = UDim2.fromOffset(36, 36),
 				ZIndex = 3,
 			}, bar)
-			local knob = make("Frame", {
-				BackgroundColor3 = WHITE,
+			local knob = HV.make("Frame", {
+				BackgroundColor3 = HV.WHITE,
 				AnchorPoint = Vector2.new(0.5, 0.5),
 				Position = UDim2.fromScale(0.5, 0.5),
 				Size = UDim2.fromOffset(16, 16),
@@ -4137,39 +4138,39 @@ local function addFeatureRow(parentSection, opts)
 				ZIndex = 4,
 			}, knobHit)
 			corner(knob, 99)
-			local knobRing = stroke(knob, Color3.fromRGB(128, 116, 190), 2, 0.1)
+			local knobRing = HV.stroke(knob, Color3.fromRGB(128, 116, 190), 2, 0.1)
 
 			local dragging, grabOffset = false, 0
 			local function applySliderVisual(r, animate)
-				r = safeClamp(r, 0, 1)
+				r = HV.safeClamp(r, 0, 1)
 				knobHit.Position = UDim2.new(r, 0, 0.5, 0)
 				if animate then
-					tween(fill, { Size = UDim2.new(r, 0, 1, 0) }, 0.08)
+					HV.tween(fill, { Size = UDim2.new(r, 0, 1, 0) }, 0.08)
 				else
 					fill.Size = UDim2.new(r, 0, 1, 0)
 				end
 			end
 			local function setCurVal(newVal)
-				curV = safeClamp(newVal, minV, maxV)
-				local r = safeClamp((curV - minV) / (maxV - minV), 0, 1)
+				curV = HV.safeClamp(newVal, minV, maxV)
+				local r = HV.safeClamp((curV - minV) / (maxV - minV), 0, 1)
 				applySliderVisual(r, true)
-				vLbl.Text = tostring(curV) .. safeToString(ctrl.Suffix, "")
+				vLbl.Text = tostring(curV) .. HV.safeToString(ctrl.Suffix, "")
 				invokeCallback(ctrl.Key, curV)
 			end
 			-- Sinkronkan slider waktu load/auto load config (tanpa memanggil callback).
-			table.insert(PageSyncHooks, function()
+			table.insert(HV.PageSyncHooks, function()
 				local now = ctrl.GetState and ctrl.GetState()
 				if now == nil then return end
-				local nv = safeClamp(tonumber(now) or curV, minV, maxV)
+				local nv = HV.safeClamp(tonumber(now) or curV, minV, maxV)
 				if nv ~= curV then
 					curV = nv
-					local r = safeClamp((curV - minV) / (maxV - minV), 0, 1)
+					local r = HV.safeClamp((curV - minV) / (maxV - minV), 0, 1)
 					applySliderVisual(r, true)
-					vLbl.Text = tostring(curV) .. safeToString(ctrl.Suffix, "")
+					vLbl.Text = tostring(curV) .. HV.safeToString(ctrl.Suffix, "")
 				end
 			end)
 			local function valueFromX(x)
-				local a = safeClamp((x - bar.AbsolutePosition.X) / math.max(1, bar.AbsoluteSize.X), 0, 1)
+				local a = HV.safeClamp((x - bar.AbsolutePosition.X) / math.max(1, bar.AbsoluteSize.X), 0, 1)
 				local decMult = 10 ^ (tonumber(ctrl.Decimals) or 0)
 				setCurVal(math.floor((minV + (maxV - minV) * a) * decMult + 0.5) / decMult)
 			end
@@ -4178,21 +4179,21 @@ local function addFeatureRow(parentSection, opts)
 			if ctrl.StepButtons then
 				local step = tonumber(ctrl.Step) or 5
 				local function mkStepBtn(txt, dx, delta)
-					local b = make("TextButton", {
+					local b = HV.make("TextButton", {
 						AutoButtonColor = false,
 						Text = txt,
-						TextColor3 = WHITE,
-						TextSize = fsz(14),
+						TextColor3 = HV.WHITE,
+						TextSize = HV.fsz(14),
 						Font = Enum.Font.GothamBold,
-						BackgroundColor3 = Theme.Control,
+						BackgroundColor3 = HV.Theme.Control,
 						BackgroundTransparency = 0.15,
 						Position = UDim2.new(1, dx, 0, -2),
 						Size = UDim2.fromOffset(27, 20),
 					}, sRow)
 					corner(b, 7)
-					stroke(b, Theme.Stroke, 1, 0.35)
-					trackConn(b.Activated:Connect(function()
-						if not canUse() then pulseLockedCard(card, pillIcon); return end
+					HV.stroke(b, HV.Theme.Stroke, 1, 0.35)
+					HV.trackConn(b.Activated:Connect(function()
+						if not canUse() then HV.pulseLockedCard(card, pillIcon); return end
 						setCurVal(curV + delta)
 					end))
 					return b
@@ -4201,51 +4202,51 @@ local function addFeatureRow(parentSection, opts)
 				mkStepBtn("+", -29, step)
 			end
 
-			trackConn(knobHit.InputBegan:Connect(function(inp)
+			HV.trackConn(knobHit.InputBegan:Connect(function(inp)
 				if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-					if not canUse() then pulseLockedCard(card, pillIcon); return end
+					if not canUse() then HV.pulseLockedCard(card, pillIcon); return end
 					dragging = true
-					local knobX = bar.AbsolutePosition.X + bar.AbsoluteSize.X * safeClamp((curV - minV) / (maxV - minV), 0, 1)
+					local knobX = bar.AbsolutePosition.X + bar.AbsoluteSize.X * HV.safeClamp((curV - minV) / (maxV - minV), 0, 1)
 					grabOffset = inp.Position.X - knobX
 					knobRing.Transparency = 0
-					pcall(function() tween(knob, { Size = UDim2.fromOffset(20, 20) }, 0.1) end)
+					pcall(function() HV.tween(knob, { Size = UDim2.fromOffset(20, 20) }, 0.1) end)
 				end
 			end))
-			trackConn(UserInputService.InputChanged:Connect(function(inp)
+			HV.trackConn(HV.UserInputService.InputChanged:Connect(function(inp)
 				if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
 					valueFromX(inp.Position.X - grabOffset)
 				end
 			end))
-			trackConn(UserInputService.InputEnded:Connect(function(inp)
+			HV.trackConn(HV.UserInputService.InputEnded:Connect(function(inp)
 				if dragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
 					dragging = false
 					knobRing.Transparency = 0.1
-					pcall(function() tween(knob, { Size = UDim2.fromOffset(16, 16) }, 0.12) end)
+					pcall(function() HV.tween(knob, { Size = UDim2.fromOffset(16, 16) }, 0.12) end)
 				end
 			end))
 		elseif ctrl.Type == "choice" then
 			local options = ctrl.Options or {}
 			local curVal = (ctrl.GetState and ctrl.GetState()) or ctrl.Default
-			local cRow = make("Frame", {
-				BackgroundColor3 = Theme.Section,
+			local cRow = HV.make("Frame", {
+				BackgroundColor3 = HV.Theme.Section,
 				BackgroundTransparency = 0.12,
 				Size = UDim2.new(1, 0, 0, 32),
 				LayoutOrder = idx,
 			}, drawer)
 			corner(cRow, 10)
-			pad(cRow, 10, 10, 0, 0)
-			stroke(cRow, Theme.Stroke, 1, 0.45)
-			make("TextLabel", {
+			HV.pad(cRow, 10, 10, 0, 0)
+			HV.stroke(cRow, HV.Theme.Stroke, 1, 0.45)
+			HV.make("TextLabel", {
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, -124, 1, 0),
-				Text = safeToString(ctrl.Label, "Option"),
-				TextColor3 = WHITE,
-				TextSize = fsz(10.5),
+				Text = HV.safeToString(ctrl.Label, "Option"),
+				TextColor3 = HV.WHITE,
+				TextSize = HV.fsz(10.5),
 				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, cRow)
-			local holder = make("Frame", {
+			local holder = HV.make("Frame", {
 				BackgroundTransparency = 1,
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, 0, 0.5, 0),
@@ -4255,26 +4256,26 @@ local function addFeatureRow(parentSection, opts)
 			local function drawChoice()
 				for i, b in ipairs(choiceBtns) do
 					local sel = options[i].Value == curVal
-					b.BackgroundColor3 = sel and Theme.Accent or Theme.Off
-					b.TextColor3 = sel and WHITE or Color3.fromRGB(190, 195, 210)
+					b.BackgroundColor3 = sel and HV.Theme.Accent or HV.Theme.Off
+					b.TextColor3 = sel and HV.WHITE or Color3.fromRGB(190, 195, 210)
 				end
 			end
 			for i, opt in ipairs(options) do
-				local b = make("TextButton", {
+				local b = HV.make("TextButton", {
 					AutoButtonColor = false,
-					BackgroundColor3 = Theme.Off,
+					BackgroundColor3 = HV.Theme.Off,
 					Position = UDim2.fromOffset((i - 1) * 58, 0),
 					Size = UDim2.fromOffset(54, 22),
-					Text = safeToString(opt.Label, tostring(opt.Value)),
+					Text = HV.safeToString(opt.Label, tostring(opt.Value)),
 					TextColor3 = Color3.fromRGB(190, 195, 210),
-					TextSize = fsz(9.5),
+					TextSize = HV.fsz(9.5),
 					Font = Enum.Font.GothamSemibold,
 				}, holder)
 				corner(b, 99)
 				choiceBtns[i] = b
-				trackConn(b.MouseButton1Click:Connect(function()
+				HV.trackConn(b.MouseButton1Click:Connect(function()
 					if not canUse() then
-						pulseLockedCard(card, pillIcon)
+						HV.pulseLockedCard(card, pillIcon)
 						return
 					end
 					curVal = opt.Value
@@ -4306,33 +4307,33 @@ local function addFeatureRow(parentSection, opts)
 			}
 			local curCol = (ctrl.GetState and ctrl.GetState()) or ctrl.Default or presets[1]
 			if typeof(curCol) ~= "Color3" then curCol = ctrl.Default or presets[1] end
-			local cRow = make("Frame", {
-				BackgroundColor3 = Theme.Section,
+			local cRow = HV.make("Frame", {
+				BackgroundColor3 = HV.Theme.Section,
 				BackgroundTransparency = 0.12,
 				Size = UDim2.new(1, 0, 0, 58),
 				LayoutOrder = idx,
 			}, drawer)
 			corner(cRow, 10)
-			pad(cRow, 10, 10, 6, 6)
-			stroke(cRow, Theme.Stroke, 1, 0.45)
-			make("TextLabel", {
+			HV.pad(cRow, 10, 10, 6, 6)
+			HV.stroke(cRow, HV.Theme.Stroke, 1, 0.45)
+			HV.make("TextLabel", {
 				BackgroundTransparency = 1,
 				Size = UDim2.new(0.6, 0, 0, 15),
-				Text = safeToString(ctrl.Label, "Color"),
-				TextColor3 = WHITE,
-				TextSize = fsz(10.5),
+				Text = HV.safeToString(ctrl.Label, "Color"),
+				TextColor3 = HV.WHITE,
+				TextSize = HV.fsz(10.5),
 				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}, cRow)
-			local cPrev = make("Frame", {
+			local cPrev = HV.make("Frame", {
 				AnchorPoint = Vector2.new(1, 0),
 				Position = UDim2.new(1, 0, 0, 1),
 				Size = UDim2.fromOffset(16, 16),
 				BackgroundColor3 = curCol,
 			}, cRow)
 			corner(cPrev, 99)
-			stroke(cPrev, WHITE, 1, 0.4)
-			local swatchRow = make("Frame", {
+			HV.stroke(cPrev, HV.WHITE, 1, 0.4)
+			local swatchRow = HV.make("Frame", {
 				BackgroundTransparency = 1,
 				Position = UDim2.new(0, 0, 0, 22),
 				Size = UDim2.new(1, 0, 0, 22),
@@ -4343,22 +4344,22 @@ local function addFeatureRow(parentSection, opts)
 				cPrev.BackgroundColor3 = curCol
 				for _, sw in ipairs(swatches) do
 					local active = sw.col == curCol
-					sw.stroke.Color = active and WHITE or Theme.Stroke
+					sw.stroke.Color = active and HV.WHITE or HV.Theme.Stroke
 					sw.stroke.Transparency = active and 0.05 or 0.5
 				end
 			end
 			for _, pc in ipairs(presets) do
-				local sw = make("TextButton", {
+				local sw = HV.make("TextButton", {
 					AutoButtonColor = false,
 					Text = "",
 					BackgroundColor3 = pc,
 					Size = UDim2.fromOffset(22, 22),
 				}, swatchRow)
 				corner(sw, 7)
-				local swStroke = stroke(sw, Theme.Stroke, 1, 0.5)
+				local swStroke = HV.stroke(sw, HV.Theme.Stroke, 1, 0.5)
 				table.insert(swatches, { col = pc, stroke = swStroke })
-				trackConn(sw.MouseButton1Click:Connect(function()
-					if not canUse() then pulseLockedCard(card, pillIcon) return end
+				HV.trackConn(sw.MouseButton1Click:Connect(function()
+					if not canUse() then HV.pulseLockedCard(card, pillIcon) return end
 					curCol = pc
 					drawColor()
 					invokeCallback(ctrl.Key, pc)
@@ -4376,7 +4377,7 @@ local function addFeatureRow(parentSection, opts)
 	end
 
 	-- Sinkronkan semua toggle di kartu ini waktu load/auto load config.
-	table.insert(PageSyncHooks, function()
+	table.insert(HV.PageSyncHooks, function()
 		for _, refresh in ipairs(toggleRefreshers) do pcall(refresh) end
 	end)
 
@@ -4387,23 +4388,23 @@ local function addFeatureRow(parentSection, opts)
 	return card
 end
 
-local function addLinkCard(parent, titleText, iconName, linkText, key, accentColor)
-	local cleanLink = safeToString(linkText, "")
-	local accent = accentColor or Theme.AccentDeep
-	local trLink = SharedEnv.HanxLangTranslate or function(x) return x end
-	local card = make("Frame", {
+function HV.addLinkCard(parent, titleText, iconName, linkText, key, accentColor)
+	local cleanLink = HV.safeToString(linkText, "")
+	local accent = accentColor or HV.Theme.AccentDeep
+	local trLink = HV.SharedEnv.HanxLangTranslate or function(x) return x end
+	local card = HV.make("Frame", {
 		Name = "LinkCard",
-		BackgroundColor3 = Theme.Section,
+		BackgroundColor3 = HV.Theme.Section,
 		BackgroundTransparency = 0.05,
 		Size = UDim2.new(1, 0, 0, 54),
-		LayoutOrder = nextOrder(parent),
+		LayoutOrder = HV.nextOrder(parent),
 	}, parent)
 	corner(card, 16)
-	luxFill(card, Color3.fromRGB(36, 29, 76), Color3.fromRGB(21, 19, 44))
-	local cStroke = stroke(card, Theme.StrokeSoft, 1, 0.4)
-	pad(card, 10, 10, 8, 8)
+	HV.luxFill(card, Color3.fromRGB(36, 29, 76), Color3.fromRGB(21, 19, 44))
+	local cStroke = HV.stroke(card, HV.Theme.StrokeSoft, 1, 0.4)
+	HV.pad(card, 10, 10, 8, 8)
 
-	local badge = make("Frame", {
+	local badge = HV.make("Frame", {
 		BackgroundColor3 = accent,
 		BackgroundTransparency = 0.12,
 		BorderSizePixel = 0,
@@ -4411,57 +4412,57 @@ local function addLinkCard(parent, titleText, iconName, linkText, key, accentCol
 		Position = UDim2.fromOffset(0, 2),
 	}, card)
 	corner(badge, 11)
-	stroke(badge, Color3.fromRGB(136, 130, 180), 1, 0.55)
-	addIcon(badge, iconName or "link", 15, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	HV.stroke(badge, Color3.fromRGB(136, 130, 180), 1, 0.55)
+	HV.addIcon(badge, iconName or "link", 15, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
-	make("TextLabel", {
+	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(44, 1),
 		Size = UDim2.new(1, -44 - 84, 0, 16),
-		Text = safeToString(titleText, "LINK"),
-		TextColor3 = WHITE,
-		TextSize = fsz(11),
+		Text = HV.safeToString(titleText, "LINK"),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(11),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, card)
 
-	make("TextLabel", {
+	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(44, 19),
 		Size = UDim2.new(1, -44 - 84, 0, 13),
 		Text = cleanLink,
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(8),
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(8),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, card)
 
-	local copyBtn = make("TextButton", {
+	local copyBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
 		Size = UDim2.fromOffset(68, 28),
-		BackgroundColor3 = Theme.Accent,
+		BackgroundColor3 = HV.Theme.Accent,
 		Text = trLink("Copy"),
-		TextColor3 = WHITE,
-		TextSize = fsz(9.5),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(9.5),
 		Font = Enum.Font.GothamBold,
 	}, card)
 	corner(copyBtn, 99)
-	luxFill(copyBtn, Color3.fromRGB(108, 96, 184), Color3.fromRGB(68, 58, 128))
-	local copyStroke = stroke(copyBtn, Color3.fromRGB(140, 134, 190), 1, 0.45)
-	addHover(copyBtn, Theme.Accent, Theme.Hover, copyStroke, WHITE)
+	HV.luxFill(copyBtn, Color3.fromRGB(108, 96, 184), Color3.fromRGB(68, 58, 128))
+	local copyStroke = HV.stroke(copyBtn, Color3.fromRGB(140, 134, 190), 1, 0.45)
+	HV.addHover(copyBtn, HV.Theme.Accent, HV.Theme.Hover, copyStroke, HV.WHITE)
 
-	trackConn(copyBtn.MouseButton1Click:Connect(function()
-		copyToClip(cleanLink)
+	HV.trackConn(copyBtn.MouseButton1Click:Connect(function()
+		HV.copyToClip(cleanLink)
 		copyBtn.Text = trLink("Copied")
-		tween(copyBtn, { BackgroundColor3 = Theme.AccentDeep }, 0.16)
+		HV.tween(copyBtn, { BackgroundColor3 = HV.Theme.AccentDeep }, 0.16)
 		invokeCallback(key or titleText, cleanLink)
 		task.delay(1.2, function()
 			if copyBtn and copyBtn.Parent then
 				copyBtn.Text = trLink("Copy")
-				tween(copyBtn, { BackgroundColor3 = Theme.Accent }, 0.2)
+				HV.tween(copyBtn, { BackgroundColor3 = HV.Theme.Accent }, 0.2)
 			end
 		end)
 	end))
@@ -4469,107 +4470,107 @@ local function addLinkCard(parent, titleText, iconName, linkText, key, accentCol
 end
 
 
-local function clearColumns()
-	table.clear(DynamicVipHooks)
-	table.clear(PageSyncHooks)
-	lastVipHookState = nil
-	if ActiveLayout then
-		for _, c in ipairs(ActiveLayout.conns or {}) do
+function HV.clearColumns()
+	table.clear(HV.DynamicVipHooks)
+	table.clear(HV.PageSyncHooks)
+	HV.lastVipHookState = nil
+	if HV.ActiveLayout then
+		for _, c in ipairs(HV.ActiveLayout.conns or {}) do
 			pcall(function() c:Disconnect() end)
 		end
-		if ActiveLayout.pairs then table.clear(ActiveLayout.pairs) end
+		if HV.ActiveLayout.pairs then table.clear(HV.ActiveLayout.pairs) end
 	end
-	ActiveLayout = nil
-	for _, child in ipairs(GUIRefs.LeftColumn:GetChildren()) do
+	HV.ActiveLayout = nil
+	for _, child in ipairs(HV.GUIRefs.LeftColumn:GetChildren()) do
 		if child:IsA("GuiObject") then child:Destroy() end
 	end
-	for _, child in ipairs(GUIRefs.RightColumn:GetChildren()) do
+	for _, child in ipairs(HV.GUIRefs.RightColumn:GetChildren()) do
 		if child:IsA("GuiObject") then child:Destroy() end
 	end
-	for _, child in ipairs(GUIRefs.Columns:GetChildren()) do
+	for _, child in ipairs(HV.GUIRefs.Columns:GetChildren()) do
 		if child:IsA("GuiObject") then child:Destroy() end
 	end
-	GUIRefs.Columns:SetAttribute("HanxOrder", 0)
-	GUIRefs.LeftColumn:SetAttribute("HanxOrder", 0)
-	GUIRefs.RightColumn:SetAttribute("HanxOrder", 0)
+	HV.GUIRefs.Columns:SetAttribute("HanxOrder", 0)
+	HV.GUIRefs.LeftColumn:SetAttribute("HanxOrder", 0)
+	HV.GUIRefs.RightColumn:SetAttribute("HanxOrder", 0)
 end
 
-local function activateVipSession(cleanedKey, expClock, msg, totalDurationOverride)
+function HV.activateVipSession(cleanedKey, expClock, msg, totalDurationOverride)
 	if cleanedKey and cleanedKey ~= "" then
-		SharedEnv.HanxHubV4_UsedKeys[cleanedKey] = true
-		State.Key = cleanedKey
+		HV.SharedEnv.HanxHubV4_UsedKeys[cleanedKey] = true
+		HV.State.Key = cleanedKey
 	end
-	State.IsVip = true
-	State.RedeemLocked = true
+	HV.State.IsVip = true
+	HV.State.RedeemLocked = true
 	if expClock and expClock > os.clock() then
-		State.ExpiresAt = expClock
-		State.TotalDuration = math.max(1, tonumber(totalDurationOverride) or (expClock - os.clock()))
+		HV.State.ExpiresAt = expClock
+		HV.State.TotalDuration = math.max(1, tonumber(totalDurationOverride) or (expClock - os.clock()))
 	else
-		State.ExpiresAt = nil
-		State.TotalDuration = nil
+		HV.State.ExpiresAt = nil
+		HV.State.TotalDuration = nil
 	end
-	saveActiveVip(State.Key, State.ExpiresAt, State.TotalDuration)
-	State.StatusMsg = safeToString(msg, "VIP saved • FREE & VIP unlocked")
-	refreshEsp()
-	tickVipState()
+	HV.saveActiveVip(HV.State.Key, HV.State.ExpiresAt, HV.State.TotalDuration)
+	HV.State.StatusMsg = HV.safeToString(msg, "VIP saved • FREE & VIP unlocked")
+	HV.refreshEsp()
+	HV.tickVipState()
 	-- Auto load config bisa jalan sebelum VIP aktif: SetVip(true) ditolak engine, tapi FeatureState tetap true.
 	-- Nyalakan ulang di sini supaya engine dan ring ikut aktif begitu VIP terbuka.
-	if FeatureState.AutoParryVipEnable == true then
+	if HV.FeatureState.AutoParryVipEnable == true then
 		invokeCallback("Survivor / AutoParryVip", true)
 	end
 end
 
-local function restoreSavedVipIfValid()
-	local saved = loadSavedVip()
+function HV.restoreSavedVipIfValid()
+	local saved = HV.loadSavedVip()
 	if saved then
-		activateVipSession(saved.key, saved.expClock, "VIP saved • EXP active", saved.totalDuration)
+		HV.activateVipSession(saved.key, saved.expClock, "VIP saved • EXP active", saved.totalDuration)
 		return true
 	end
 	-- fallback: cek Supabase jika simpanan lokal hilang
-	local ok, data = supabaseRpc("hanx_get_active_key", {
+	local ok, data = HV.supabaseRpc("hanx_get_active_key", {
 		p_roblox_username = LocalPlayer.Name,
 	})
 	if ok and type(data) == "table" and data.ok == true and data.key_code then
 		local expClock = nil
 		if data.expires_at then
-			local ts = parseIsoToUnix(data.expires_at)
+			local ts = HV.parseIsoToUnix(data.expires_at)
 			if ts then
 				local diff = ts - os.time()
 				if diff > 0 then expClock = os.clock() + diff end
 			end
 		end
 		if expClock then
-			activateVipSession(string.upper(data.key_code), expClock, "VIP restored from server", data.days or 1)
+			HV.activateVipSession(string.upper(data.key_code), expClock, "VIP restored from server", data.days or 1)
 			return true
 		end
 	end
 	return false
 end
 
-local function verifyKeyAgainstWeb(rawKey)
-	if State.IsVip == true or State.RedeemLocked == true then
+function HV.verifyKeyAgainstWeb(rawKey)
+	if HV.State.IsVip == true or HV.State.RedeemLocked == true then
 		return false, "Key already redeemed & locked"
 	end
 
-	local cleaned = string.upper(string.match(safeToString(rawKey, ""), "^%s*(.-)%s*$") or "")
+	local cleaned = string.upper(string.match(HV.safeToString(rawKey, ""), "^%s*(.-)%s*$") or "")
 	if cleaned == "" then return false, "Key cannot be empty" end
-	if SharedEnv.HanxHubV4_UsedKeys[cleaned] == true then
+	if HV.SharedEnv.HanxHubV4_UsedKeys[cleaned] == true then
 		return false, "Key already used (double redeem blocked)"
 	end
 
-	if LOCAL_TEST_ENABLED and cleaned == string.upper(LOCAL_TEST_KEY) then
-		activateVipSession(cleaned, os.clock() + LOCAL_TEST_SEC, "Redeemed & saved • EXP countdown started", LOCAL_TEST_SEC)
-		return true, State.StatusMsg
+	if HV.LOCAL_TEST_ENABLED and cleaned == string.upper(HV.LOCAL_TEST_KEY) then
+		HV.activateVipSession(cleaned, os.clock() + HV.LOCAL_TEST_SEC, "Redeemed & saved • EXP countdown started", HV.LOCAL_TEST_SEC)
+		return true, HV.State.StatusMsg
 	end
 
-	local ok, data = supabaseRpc("hanx_redeem_key", {
+	local ok, data = HV.supabaseRpc("hanx_redeem_key", {
 		p_key_code = cleaned,
 		p_roblox_username = LocalPlayer.Name,
 		p_single_use = true,
 	})
 	-- fallback ke endpoint lama jika RPC gagal
 	if not ok or type(data) ~= "table" then
-		ok, data = httpRequestJson(HANX_ENDPOINTS.verify_key, {
+		ok, data = HV.httpRequestJson(HV.HANX_ENDPOINTS.verify_key, {
 			key = cleaned,
 			userId = LocalPlayer.UserId,
 			username = LocalPlayer.Name,
@@ -4587,109 +4588,109 @@ local function verifyKeyAgainstWeb(rawKey)
 			return false, "Key bound to another username (" .. boundName .. ")"
 		end
 
-		local usedFlag = (data.alreadyUsed == true) or (data.already_used == true) or (data.used == true) or (string.lower(safeToString(data.status, "")) == "used")
-		if usedFlag and safeToString(data.boundUserId or data.usedBy, "") ~= tostring(LocalPlayer.UserId) then
-			return false, safeToString(data.message, "Key already used — double redeem blocked")
+		local usedFlag = (data.alreadyUsed == true) or (data.already_used == true) or (data.used == true) or (string.lower(HV.safeToString(data.status, "")) == "used")
+		if usedFlag and HV.safeToString(data.boundUserId or data.usedBy, "") ~= tostring(LocalPlayer.UserId) then
+			return false, HV.safeToString(data.message, "Key already used — double redeem blocked")
 		end
 
-		local expClock = extractExpiryClock(data)
-		if expClock == -1 or data.expired == true or string.lower(safeToString(data.status, "")) == "expired" then
-			clearSavedVip()
-			return false, safeToString(data.message, "Key expired — redeem failed")
+		local expClock = HV.extractExpiryClock(data)
+		if expClock == -1 or data.expired == true or string.lower(HV.safeToString(data.status, "")) == "expired" then
+			HV.clearSavedVip()
+			return false, HV.safeToString(data.message, "Key expired — redeem failed")
 		end
 
-		if isPayloadVipSuccess(data) or data.ok == true then
-			activateVipSession(cleaned, expClock, data.message or "VIP redeemed, saved & locked to ID")
-			return true, State.StatusMsg
+		if HV.isPayloadVipSuccess(data) or data.ok == true then
+			HV.activateVipSession(cleaned, expClock, data.message or "VIP redeemed, saved & locked to ID")
+			return true, HV.State.StatusMsg
 		end
 
-		return false, safeToString(data.message or data.error, "Invalid / expired / used key")
+		return false, HV.safeToString(data.message or data.error, "Invalid / expired / used key")
 	end
 
 	return false, "Cannot verify key with server"
 end
 
-local function runAutoActivate()
-	local hasSaved = restoreSavedVipIfValid()
+function HV.runAutoActivate()
+	local hasSaved = HV.restoreSavedVipIfValid()
 	task.spawn(function()
-		local ok, data = httpRequestJson(HANX_ENDPOINTS.auto_activate, {
+		local ok, data = HV.httpRequestJson(HV.HANX_ENDPOINTS.auto_activate, {
 			userId = LocalPlayer.UserId,
 			username = LocalPlayer.Name,
 		})
-		if unloaded or not isTokenValid() then return end
+		if HV.unloaded or not HV.isTokenValid() then return end
 		if ok and type(data) == "table" then
-			local expClock = extractExpiryClock(data)
-			if expClock == -1 or data.expired == true or string.lower(safeToString(data.status, "")) == "expired" then
+			local expClock = HV.extractExpiryClock(data)
+			if expClock == -1 or data.expired == true or string.lower(HV.safeToString(data.status, "")) == "expired" then
 				-- Jangan hapus sesi VIP lokal yang masih berlaku hanya karena
 				-- server auto-activate gagal atau menjawab expired.
 				if not hasSaved then
-					clearSavedVip()
-					if State.IsVip then
-						State.ExpiresAt = os.clock()
-						tickVipState()
+					HV.clearSavedVip()
+					if HV.State.IsVip then
+						HV.State.ExpiresAt = os.clock()
+						HV.tickVipState()
 					end
 				end
 				return
 			end
-			if isPayloadVipSuccess(data) then
-				local k = (type(data.key) == "string" and data.key ~= "") and string.upper(data.key) or State.Key
-				activateVipSession(k, expClock, data.message or "Auto-activated & saved to ID")
+			if HV.isPayloadVipSuccess(data) then
+				local k = (type(data.key) == "string" and data.key ~= "") and string.upper(data.key) or HV.State.Key
+				HV.activateVipSession(k, expClock, data.message or "Auto-activated & saved to ID")
 				invokeCallback("Home / AutoActivate", data)
-			elseif not hasSaved and not State.IsVip then
-				clearSavedVip()
+			elseif not hasSaved and not HV.State.IsVip then
+				HV.clearSavedVip()
 			end
 		end
 	end)
 end
 
 -- ================= CALLBACK SEMUA FITUR TERISI =================
-Callbacks["Visuals / ESP"] = function(v)
-	FeatureState.PlayerESP = (v == true)
-	refreshEsp()
+HV.Callbacks["Visuals / ESP"] = function(v)
+	HV.FeatureState.PlayerESP = (v == true)
+	HV.refreshEsp()
 end
-Callbacks["Visuals / KillerOutline"] = function(v)
-	FeatureState.KillerOutline = (v == true) and isVipUnlocked()
-	refreshEsp()
+HV.Callbacks["Visuals / KillerOutline"] = function(v)
+	HV.FeatureState.KillerOutline = (v == true) and HV.isVipUnlocked()
+	HV.refreshEsp()
 end
 
-Callbacks["Killer / Tracker"] = function(v)
-	FeatureState.Tracker = (v == true) and isVipUnlocked()
-	if not FeatureState.Tracker and TrackerBillboard then
-		TrackerBillboard.Enabled = false
+HV.Callbacks["Killer / Tracker"] = function(v)
+	HV.FeatureState.Tracker = (v == true) and HV.isVipUnlocked()
+	if not HV.FeatureState.Tracker and HV.TrackerBillboard then
+		HV.TrackerBillboard.Enabled = false
 	end
 end
 
-Callbacks["Misc / AntiAFK"] = function(v)
-	FeatureState.AntiAFK = (v == true)
+HV.Callbacks["Misc / AntiAFK"] = function(v)
+	HV.FeatureState.AntiAFK = (v == true)
 end
 
 local antiLagOff, setGraphicsQuality, fullbrightOff
 ;(function()
 -- ===== FPS BOOSTER (FREE): hapus tekstur objek, daun, dan warna =====
 -- Objek TIDAK dihapus dan collision tidak diubah (biar tidak nabrak objek tak terlihat).
-local fpsSaved = setmetatable({}, { __mode = "k" })
-local fpsQueue = {}
-local fpsDone = setmetatable({}, { __mode = "k" })
-local fpsConns = {}
-local fpsLighting = {}
-local fpsOn = false
-local fpsQualitySaved = nil
-local fpsUndo = {}
+HV.fpsSaved = setmetatable({}, { __mode = "k" })
+HV.fpsQueue = {}
+HV.fpsDone = setmetatable({}, { __mode = "k" })
+HV.fpsConns = {}
+HV.fpsLighting = {}
+HV.fpsOn = false
+HV.fpsQualitySaved = nil
+HV.fpsUndo = {}
 
-local FPS_DECOR = {
+HV.FPS_DECOR = {
 	"leaves", "leaf", "foliage", "canopy", "daun", "bush", "grass", "rumput",
 	"plant", "flower", "shrub", "hedge", "weed", "fern", "moss", "ivy", "vine", "cactus",
 }
-local FPS_TRUNK = { "trunk", "batang", "stem", "wood", "kayu", "log" }
+HV.FPS_TRUNK = { "trunk", "batang", "stem", "wood", "kayu", "log" }
 
-local function fpsRemember(inst, prop, value)
+function HV.fpsRemember(inst, prop, value)
 	if not inst then return end
 	local ok, current = pcall(function() return inst[prop] end)
 	if not ok then return end
-	local list = fpsSaved[inst]
+	local list = HV.fpsSaved[inst]
 	if not list then
 		list = {}
-		fpsSaved[inst] = list
+		HV.fpsSaved[inst] = list
 	end
 	for i = 1, #list do
 		if list[i].prop == prop then return end
@@ -4698,21 +4699,21 @@ local function fpsRemember(inst, prop, value)
 	pcall(function() inst[prop] = value end)
 end
 
-local function fpsGray(c)
+function HV.fpsGray(c)
 	local g = (c.R * 0.299) + (c.G * 0.587) + (c.B * 0.114)
 	return Color3.new(g, g, g)
 end
 
-local function fpsClean(inst)
-	if not inst or fpsDone[inst] then return end
+function HV.fpsClean(inst)
+	if not inst or HV.fpsDone[inst] then return end
 	local ok, className = pcall(function() return inst.ClassName end)
 	if not ok or type(className) ~= "string" then return end
 	if className == "Decal" or className == "Texture" or className == "SurfaceAppearance" then
-		fpsDone[inst] = true
+		HV.fpsDone[inst] = true
 		if className ~= "SurfaceAppearance" then
-			fpsRemember(inst, "Transparency", 1)
+			HV.fpsRemember(inst, "Transparency", 1)
 		else
-			pcall(function() fpsRemember(inst, "Color", Color3.new(1, 1, 1)) end)
+			pcall(function() HV.fpsRemember(inst, "Color", Color3.new(1, 1, 1)) end)
 		end
 		return
 	end
@@ -4721,9 +4722,9 @@ local function fpsClean(inst)
 	-- Boost FPS dimatikan.
 	if className == "ParticleEmitter" or className == "Trail" or className == "Beam"
 		or className == "Smoke" or className == "Fire" or className == "Sparkles" or className == "Explosion" then
-		fpsDone[inst] = true
+		HV.fpsDone[inst] = true
 		pcall(function()
-			if inst.Enabled ~= false then fpsRemember(inst, "Enabled", false) end
+			if inst.Enabled ~= false then HV.fpsRemember(inst, "Enabled", false) end
 		end)
 		return
 	end
@@ -4731,14 +4732,14 @@ local function fpsClean(inst)
 		and className ~= "CornerWedgePart" and className ~= "TrussPart" and className ~= "UnionOperation" then
 		return
 	end
-	fpsDone[inst] = true
+	HV.fpsDone[inst] = true
 	pcall(function()
-		if inst.CastShadow ~= false then fpsRemember(inst, "CastShadow", false) end
+		if inst.CastShadow ~= false then HV.fpsRemember(inst, "CastShadow", false) end
 	end)
-	local lower = string.lower(safeToString(inst.Name, "") .. " " .. safeToString(inst.Parent and inst.Parent.Name or "", ""))
+	local lower = string.lower(HV.safeToString(inst.Name, "") .. " " .. HV.safeToString(inst.Parent and inst.Parent.Name or "", ""))
 	local isTrunk = false
-	for i = 1, #FPS_TRUNK do
-		if string.find(lower, FPS_TRUNK[i], 1, true) then isTrunk = true break end
+	for i = 1, #HV.FPS_TRUNK do
+		if string.find(lower, HV.FPS_TRUNK[i], 1, true) then isTrunk = true break end
 	end
 	-- Part tinggi ramping (bentuk batang pohon) jangan disembunyikan.
 	if not isTrunk then
@@ -4751,8 +4752,8 @@ local function fpsClean(inst)
 		end)
 	end
 	local isLeaf = false
-	for i = 1, #FPS_DECOR do
-		if string.find(lower, FPS_DECOR[i], 1, true) then isLeaf = true break end
+	for i = 1, #HV.FPS_DECOR do
+		if string.find(lower, HV.FPS_DECOR[i], 1, true) then isLeaf = true break end
 	end
 	if not isLeaf and not isTrunk then
 		local okMat, mat = pcall(function() return inst.Material end)
@@ -4762,67 +4763,67 @@ local function fpsClean(inst)
 	-- Part yang bisa ditabrak (CanCollide) tidak disembunyikan.
 	if isLeaf and not isTrunk and inst.CanCollide ~= true then
 		pcall(function()
-			if inst.Transparency < 1 then fpsRemember(inst, "Transparency", 1) end
+			if inst.Transparency < 1 then HV.fpsRemember(inst, "Transparency", 1) end
 		end)
 	end
 	-- Warna dihapus: semua part jadi abu-abu polos.
 	pcall(function()
 		local col = inst.Color
 		if typeof(col) == "Color3" then
-			local gray = fpsGray(col)
-			if gray ~= col then fpsRemember(inst, "Color", gray) end
+			local gray = HV.fpsGray(col)
+			if gray ~= col then HV.fpsRemember(inst, "Color", gray) end
 		end
 	end)
 	pcall(function()
-		if inst.Reflectance ~= 0 then fpsRemember(inst, "Reflectance", 0) end
+		if inst.Reflectance ~= 0 then HV.fpsRemember(inst, "Reflectance", 0) end
 	end)
 	-- [ANTI LAG KUAT] Material PBR (ForceField, Glass, Neon, dll) diganti plastik polos:
 	-- jauh lebih murah dirender di HP. Dikembalikan saat Boost FPS dimatikan.
 	pcall(function()
 		if inst.Material ~= Enum.Material.SmoothPlastic then
-			fpsRemember(inst, "Material", Enum.Material.SmoothPlastic)
+			HV.fpsRemember(inst, "Material", Enum.Material.SmoothPlastic)
 		end
 	end)
 	-- Mesh berpoligon tinggi dirender versi performa (bentuk tetap sama).
 	if className == "MeshPart" then
 		pcall(function()
 			if inst.RenderFidelity ~= Enum.RenderFidelity.Performance then
-				fpsRemember(inst, "RenderFidelity", Enum.RenderFidelity.Performance)
+				HV.fpsRemember(inst, "RenderFidelity", Enum.RenderFidelity.Performance)
 			end
 		end)
 	end
 end
 
-local fpsEffectClean
+HV.fpsEffectClean = nil
 
-local function fpsDrain()
+function HV.fpsDrain()
 	local i = 1
 	local processed = 0
-	while fpsOn and i <= #fpsQueue do
-		local inst = fpsQueue[i]
-		pcall(fpsClean, inst)
-		pcall(fpsEffectClean, inst)
+	while HV.fpsOn and i <= #HV.fpsQueue do
+		local inst = HV.fpsQueue[i]
+		pcall(HV.fpsClean, inst)
+		pcall(HV.fpsEffectClean, inst)
 		i += 1
 		processed += 1
 		if processed % 150 == 0 then
 			task.wait()
-			if not fpsOn then return end
+			if not HV.fpsOn then return end
 		end
 	end
-	fpsQueue = {}
+	HV.fpsQueue = {}
 end
 
-local function fpsScan(root)
+function HV.fpsScan(root)
 	if not root then return end
 	local stack = { root }
 	local count = 0
-	while #stack > 0 and fpsOn do
+	while #stack > 0 and HV.fpsOn do
 		local node = table.remove(stack)
 		local ok, kids = pcall(function() return node:GetChildren() end)
 		if ok and type(kids) == "table" then
 			for i = 1, #kids do
 				local child = kids[i]
-				fpsQueue[#fpsQueue + 1] = child
+				HV.fpsQueue[#HV.fpsQueue + 1] = child
 				stack[#stack + 1] = child
 			end
 		end
@@ -4833,11 +4834,11 @@ local function fpsScan(root)
 	end
 end
 
-local function fpsLightingOn()
+function HV.fpsLightingOn()
 	local lighting = game:GetService("Lighting")
 	if not lighting then return end
 	for _, prop in ipairs({ "GlobalShadows", "EnvironmentDiffuseScale", "EnvironmentSpecularScale" }) do
-		fpsLighting[#fpsLighting + 1] = { lighting, prop, lighting[prop] }
+		HV.fpsLighting[#HV.fpsLighting + 1] = { lighting, prop, lighting[prop] }
 	end
 	pcall(function()
 		lighting.GlobalShadows = false
@@ -4849,63 +4850,63 @@ end
 -- [ANTI LAG KUAT] Efek pasca-render (bloom, blur, DOF, sun rays, color correction, clouds)
 -- dan kabut atmosfer dimatikan lewat properti. Objek tetap ada, nilai lama disimpan
 -- di fpsRemember dan dikembalikan saat Boost FPS dimatikan.
-fpsEffectClean = function(inst)
-	if not inst or fpsDone[inst] then return end
+HV.fpsEffectClean = function(inst)
+	if not inst or HV.fpsDone[inst] then return end
 	local ok, cn = pcall(function() return inst.ClassName end)
 	if not ok or type(cn) ~= "string" then return end
 	if cn == "BloomEffect" or cn == "BlurEffect" or cn == "DepthOfFieldEffect"
 		or cn == "SunRaysEffect" or cn == "ColorCorrectionEffect" or cn == "Clouds" then
-		fpsDone[inst] = true
+		HV.fpsDone[inst] = true
 		pcall(function()
-			if inst.Enabled ~= false then fpsRemember(inst, "Enabled", false) end
+			if inst.Enabled ~= false then HV.fpsRemember(inst, "Enabled", false) end
 		end)
 	elseif cn == "Atmosphere" then
-		fpsDone[inst] = true
+		HV.fpsDone[inst] = true
 		pcall(function()
-			if inst.Density ~= 0 then fpsRemember(inst, "Density", 0) end
-			if inst.Glare ~= 0 then fpsRemember(inst, "Glare", 0) end
-			if inst.Haze ~= 0 then fpsRemember(inst, "Haze", 0) end
+			if inst.Density ~= 0 then HV.fpsRemember(inst, "Density", 0) end
+			if inst.Glare ~= 0 then HV.fpsRemember(inst, "Glare", 0) end
+			if inst.Haze ~= 0 then HV.fpsRemember(inst, "Haze", 0) end
 		end)
 	end
 end
 
-local function fpsTerrainOn()
+function HV.fpsTerrainOn()
 	pcall(function()
 		local t = workspace.Terrain
 		if t then
-			if t.Decoration ~= false then fpsRemember(t, "Decoration", false) end
-			if t.WaterWaveSize ~= 0 then fpsRemember(t, "WaterWaveSize", 0) end
-			if t.WaterReflectance ~= 0 then fpsRemember(t, "WaterReflectance", 0) end
+			if t.Decoration ~= false then HV.fpsRemember(t, "Decoration", false) end
+			if t.WaterWaveSize ~= 0 then HV.fpsRemember(t, "WaterWaveSize", 0) end
+			if t.WaterReflectance ~= 0 then HV.fpsRemember(t, "WaterReflectance", 0) end
 		end
 	end)
 end
 
 antiLagOff = function()
-	if not fpsOn then return end
-	fpsOn = false
+	if not HV.fpsOn then return end
+	HV.fpsOn = false
 	pcall(function()
 		local s = settings()
-		if s and s.Rendering and fpsQualitySaved then
-			s.Rendering.QualityLevel = fpsQualitySaved
+		if s and s.Rendering and HV.fpsQualitySaved then
+			s.Rendering.QualityLevel = HV.fpsQualitySaved
 		end
 	end)
-	fpsQualitySaved = nil
-	for _, conn in ipairs(fpsConns) do pcall(function() conn:Disconnect() end) end
-	table.clear(fpsConns)
-	fpsQueue = {}
-	for inst, list in pairs(fpsSaved) do
+	HV.fpsQualitySaved = nil
+	for _, conn in ipairs(HV.fpsConns) do pcall(function() conn:Disconnect() end) end
+	table.clear(HV.fpsConns)
+	HV.fpsQueue = {}
+	for inst, list in pairs(HV.fpsSaved) do
 		for _, item in ipairs(list) do
 			pcall(function() inst[item.prop] = item.value end)
 		end
 	end
-	table.clear(fpsSaved)
-	table.clear(fpsDone)
-	for _, item in ipairs(fpsLighting) do
+	table.clear(HV.fpsSaved)
+	table.clear(HV.fpsDone)
+	for _, item in ipairs(HV.fpsLighting) do
 		pcall(function() item[1][item[2]] = item[3] end)
 	end
-	table.clear(fpsLighting)
-	for _, fn in ipairs(fpsUndo) do pcall(fn) end
-	table.clear(fpsUndo)
+	table.clear(HV.fpsLighting)
+	for _, fn in ipairs(HV.fpsUndo) do pcall(fn) end
+	table.clear(HV.fpsUndo)
 end
 
 setGraphicsQuality = function(level)
@@ -4918,51 +4919,51 @@ setGraphicsQuality = function(level)
 	end)
 end
 
-local function fpsOnRun()
-	if fpsOn then return end
-	fpsOn = true
+function HV.fpsOnRun()
+	if HV.fpsOn then return end
+	HV.fpsOn = true
 	pcall(function()
 		local s = settings()
-		if s and s.Rendering then fpsQualitySaved = s.Rendering.QualityLevel end
+		if s and s.Rendering then HV.fpsQualitySaved = s.Rendering.QualityLevel end
 	end)
 	setGraphicsQuality(Enum.QualityLevel.Level01)
-	fpsLightingOn()
-	fpsTerrainOn()
-	fpsScan(workspace)
-	if not fpsOn then return end
+	HV.fpsLightingOn()
+	HV.fpsTerrainOn()
+	HV.fpsScan(workspace)
+	if not HV.fpsOn then return end
 	-- Efek di Lighting + efek baru yang muncul (streaming) ikut dibersihkan otomatis.
 	pcall(function()
 		local lighting = game:GetService("Lighting")
 		if lighting then
 			local kids = lighting:GetChildren()
-			for i = 1, #kids do fpsEffectClean(kids[i]) end
-			table.insert(fpsConns, lighting.DescendantAdded:Connect(function(inst)
-				if fpsOn then fpsQueue[#fpsQueue + 1] = inst end
+			for i = 1, #kids do HV.fpsEffectClean(kids[i]) end
+			table.insert(HV.fpsConns, lighting.DescendantAdded:Connect(function(inst)
+				if HV.fpsOn then HV.fpsQueue[#HV.fpsQueue + 1] = inst end
 			end))
 		end
 	end)
-	table.insert(fpsConns, workspace.DescendantAdded:Connect(function(inst)
-		if fpsOn then fpsQueue[#fpsQueue + 1] = inst end
+	table.insert(HV.fpsConns, workspace.DescendantAdded:Connect(function(inst)
+		if HV.fpsOn then HV.fpsQueue[#HV.fpsQueue + 1] = inst end
 	end))
-	table.insert(fpsConns, task.spawn(function()
-		while fpsOn and not unloaded do
-			if #fpsQueue > 0 then pcall(fpsDrain) end
+	table.insert(HV.fpsConns, task.spawn(function()
+		while HV.fpsOn and not HV.unloaded do
+			if #HV.fpsQueue > 0 then pcall(HV.fpsDrain) end
 			task.wait(0.4)
 		end
 	end))
 end
 
-Callbacks["Misc / BoostFPS"] = function(v)
-	FeatureState.BoostFPS = (v == true)
-	if FeatureState.BoostFPS then
-		if FeatureState.HDMode then
-			FeatureState.HDMode = false
+HV.Callbacks["Misc / BoostFPS"] = function(v)
+	HV.FeatureState.BoostFPS = (v == true)
+	if HV.FeatureState.BoostFPS then
+		if HV.FeatureState.HDMode then
+			HV.FeatureState.HDMode = false
 			invokeCallback("Misc / HDMode", false)
 		end
-		if refreshToggleVisuals then pcall(refreshToggleVisuals) end
-		fpsOnRun()
+		if HV.refreshToggleVisuals then pcall(HV.refreshToggleVisuals) end
+		HV.fpsOnRun()
 	else
-		if not FeatureState.HDMode then antiLagOff() end
+		if not HV.FeatureState.HDMode then antiLagOff() end
 	end
 end
 
@@ -4971,16 +4972,16 @@ end
 do
 -- Roblox tidak memberi API untuk mengatur rute jaringan, prioritas paket, atau packet loss.
 -- Modul ini hanya mengurangi beban lokal yang bisa memicu hitch: streaming radius, GC, dan FPS cap.
-local PING_STREAM_RADIUS = 192
-local PING_GC_PAUSE = 300
-local PING_FPS_CAP = 60
-local pingBoosterOn = false
-local pingBoosterTask = nil
-local pingBoosterGen = 0
-local pingSavedRadius = nil
-local pingSavedPause = nil
-local pingSavedFpsCap = nil
-local pingStats = {
+HV.PING_STREAM_RADIUS = 192
+HV.PING_GC_PAUSE = 300
+HV.PING_FPS_CAP = 60
+HV.pingBoosterOn = false
+HV.pingBoosterTask = nil
+HV.pingBoosterGen = 0
+HV.pingSavedRadius = nil
+HV.pingSavedPause = nil
+HV.pingSavedFpsCap = nil
+HV.pingStats = {
 	Active = false,
 	Samples = 0,
 	AvgMs = 0,
@@ -4990,9 +4991,9 @@ local pingStats = {
 	LastMs = 0,
 	UpdatedAt = 0,
 }
-SharedEnv.HanxPingBoosterStats = pingStats
+HV.SharedEnv.HanxPingBoosterStats = HV.pingStats
 
-local function pingSampleMs()
+function HV.pingSampleMs()
 	local ms = 0
 	pcall(function()
 		local item = Stats and Stats.Network and Stats.Network.ServerStatsItem and Stats.Network.ServerStatsItem["Data Ping"]
@@ -5009,22 +5010,22 @@ local function pingSampleMs()
 	return ms
 end
 
-local function pingBoosterStopTask()
-	pingBoosterGen += 1
-	local th = pingBoosterTask
-	pingBoosterTask = nil
+function HV.pingBoosterStopTask()
+	HV.pingBoosterGen += 1
+	local th = HV.pingBoosterTask
+	HV.pingBoosterTask = nil
 	if th then pcall(function() task.cancel(th) end) end
 end
 
-local function pingBoosterStartTask()
-	if pingBoosterTask ~= nil then return end
-	pingBoosterGen += 1
-	local gen = pingBoosterGen
-	pingBoosterTask = task.spawn(function()
-		while pingBoosterOn and not unloaded and gen == pingBoosterGen do
-			local ms = pingSampleMs()
-			if ms > 0 and gen == pingBoosterGen then
-				local st = pingStats
+function HV.pingBoosterStartTask()
+	if HV.pingBoosterTask ~= nil then return end
+	HV.pingBoosterGen += 1
+	local gen = HV.pingBoosterGen
+	HV.pingBoosterTask = task.spawn(function()
+		while HV.pingBoosterOn and not HV.unloaded and gen == HV.pingBoosterGen do
+			local ms = HV.pingSampleMs()
+			if ms > 0 and gen == HV.pingBoosterGen then
+				local st = HV.pingStats
 				local prev = st.LastMs
 				st.Samples = st.Samples + 1
 				st.LastMs = ms
@@ -5042,31 +5043,31 @@ local function pingBoosterStartTask()
 			end
 			task.wait(1.5)
 		end
-		if gen == pingBoosterGen then
-			pingBoosterTask = nil
+		if gen == HV.pingBoosterGen then
+			HV.pingBoosterTask = nil
 		end
 	end)
 end
 
-local function pingBoosterApply()
+function HV.pingBoosterApply()
 	-- 1) Streaming radius: hanya diturunkan jika radius saat ini lebih besar.
 	pcall(function()
 		if workspace.StreamingEnabled then
 			local ok, cur = pcall(function() return workspace.StreamingTargetRadius end)
-			if ok and type(cur) == "number" and cur > PING_STREAM_RADIUS then
-				workspace.StreamingTargetRadius = PING_STREAM_RADIUS
-				pingSavedRadius = cur
+			if ok and type(cur) == "number" and cur > HV.PING_STREAM_RADIUS then
+				workspace.StreamingTargetRadius = HV.PING_STREAM_RADIUS
+				HV.pingSavedRadius = cur
 			end
 		end
 	end)
 	-- 2) Jeda GC: nilai sedang, dan tidak menimpa bila pengaturan awal sudah lebih tinggi.
 	pcall(function()
-		local prev = collectgarbage("setpause", PING_GC_PAUSE)
+		local prev = collectgarbage("setpause", HV.PING_GC_PAUSE)
 		if type(prev) == "number" then
-			if prev > PING_GC_PAUSE then
+			if prev > HV.PING_GC_PAUSE then
 				collectgarbage("setpause", prev)
-			elseif prev < PING_GC_PAUSE then
-				pingSavedPause = prev
+			elseif prev < HV.PING_GC_PAUSE then
+				HV.pingSavedPause = prev
 			end
 		end
 	end)
@@ -5074,81 +5075,81 @@ local function pingBoosterApply()
 	pcall(function()
 		if type(setfpscap) == "function" and type(getfpscap) == "function" then
 			local ok, cur = pcall(getfpscap)
-			if ok and type(cur) == "number" and (cur == 0 or cur > PING_FPS_CAP) then
-				local setOk = pcall(setfpscap, PING_FPS_CAP)
-				if setOk then pingSavedFpsCap = cur end
+			if ok and type(cur) == "number" and (cur == 0 or cur > HV.PING_FPS_CAP) then
+				local setOk = pcall(setfpscap, HV.PING_FPS_CAP)
+				if setOk then HV.pingSavedFpsCap = cur end
 			end
 		end
 	end)
-	pingStats.Active = true
-	pingBoosterStartTask()
+	HV.pingStats.Active = true
+	HV.pingBoosterStartTask()
 end
 
-local function pingBoosterRestore()
-	pingBoosterOn = false
-	pingStats.Active = false
-	pingBoosterStopTask()
+function HV.pingBoosterRestore()
+	HV.pingBoosterOn = false
+	HV.pingStats.Active = false
+	HV.pingBoosterStopTask()
 	pcall(function()
-		if pingSavedRadius ~= nil and workspace.StreamingEnabled then
-			workspace.StreamingTargetRadius = pingSavedRadius
+		if HV.pingSavedRadius ~= nil and workspace.StreamingEnabled then
+			workspace.StreamingTargetRadius = HV.pingSavedRadius
 		end
 	end)
-	pingSavedRadius = nil
+	HV.pingSavedRadius = nil
 	pcall(function()
-		if pingSavedPause ~= nil then collectgarbage("setpause", pingSavedPause) end
+		if HV.pingSavedPause ~= nil then collectgarbage("setpause", HV.pingSavedPause) end
 	end)
-	pingSavedPause = nil
+	HV.pingSavedPause = nil
 	pcall(function()
-		if pingSavedFpsCap ~= nil and type(setfpscap) == "function" then
-			setfpscap(pingSavedFpsCap)
+		if HV.pingSavedFpsCap ~= nil and type(setfpscap) == "function" then
+			setfpscap(HV.pingSavedFpsCap)
 		end
 	end)
-	pingSavedFpsCap = nil
+	HV.pingSavedFpsCap = nil
 end
 
-Callbacks["Misc / PingBooster"] = function(v)
+HV.Callbacks["Misc / PingBooster"] = function(v)
 	local want = (v == true)
-	FeatureState.PingBooster = want
+	HV.FeatureState.PingBooster = want
 	if want then
-		if pingBoosterOn then return end
-		pingBoosterOn = true
-		pingStats.Samples = 0
-		pingStats.AvgMs = 0
-		pingStats.JitterMs = 0
-		pingStats.MinMs = 0
-		pingStats.MaxMs = 0
-		pingStats.LastMs = 0
-		pingStats.UpdatedAt = 0
-		pingBoosterApply()
+		if HV.pingBoosterOn then return end
+		HV.pingBoosterOn = true
+		HV.pingStats.Samples = 0
+		HV.pingStats.AvgMs = 0
+		HV.pingStats.JitterMs = 0
+		HV.pingStats.MinMs = 0
+		HV.pingStats.MaxMs = 0
+		HV.pingStats.LastMs = 0
+		HV.pingStats.UpdatedAt = 0
+		HV.pingBoosterApply()
 	else
-		pingBoosterRestore()
+		HV.pingBoosterRestore()
 	end
 end
 end
 
 -- ===== FULLBRIGHT (terang penuh, tanpa kabut & bayangan) =====
-local fullbrightSaved = nil
-local fullbrightOn = false
-local fullbrightConns = {}
+HV.fullbrightSaved = nil
+HV.fullbrightOn = false
+HV.fullbrightConns = {}
 
-local function fullbrightHide(child)
+function HV.fullbrightHide(child)
 	if not child or child.Parent == nil then return end
-	if not fullbrightSaved then fullbrightSaved = {} end
-	fullbrightSaved.hidden = fullbrightSaved.hidden or {}
-	fullbrightSaved.hidden[#fullbrightSaved.hidden + 1] = child
+	if not HV.fullbrightSaved then HV.fullbrightSaved = {} end
+	HV.fullbrightSaved.hidden = HV.fullbrightSaved.hidden or {}
+	HV.fullbrightSaved.hidden[#HV.fullbrightSaved.hidden + 1] = child
 	pcall(function() child.Parent = nil end)
 end
 
-local function fullbrightApply()
+function HV.fullbrightApply()
 	local lighting = game:GetService("Lighting")
 	if not lighting then return end
-	if not fullbrightSaved then
-		fullbrightSaved = {}
+	if not HV.fullbrightSaved then
+		HV.fullbrightSaved = {}
 		for _, prop in ipairs({ "Brightness", "ClockTime", "TimeOfDay", "Ambient", "OutdoorAmbient",
 			"FogEnd", "FogStart", "FogColor", "GlobalShadows", "EnvironmentDiffuseScale",
 			"EnvironmentSpecularScale", "ExposureCompensation" }) do
 			local ok, val = pcall(function() return lighting[prop] end)
-			if ok then fullbrightSaved[prop] = val end
+			if ok then HV.fullbrightSaved[prop] = val end
 		end
 	end
 	pcall(function()
@@ -5169,31 +5170,31 @@ local function fullbrightApply()
 		if cn == "Atmosphere" or cn == "Clouds" or cn == "Sky" or cn == "BloomEffect"
 			or cn == "BlurEffect" or cn == "DepthOfFieldEffect" or cn == "SunRaysEffect"
 			or cn == "ColorCorrectionEffect" then
-			fullbrightHide(child)
+			HV.fullbrightHide(child)
 		end
 	end
 end
 
 fullbrightOff = function()
-	if not fullbrightOn then return end
-	fullbrightOn = false
-	for _, conn in ipairs(fullbrightConns) do pcall(function() conn:Disconnect() end) end
-	table.clear(fullbrightConns)
+	if not HV.fullbrightOn then return end
+	HV.fullbrightOn = false
+	for _, conn in ipairs(HV.fullbrightConns) do pcall(function() conn:Disconnect() end) end
+	table.clear(HV.fullbrightConns)
 	local lighting = game:GetService("Lighting")
-	if lighting and fullbrightSaved then
-		for prop, val in pairs(fullbrightSaved) do
+	if lighting and HV.fullbrightSaved then
+		for prop, val in pairs(HV.fullbrightSaved) do
 			if prop ~= "hidden" then pcall(function() lighting[prop] = val end) end
 		end
-		if fullbrightSaved.hidden then
-			for _, child in ipairs(fullbrightSaved.hidden) do
+		if HV.fullbrightSaved.hidden then
+			for _, child in ipairs(HV.fullbrightSaved.hidden) do
 				pcall(function() if child.Parent == nil then child.Parent = lighting end end)
 			end
 		end
 	end
-	fullbrightSaved = nil
+	HV.fullbrightSaved = nil
 end
 
-local FULLBRIGHT_HIDE_CLASSES = {
+HV.FULLBRIGHT_HIDE_CLASSES = {
 	Atmosphere = true,
 	Clouds = true,
 	Sky = true,
@@ -5204,17 +5205,17 @@ local FULLBRIGHT_HIDE_CLASSES = {
 	ColorCorrectionEffect = true,
 }
 
-Callbacks["Misc / Fullbright"] = function(v)
-	FeatureState.Fullbright = (v == true)
-	if FeatureState.Fullbright then
-		fullbrightOn = true
-		fullbrightApply()
+HV.Callbacks["Misc / Fullbright"] = function(v)
+	HV.FeatureState.Fullbright = (v == true)
+	if HV.FeatureState.Fullbright then
+		HV.fullbrightOn = true
+		HV.fullbrightApply()
 		local lighting = game:GetService("Lighting")
 		if lighting then
-			table.insert(fullbrightConns, lighting.DescendantAdded:Connect(function(child)
-				if not fullbrightOn then return end
-				if FULLBRIGHT_HIDE_CLASSES[child.ClassName] then
-					fullbrightHide(child)
+			table.insert(HV.fullbrightConns, lighting.DescendantAdded:Connect(function(child)
+				if not HV.fullbrightOn then return end
+				if HV.FULLBRIGHT_HIDE_CLASSES[child.ClassName] then
+					HV.fullbrightHide(child)
 				end
 			end))
 		end
@@ -5232,7 +5233,7 @@ end)()
 -- Semua lagu di HanxMusicTracks sudah dicek ke katalog Roblox (Des 2026):
 -- aset ada, publik/published, dan durasi > 0 detik. Kategori = field Group.
 -- Kategori: DJ Jedag Jedug, Slow Bass, Full Bass, Funkot, Breakbeat, Koplo, Hipdut, Santai.
-local HanxMusicTracks = {
+HV.HanxMusicTracks = {
 	-- === Lagu lama (tetap ada) ===
 	{ Name = "DJ SO ASU SLOWED", Id = "rbxassetid://115832485029273", Group = "Slow Bass" },
 	{ Name = "DJ MAMA MUDA", Id = "rbxassetid://134073539670673", Group = "Jedag Jedug" },
@@ -5285,7 +5286,7 @@ local HanxMusicTracks = {
 }
 -- ID yang BELUM lolos cek (tidak publik / tidak ditemukan di katalog Roblox, Des 2026).
 -- Tidak dimasukkan ke daftar aktif dan tidak diputar. Bisa dicoba lewat kolom tambah ID.
-local HanxMusicUnverified = {
+HV.HanxMusicUnverified = {
 	{ Name = "Dirantai Digelangi Rindu Remix", Id = "rbxassetid://133065087432290", Group = "Koplo", Reason = "Tidak publik" },
 	{ Name = "DJ Showtek x Bacotan", Id = "rbxassetid://73391432824022", Group = "Jedag Jedug", Reason = "Tidak publik" },
 	{ Name = "DJ Indonesia Pusaka", Id = "rbxassetid://73718571639276", Group = "Jedag Jedug", Reason = "Tidak publik" },
@@ -5309,109 +5310,109 @@ local HanxMusicUnverified = {
 	{ Name = "Dalan Liyane - Happy Asmara", Id = "rbxassetid://6940647577", Group = "Koplo", Reason = "Tidak ditemukan" },
 	{ Name = "DJ Horeg Indonesia Viral", Id = "rbxassetid://8742093021", Group = "Funkot", Reason = "Tidak ditemukan" },
 }
-local HanxMusic = { Sound = nil, Conn = nil, Paused = false, CurrentId = nil, PausedPos = 0, Token = 0 }
+HV.HanxMusic = { Sound = nil, Conn = nil, Paused = false, CurrentId = nil, PausedPos = 0, Token = 0 }
 
 -- Daftar gabungan: lagu bawaan (DJ) + lagu yang ditambah sendiri (Custom).
-local function hanxMusicList()
+function HV.hanxMusicList()
 	local out = {}
-	for _, t in ipairs(HanxMusicTracks) do
+	for _, t in ipairs(HV.HanxMusicTracks) do
 		out[#out + 1] = { Name = t.Name, Id = t.Id, Group = t.Group or "DJ" }
 	end
-	for i, t in ipairs(FeatureState.MusicCustom or {}) do
+	for i, t in ipairs(HV.FeatureState.MusicCustom or {}) do
 		if type(t) == "table" and type(t.Id) == "string" and t.Id ~= "" then
-			out[#out + 1] = { Name = safeToString(t.Name, "Lagu " .. tostring(i)), Id = t.Id, Group = "Custom", CustomIndex = i }
+			out[#out + 1] = { Name = HV.safeToString(t.Name, "Lagu " .. tostring(i)), Id = t.Id, Group = "Custom", CustomIndex = i }
 		end
 	end
 	return out
 end
-local function hanxMusicCount()
-	return #hanxMusicList()
+function HV.hanxMusicCount()
+	return #HV.hanxMusicList()
 end
-local function hanxMusicAt(idx)
-	local list = hanxMusicList()
+function HV.hanxMusicAt(idx)
+	local list = HV.hanxMusicList()
 	return list[idx], list
 end
-local function hanxMusicIndex()
-	local list = hanxMusicList()
+function HV.hanxMusicIndex()
+	local list = HV.hanxMusicList()
 	local n = math.max(1, #list)
-	return safeClamp(math.floor((tonumber(FeatureState.MusicTrack) or 1) + 0.5), 1, n)
+	return HV.safeClamp(math.floor((tonumber(HV.FeatureState.MusicTrack) or 1) + 0.5), 1, n)
 end
 do
-local function hanxMusicNotify()
-	local fn = SharedEnv.HanxMusicRefresh
+function HV.hanxMusicNotify()
+	local fn = HV.SharedEnv.HanxMusicRefresh
 	if type(fn) == "function" then pcall(fn) end
 end
-local function hanxMusicDestroy()
-	if HanxMusic.Conn then pcall(function() HanxMusic.Conn:Disconnect() end) end
-	HanxMusic.Conn = nil
-	HanxMusic.Paused = false
-	HanxMusic.PausedPos = 0
-	HanxMusic.Token = (HanxMusic.Token or 0) + 1
-	HanxMusic.CurrentId = nil
-	if HanxMusic.Sound then
-		local s = HanxMusic.Sound
-		HanxMusic.Sound = nil
+function HV.hanxMusicDestroy()
+	if HV.HanxMusic.Conn then pcall(function() HV.HanxMusic.Conn:Disconnect() end) end
+	HV.HanxMusic.Conn = nil
+	HV.HanxMusic.Paused = false
+	HV.HanxMusic.PausedPos = 0
+	HV.HanxMusic.Token = (HV.HanxMusic.Token or 0) + 1
+	HV.HanxMusic.CurrentId = nil
+	if HV.HanxMusic.Sound then
+		local s = HV.HanxMusic.Sound
+		HV.HanxMusic.Sound = nil
 		pcall(function() s:Stop() end)
 		pcall(function() s:Destroy() end)
 	end
 end
-local function hanxMusicSync()
-	local s = HanxMusic.Sound
+function HV.hanxMusicSync()
+	local s = HV.HanxMusic.Sound
 	if not s then return end
-	s.Volume = safeClamp(tonumber(FeatureState.MusicVolume) or 60, 0, 100) / 100
-	s.Looped = (FeatureState.MusicAutoReplay == true)
+	s.Volume = HV.safeClamp(tonumber(HV.FeatureState.MusicVolume) or 60, 0, 100) / 100
+	s.Looped = (HV.FeatureState.MusicAutoReplay == true)
 end
-local function hanxMusicEnsure()
-	local s = HanxMusic.Sound
+function HV.hanxMusicEnsure()
+	local s = HV.HanxMusic.Sound
 	if s and s.Parent then return s end
 	s = Instance.new("Sound")
 	s.Name = "HanxMusicSound"
 	s.Archivable = false
 	s.Parent = game:GetService("SoundService")
-	HanxMusic.Sound = s
-	HanxMusic.Conn = s.Ended:Connect(function()
-		if not FeatureState.MusicEnabled then return end
-		if FeatureState.MusicAutoReplay == true then
+	HV.HanxMusic.Sound = s
+	HV.HanxMusic.Conn = s.Ended:Connect(function()
+		if not HV.FeatureState.MusicEnabled then return end
+		if HV.FeatureState.MusicAutoReplay == true then
 			pcall(function() s.TimePosition = 0; s:Play() end)
-		elseif FeatureState.MusicAutoNext == true then
-			local n = hanxMusicCount()
-			invokeCallback("Misc / MusicTrack", (hanxMusicIndex() % n) + 1)
+		elseif HV.FeatureState.MusicAutoNext == true then
+			local n = HV.hanxMusicCount()
+			invokeCallback("Misc / MusicTrack", (HV.hanxMusicIndex() % n) + 1)
 		else
 			-- Habis tanpa ulang: berhenti dan mulai dari awal kalau diputar lagi
-			HanxMusic.Paused = true
-			HanxMusic.PausedPos = 0
-			HanxMusic.Token = (HanxMusic.Token or 0) + 1
-			hanxMusicNotify()
+			HV.HanxMusic.Paused = true
+			HV.HanxMusic.PausedPos = 0
+			HV.HanxMusic.Token = (HV.HanxMusic.Token or 0) + 1
+			HV.hanxMusicNotify()
 		end
 	end)
 	return s
 end
 -- Buat ulang Sound untuk lagu yang sama, lalu mulai tepat di detik terakhir.
 -- Dipakai untuk Play (lagu baru) dan untuk lanjut setelah Pause.
-local function hanxMusicRebuildAt(pos)
-	local tr = hanxMusicAt(hanxMusicIndex())
+function HV.hanxMusicRebuildAt(pos)
+	local tr = HV.hanxMusicAt(HV.hanxMusicIndex())
 	if not tr then return end
-	HanxMusic.Token = (HanxMusic.Token or 0) + 1
-	local token = HanxMusic.Token
-	if HanxMusic.Conn then pcall(function() HanxMusic.Conn:Disconnect() end) end
-	HanxMusic.Conn = nil
-	local old = HanxMusic.Sound
-	HanxMusic.Sound = nil
-	HanxMusic.CurrentId = nil
+	HV.HanxMusic.Token = (HV.HanxMusic.Token or 0) + 1
+	local token = HV.HanxMusic.Token
+	if HV.HanxMusic.Conn then pcall(function() HV.HanxMusic.Conn:Disconnect() end) end
+	HV.HanxMusic.Conn = nil
+	local old = HV.HanxMusic.Sound
+	HV.HanxMusic.Sound = nil
+	HV.HanxMusic.CurrentId = nil
 	if old then
 		pcall(function() old:Stop() end)
 		pcall(function() old:Destroy() end)
 	end
-	local ns = hanxMusicEnsure()
+	local ns = HV.hanxMusicEnsure()
 	if not ns then return end
-	hanxMusicSync()
-	HanxMusic.Paused = false
-	HanxMusic.CurrentId = tr.Id
+	HV.hanxMusicSync()
+	HV.HanxMusic.Paused = false
+	HV.HanxMusic.CurrentId = tr.Id
 	ns.SoundId = tr.Id
 	pos = math.max(0, tonumber(pos) or 0)
 	task.spawn(function()
 		local waited = 0
-		while ns.Parent and HanxMusic.Sound == ns and HanxMusic.Token == token and HanxMusic.Paused ~= true and waited < 5 do
+		while ns.Parent and HV.HanxMusic.Sound == ns and HV.HanxMusic.Token == token and HV.HanxMusic.Paused ~= true and waited < 5 do
 			if ns.IsLoaded == true then
 				if pos > 0 then pcall(function() ns.TimePosition = pos end) end
 				pcall(function() ns.Paused = false end)
@@ -5421,154 +5422,154 @@ local function hanxMusicRebuildAt(pos)
 			task.wait(0.02)
 			waited = waited + 0.02
 		end
-		hanxMusicNotify()
+		HV.hanxMusicNotify()
 	end)
 end
 
 -- Pause: simpan detik terakhir, lalu hentikan suara total (bukan cuma Pause).
 -- Dengan begitu tidak ada state suara yang bisa nyangkut.
-local function hanxMusicPause()
-	local s = HanxMusic.Sound
-	local pos = tonumber(HanxMusic.PausedPos) or 0
+function HV.hanxMusicPause()
+	local s = HV.HanxMusic.Sound
+	local pos = tonumber(HV.HanxMusic.PausedPos) or 0
 	if s and s.Parent then
 		local tp = tonumber(s.TimePosition) or 0
 		if tp > 0 then pos = tp end
 	end
-	HanxMusic.PausedPos = math.max(0, pos)
-	HanxMusic.Paused = true
-	HanxMusic.Token = (HanxMusic.Token or 0) + 1
+	HV.HanxMusic.PausedPos = math.max(0, pos)
+	HV.HanxMusic.Paused = true
+	HV.HanxMusic.Token = (HV.HanxMusic.Token or 0) + 1
 	if s and s.Parent then
 		pcall(function() s:Stop() end)
 	end
-	return HanxMusic.PausedPos
+	return HV.HanxMusic.PausedPos
 end
 
 -- Lanjutkan dari detik terakhir: selalu buat ulang Sound di posisi itu.
-local function hanxMusicResume(s)
-	local pos = tonumber(HanxMusic.PausedPos) or 0
+function HV.hanxMusicResume(s)
+	local pos = tonumber(HV.HanxMusic.PausedPos) or 0
 	if pos <= 0 and s and s.Parent then
 		local tp = tonumber(s.TimePosition) or 0
 		if tp > 0 then pos = tp end
 	end
-	HanxMusic.Paused = false
-	hanxMusicRebuildAt(pos)
+	HV.HanxMusic.Paused = false
+	HV.hanxMusicRebuildAt(pos)
 	return true
 end
 
 -- Play: lanjut kalau sedang dijeda, atau mulai dari awal.
-local function hanxMusicPlay(reset)
-	if not FeatureState.MusicEnabled then return end
-	local tr = hanxMusicAt(hanxMusicIndex())
+function HV.hanxMusicPlay(reset)
+	if not HV.FeatureState.MusicEnabled then return end
+	local tr = HV.hanxMusicAt(HV.hanxMusicIndex())
 	if not tr then return end
-	if HanxMusic.Paused == true then
-		hanxMusicResume(HanxMusic.Sound)
+	if HV.HanxMusic.Paused == true then
+		HV.hanxMusicResume(HV.HanxMusic.Sound)
 		return
 	end
-	local s = HanxMusic.Sound
-	if s and s.Parent and (s.SoundId == tr.Id or HanxMusic.CurrentId == tr.Id) and s.IsPlaying == true and s.IsPaused ~= true then
+	local s = HV.HanxMusic.Sound
+	if s and s.Parent and (s.SoundId == tr.Id or HV.HanxMusic.CurrentId == tr.Id) and s.IsPlaying == true and s.IsPaused ~= true then
 		return
 	end
-	hanxMusicRebuildAt(0)
+	HV.hanxMusicRebuildAt(0)
 end
 
-Callbacks["Misc / Music"] = function(v)
-	FeatureState.MusicEnabled = (v == true)
-	if FeatureState.MusicEnabled then
-		hanxMusicPlay(false)
+HV.Callbacks["Misc / Music"] = function(v)
+	HV.FeatureState.MusicEnabled = (v == true)
+	if HV.FeatureState.MusicEnabled then
+		HV.hanxMusicPlay(false)
 	else
-		hanxMusicDestroy()
+		HV.hanxMusicDestroy()
 	end
-	hanxMusicNotify()
+	HV.hanxMusicNotify()
 end
-Callbacks["Misc / MusicToggle"] = function(v)
+HV.Callbacks["Misc / MusicToggle"] = function(v)
 	if v ~= true then return end
-	if FeatureState.MusicEnabled ~= true then
-		FeatureState.MusicEnabled = true
-		HanxMusic.Paused = false
-		HanxMusic.PausedPos = 0
-		hanxMusicPlay(false)
-		hanxMusicNotify()
+	if HV.FeatureState.MusicEnabled ~= true then
+		HV.FeatureState.MusicEnabled = true
+		HV.HanxMusic.Paused = false
+		HV.HanxMusic.PausedPos = 0
+		HV.hanxMusicPlay(false)
+		HV.hanxMusicNotify()
 		return
 	end
-	if HanxMusic.Paused == true then
+	if HV.HanxMusic.Paused == true then
 		-- tombol Play: lanjut dari detik terakhir
-		hanxMusicResume(HanxMusic.Sound)
+		HV.hanxMusicResume(HV.HanxMusic.Sound)
 	else
 		-- tombol Pause (atau Play saat suara belum ada)
-		local s = HanxMusic.Sound
+		local s = HV.HanxMusic.Sound
 		if s and s.Parent then
-			hanxMusicPause()
+			HV.hanxMusicPause()
 		else
-			HanxMusic.PausedPos = 0
-			hanxMusicRebuildAt(0)
+			HV.HanxMusic.PausedPos = 0
+			HV.hanxMusicRebuildAt(0)
 		end
 	end
-	hanxMusicNotify()
+	HV.hanxMusicNotify()
 end
-Callbacks["Misc / MusicVolume"] = function(v)
-	FeatureState.MusicVolume = safeClamp(tonumber(v) or 60, 0, 100)
-	hanxMusicSync()
-	hanxMusicNotify()
+HV.Callbacks["Misc / MusicVolume"] = function(v)
+	HV.FeatureState.MusicVolume = HV.safeClamp(tonumber(v) or 60, 0, 100)
+	HV.hanxMusicSync()
+	HV.hanxMusicNotify()
 end
-Callbacks["Misc / MusicAutoPlay"] = function(v)
-	FeatureState.MusicAutoPlay = (v == true)
-	hanxMusicNotify()
+HV.Callbacks["Misc / MusicAutoPlay"] = function(v)
+	HV.FeatureState.MusicAutoPlay = (v == true)
+	HV.hanxMusicNotify()
 end
-Callbacks["Misc / MusicAutoReplay"] = function(v)
-	FeatureState.MusicAutoReplay = (v == true)
-	hanxMusicSync()
-	hanxMusicNotify()
+HV.Callbacks["Misc / MusicAutoReplay"] = function(v)
+	HV.FeatureState.MusicAutoReplay = (v == true)
+	HV.hanxMusicSync()
+	HV.hanxMusicNotify()
 end
-Callbacks["Misc / MusicAutoNext"] = function(v)
-	FeatureState.MusicAutoNext = (v == true)
-	hanxMusicNotify()
+HV.Callbacks["Misc / MusicAutoNext"] = function(v)
+	HV.FeatureState.MusicAutoNext = (v == true)
+	HV.hanxMusicNotify()
 end
-Callbacks["Misc / MusicTrack"] = function(v)
-	local n = math.max(1, #hanxMusicList())
-	local idx = safeClamp(math.floor((tonumber(v) or 1) + 0.5), 1, n)
-	FeatureState.MusicTrack = idx
-	if FeatureState.MusicEnabled then
-		HanxMusic.Paused = false
-		HanxMusic.PausedPos = 0
-		hanxMusicRebuildAt(0)
+HV.Callbacks["Misc / MusicTrack"] = function(v)
+	local n = math.max(1, #HV.hanxMusicList())
+	local idx = HV.safeClamp(math.floor((tonumber(v) or 1) + 0.5), 1, n)
+	HV.FeatureState.MusicTrack = idx
+	if HV.FeatureState.MusicEnabled then
+		HV.HanxMusic.Paused = false
+		HV.HanxMusic.PausedPos = 0
+		HV.hanxMusicRebuildAt(0)
 	end
-	hanxMusicNotify()
+	HV.hanxMusicNotify()
 end
-Callbacks["Misc / MusicStyle"] = function(v)
-	FeatureState.MusicStyle = (v == "Neon") and "Neon" or "Modern"
-	hanxMusicNotify()
+HV.Callbacks["Misc / MusicStyle"] = function(v)
+	HV.FeatureState.MusicStyle = (v == "Neon") and "Neon" or "Modern"
+	HV.hanxMusicNotify()
 end
-Callbacks["Misc / MusicCustom"] = function(v)
+HV.Callbacks["Misc / MusicCustom"] = function(v)
 	if type(v) ~= "table" then return end
 	local clean = {}
 	for _, t in ipairs(v) do
 		if type(t) == "table" and type(t.Id) == "string" and t.Id ~= "" then
-			local nm = safeToString(t.Name, "Lagu")
+			local nm = HV.safeToString(t.Name, "Lagu")
 			clean[#clean + 1] = { Name = string.sub(nm, 1, 40), Id = t.Id }
 		end
 	end
-	FeatureState.MusicCustom = clean
-	local n = math.max(1, #hanxMusicList())
-	local idx = safeClamp(math.floor((tonumber(FeatureState.MusicTrack) or 1) + 0.5), 1, n)
-	if idx ~= FeatureState.MusicTrack then
+	HV.FeatureState.MusicCustom = clean
+	local n = math.max(1, #HV.hanxMusicList())
+	local idx = HV.safeClamp(math.floor((tonumber(HV.FeatureState.MusicTrack) or 1) + 0.5), 1, n)
+	if idx ~= HV.FeatureState.MusicTrack then
 		invokeCallback("Misc / MusicTrack", idx)
 	end
-	hanxMusicNotify()
+	HV.hanxMusicNotify()
 end
-local function hanxMusicStep(dir)
-	local n = hanxMusicCount()
-	local nextIdx = ((hanxMusicIndex() - 1 + dir) % n) + 1
+function HV.hanxMusicStep(dir)
+	local n = HV.hanxMusicCount()
+	local nextIdx = ((HV.hanxMusicIndex() - 1 + dir) % n) + 1
 	invokeCallback("Misc / MusicTrack", nextIdx)
 end
-Callbacks["Misc / MusicNext"] = function(v)
-	if v == true then hanxMusicStep(1) end
+HV.Callbacks["Misc / MusicNext"] = function(v)
+	if v == true then HV.hanxMusicStep(1) end
 end
-Callbacks["Misc / MusicPrev"] = function(v)
-	if v == true then hanxMusicStep(-1) end
+HV.Callbacks["Misc / MusicPrev"] = function(v)
+	if v == true then HV.hanxMusicStep(-1) end
 end
-table.insert(TOFCleanupHooks, function()
-	FeatureState.MusicEnabled = false
-	pcall(hanxMusicDestroy)
+table.insert(HV.TOFCleanupHooks, function()
+	HV.FeatureState.MusicEnabled = false
+	pcall(HV.hanxMusicDestroy)
 end)
 end
 -- ===== TRENDING MUSIC (isolated module) =====
@@ -5576,11 +5577,11 @@ end
 -- Metadata trending & preview resmi dari Deezer public API (tanpa auth, tanpa scraping).
 -- YouTube trending hanya lewat official YouTube Data API v3 bila API key disediakan.
 -- TikTok tidak punya API trending publik resmi: tidak ada data palsu / scraping.
-local HanxTrendingMusic = (function()
+HV.HanxTrendingMusic = (function()
 	local M = {}
 
 	local ACCENT = Color3.fromRGB(186, 156, 130)
-	local MUSIC_FOLDER = VIP_FOLDER_NAME
+	local MUSIC_FOLDER = HV.VIP_FOLDER_NAME
 	local CHART_TTL = 600
 	local SEARCH_TTL = 300
 	local MAX_PLAYLIST = 100
@@ -5623,7 +5624,7 @@ local HanxTrendingMusic = (function()
 	-- ===== UTIL =====
 	local function fileIO()
 		local ok = false
-		pcall(function() ok = hasVipFileIO() and ensureVipFolder() end)
+		pcall(function() ok = HV.hasVipFileIO() and HV.ensureVipFolder() end)
 		return ok
 	end
 
@@ -5672,7 +5673,7 @@ local HanxTrendingMusic = (function()
 
 	local function decodeJSON(body)
 		if type(body) ~= "string" or #body == 0 then return nil end
-		local ok, data = pcall(function() return HttpService:JSONDecode(body) end)
+		local ok, data = pcall(function() return HV.HttpService:JSONDecode(body) end)
 		if ok and type(data) == "table" then return data end
 		return nil
 	end
@@ -5732,18 +5733,18 @@ local HanxTrendingMusic = (function()
 
 	local function cleanTrack(t)
 		if type(t) ~= "table" then return nil end
-		local id = safeToString(t.Id, "")
-		local title = safeToString(t.Title, "")
+		local id = HV.safeToString(t.Id, "")
+		local title = HV.safeToString(t.Title, "")
 		if id == "" or title == "" then return nil end
 		local preview = httpsUrl(t.Preview, { "deezer.com", "dzcdn.net" })
 		return {
 			Id = string.sub(id, 1, 80),
 			Title = string.sub(title, 1, 160),
-			Artist = string.sub(safeToString(t.Artist, "Unknown artist"), 1, 120),
+			Artist = string.sub(HV.safeToString(t.Artist, "Unknown artist"), 1, 120),
 			Cover = httpsUrl(t.Cover, { "deezer.com", "dzcdn.net", "ytimg.com", "ggpht.com" }),
 			Preview = preview,
 			Duration = tonumber(t.Duration) or 30,
-			Source = string.sub(safeToString(t.Source, "Trending"), 1, 40),
+			Source = string.sub(HV.safeToString(t.Source, "Trending"), 1, 40),
 			Streamable = (t.Streamable == true and preview ~= nil),
 		}
 	end
@@ -5784,14 +5785,14 @@ local HanxTrendingMusic = (function()
 
 	local function writeJsonFile(path, data)
 		if not fileIO() then return false end
-		local ok = pcall(function() writefile(path, HttpService:JSONEncode(data)) end)
+		local ok = pcall(function() writefile(path, HV.HttpService:JSONEncode(data)) end)
 		return ok == true
 	end
 
 	local function loadState()
 		local data = readJsonFile(stateFile())
 		if type(data) ~= "table" then return end
-		state.volume = safeClamp(tonumber(data.volume) or 60, 0, 100)
+		state.volume = HV.safeClamp(tonumber(data.volume) or 60, 0, 100)
 		state.shuffle = data.shuffle == true
 		local rm = data.repeatMode
 		state.repeatMode = (rm == "all" or rm == "one") and rm or "off"
@@ -5858,8 +5859,8 @@ local HanxTrendingMusic = (function()
 			local okItem = type(item) == "table"
 			if okItem then
 				local id = item.id and tostring(item.id) or ""
-				local title = safeToString(item.title or item.title_short, "")
-				local artist = type(item.artist) == "table" and safeToString(item.artist.name, "") or ""
+				local title = HV.safeToString(item.title or item.title_short, "")
+				local artist = type(item.artist) == "table" and HV.safeToString(item.artist.name, "") or ""
 				local album = type(item.album) == "table" and item.album or {}
 				local cover = httpsUrl(album.cover_medium or album.cover_big or album.cover_small, { "deezer.com", "dzcdn.net" })
 				local preview = httpsUrl(item.preview, { "deezer.com", "dzcdn.net" })
@@ -5883,9 +5884,9 @@ local HanxTrendingMusic = (function()
 	end
 
 	local function youtubeKey()
-		local k = SharedEnv.HanxHub_TrendingYouTubeKey or SharedEnv.HANX_YOUTUBE_API_KEY
+		local k = HV.SharedEnv.HanxHub_TrendingYouTubeKey or HV.SharedEnv.HANX_YOUTUBE_API_KEY
 		if type(k) ~= "string" or k == "" then
-			local cfg = SharedEnv.HanxHub_TrendingConfig
+			local cfg = HV.SharedEnv.HanxHub_TrendingConfig
 			if type(cfg) == "table" and type(cfg.YouTubeApiKey) == "string" then k = cfg.YouTubeApiKey end
 		end
 		if type(k) == "string" and k ~= "" then return k end
@@ -5969,8 +5970,8 @@ local HanxTrendingMusic = (function()
 							or (type(thumbs.default) == "table" and thumbs.default.url)
 						out[#out + 1] = {
 							Id = "yt:" .. id,
-							Title = safeToString(sn.title, "YouTube video"),
-							Artist = safeToString(sn.channelTitle, "YouTube"),
+							Title = HV.safeToString(sn.title, "YouTube video"),
+							Artist = HV.safeToString(sn.channelTitle, "YouTube"),
 							Cover = httpsUrl(thumb, { "ytimg.com", "ggpht.com" }),
 							Preview = nil,
 							Duration = 0,
@@ -5993,7 +5994,7 @@ local HanxTrendingMusic = (function()
 	end
 
 	local function searchDeezer(rawQuery)
-		local query = string.match(safeToString(rawQuery, ""), "^%s*(.-)%s*$") or ""
+		local query = string.match(HV.safeToString(rawQuery, ""), "^%s*(.-)%s*$") or ""
 		if query == "" then
 			state.searchResults = {}
 			state.searchQuery = ""
@@ -6044,12 +6045,12 @@ local HanxTrendingMusic = (function()
 	-- ===== AUDIO PLAYER =====
 	local function pauseHanxMusic()
 		pcall(function()
-			local old = HanxMusic and HanxMusic.Sound
+			local old = HV.HanxMusic and HV.HanxMusic.Sound
 			if old and old.Parent and old.IsPlaying == true then
 				old:Pause()
 			end
-			if HanxMusic then HanxMusic.Paused = true end
-			if type(SharedEnv.HanxMusicRefresh) == "function" then SharedEnv.HanxMusicRefresh() end
+			if HV.HanxMusic then HV.HanxMusic.Paused = true end
+			if type(HV.SharedEnv.HanxMusicRefresh) == "function" then HV.SharedEnv.HanxMusicRefresh() end
 		end)
 	end
 
@@ -6219,7 +6220,7 @@ local HanxTrendingMusic = (function()
 			local ok = pcall(function()
 				s:Stop()
 				s.SoundId = asset
-				s.Volume = safeClamp(state.volume, 0, 100) / 100
+				s.Volume = HV.safeClamp(state.volume, 0, 100) / 100
 				s.Looped = (state.repeatMode == "one")
 				s.TimePosition = 0
 				s:Play()
@@ -6388,7 +6389,7 @@ local HanxTrendingMusic = (function()
 	end
 
 	local function setVolume(v)
-		state.volume = safeClamp(tonumber(v) or 60, 0, 100)
+		state.volume = HV.safeClamp(tonumber(v) or 60, 0, 100)
 		if sound and sound.Parent then
 			pcall(function() sound.Volume = state.volume / 100 end)
 		end
@@ -6405,7 +6406,7 @@ local HanxTrendingMusic = (function()
 		local len = getSoundLen(sound)
 		if len <= 0 then return end
 		pcall(function()
-			sound.TimePosition = safeClamp(tonumber(ratio) or 0, 0, 1) * len
+			sound.TimePosition = HV.safeClamp(tonumber(ratio) or 0, 0, 1) * len
 		end)
 	end
 
@@ -6447,13 +6448,13 @@ local HanxTrendingMusic = (function()
 
 	-- ===== UI HELPER =====
 	local function glyphLabel(parent, name, size, color)
-		return make("TextLabel", {
+		return HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.fromScale(0.5, 0.5),
 			Size = UDim2.fromOffset(size, size),
-			Text = glyphFor(name),
-			TextColor3 = color or WHITE,
+			Text = HV.glyphFor(name),
+			TextColor3 = color or HV.WHITE,
 			TextSize = math.max(8, math.floor(size * 0.78)),
 			Font = Enum.Font.GothamBold,
 			TextXAlignment = Enum.TextXAlignment.Center,
@@ -6462,9 +6463,9 @@ local HanxTrendingMusic = (function()
 	end
 
 	local function rowButton(parent, iconName, size, rightOffset, accent, onClick)
-		local b = make("TextButton", {
+		local b = HV.make("TextButton", {
 			AutoButtonColor = false,
-			BackgroundColor3 = accent and Color3.fromRGB(48, 42, 84) or Theme.Section,
+			BackgroundColor3 = accent and Color3.fromRGB(48, 42, 84) or HV.Theme.Section,
 			BackgroundTransparency = 0.08,
 			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(1, 0.5),
@@ -6473,24 +6474,24 @@ local HanxTrendingMusic = (function()
 			Text = "",
 		}, parent)
 		corner(b, math.floor(size * 0.3))
-		local bStroke = stroke(b, accent and ACCENT or Theme.Stroke, 1, accent and 0.35 or 0.5)
-		glyphLabel(b, iconName, math.floor(size * 0.58), WHITE)
-		local bScale = make("UIScale", { Scale = 1 }, b)
+		local bStroke = HV.stroke(b, accent and ACCENT or HV.Theme.Stroke, 1, accent and 0.35 or 0.5)
+		glyphLabel(b, iconName, math.floor(size * 0.58), HV.WHITE)
+		local bScale = HV.make("UIScale", { Scale = 1 }, b)
 		b.MouseEnter:Connect(function()
-			pcall(function() tween(bStroke, { Transparency = 0.1 }, 0.14) end)
+			pcall(function() HV.tween(bStroke, { Transparency = 0.1 }, 0.14) end)
 		end)
 		b.MouseLeave:Connect(function()
-			pcall(function() tween(bStroke, { Transparency = accent and 0.35 or 0.5 }, 0.18) end)
-			pcall(function() tween(bScale, { Scale = 1 }, 0.16) end)
+			pcall(function() HV.tween(bStroke, { Transparency = accent and 0.35 or 0.5 }, 0.18) end)
+			pcall(function() HV.tween(bScale, { Scale = 1 }, 0.16) end)
 		end)
 		b.InputBegan:Connect(function(inp)
 			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-				pcall(function() tween(bScale, { Scale = 0.9 }, 0.06) end)
+				pcall(function() HV.tween(bScale, { Scale = 0.9 }, 0.06) end)
 			end
 		end)
 		b.InputEnded:Connect(function(inp)
 			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-				pcall(function() tween(bScale, { Scale = 1 }, 0.16) end)
+				pcall(function() HV.tween(bScale, { Scale = 1 }, 0.16) end)
 			end
 		end)
 		b.MouseButton1Click:Connect(function()
@@ -6500,26 +6501,26 @@ local HanxTrendingMusic = (function()
 	end
 
 	local function iconButton(parent, iconName, size, accent, onClick)
-		local b = make("TextButton", {
+		local b = HV.make("TextButton", {
 			AutoButtonColor = false,
-			BackgroundColor3 = accent and Color3.fromRGB(48, 42, 84) or Theme.Control,
+			BackgroundColor3 = accent and Color3.fromRGB(48, 42, 84) or HV.Theme.Control,
 			BackgroundTransparency = accent and 0.02 or 0.18,
 			BorderSizePixel = 0,
 			Size = UDim2.fromOffset(size, size),
 			Text = "",
 		}, parent)
 		corner(b, math.floor(size * 0.32))
-		local st = stroke(b, accent and ACCENT or Theme.Stroke, 1, accent and 0.25 or 0.45)
-		local icon = addIcon(b, iconName, math.floor(size * 0.42), WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-		local bScale = make("UIScale", { Scale = 1 }, b)
+		local st = HV.stroke(b, accent and ACCENT or HV.Theme.Stroke, 1, accent and 0.25 or 0.45)
+		local icon = HV.addIcon(b, iconName, math.floor(size * 0.42), HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		local bScale = HV.make("UIScale", { Scale = 1 }, b)
 		b.InputBegan:Connect(function(inp)
 			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-				pcall(function() tween(bScale, { Scale = 0.9 }, 0.06) end)
+				pcall(function() HV.tween(bScale, { Scale = 0.9 }, 0.06) end)
 			end
 		end)
 		b.InputEnded:Connect(function(inp)
 			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-				pcall(function() tween(bScale, { Scale = 1 }, 0.16) end)
+				pcall(function() HV.tween(bScale, { Scale = 1 }, 0.16) end)
 			end
 		end)
 		b.MouseButton1Click:Connect(function()
@@ -6530,23 +6531,23 @@ local HanxTrendingMusic = (function()
 
 	-- ===== BUILD: PLAYER =====
 	local function buildPlayerCard(sec)
-		local np = make("Frame", {
+		local np = HV.make("Frame", {
 			Name = "NowPlaying",
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, 74),
-			LayoutOrder = nextOrder(sec),
+			LayoutOrder = HV.nextOrder(sec),
 		}, sec)
-		local coverBox = make("Frame", {
+		local coverBox = HV.make("Frame", {
 			Name = "Cover",
-			BackgroundColor3 = Theme.Control,
+			BackgroundColor3 = HV.Theme.Control,
 			BackgroundTransparency = 0.08,
 			BorderSizePixel = 0,
 			Size = UDim2.fromOffset(72, 72),
 		}, np)
 		corner(coverBox, 14)
-		stroke(coverBox, Theme.StrokeSoft, 1, 0.35)
-		addIcon(coverBox, "music", 26, Theme.Muted, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-		local coverImg = make("ImageLabel", {
+		HV.stroke(coverBox, HV.Theme.StrokeSoft, 1, 0.35)
+		HV.addIcon(coverBox, "music", 26, HV.Theme.Muted, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		local coverImg = HV.make("ImageLabel", {
 			Name = "CoverImage",
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
@@ -6556,48 +6557,48 @@ local HanxTrendingMusic = (function()
 			Visible = false,
 		}, coverBox)
 		corner(coverImg, 14)
-		local npTitle = make("TextLabel", {
+		local npTitle = HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(84, 3),
 			Size = UDim2.new(1, -84, 0, 18),
 			Text = "No songs yet",
-			TextColor3 = WHITE,
-			TextSize = fsz(12),
+			TextColor3 = HV.WHITE,
+			TextSize = HV.fsz(12),
 			Font = Enum.Font.GothamBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		}, np)
-		local npArtist = make("TextLabel", {
+		local npArtist = HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(84, 24),
 			Size = UDim2.new(1, -84, 0, 16),
 			Text = "Pick a song from trending or search",
-			TextColor3 = Theme.Muted,
-			TextSize = fsz(10),
+			TextColor3 = HV.Theme.Muted,
+			TextSize = HV.fsz(10),
 			Font = Enum.Font.Gotham,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		}, np)
-		local npSource = make("TextLabel", {
+		local npSource = HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(84, 44),
 			Size = UDim2.new(1, -84, 0, 14),
 			Text = "",
 			TextColor3 = ACCENT,
-			TextSize = fsz(8.8),
+			TextSize = HV.fsz(8.8),
 			Font = Enum.Font.GothamSemibold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		}, np)
 
-		local progWrap = make("Frame", {
+		local progWrap = HV.make("Frame", {
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, 32),
-			LayoutOrder = nextOrder(sec),
+			LayoutOrder = HV.nextOrder(sec),
 		}, sec)
-		local progBar = make("TextButton", {
+		local progBar = HV.make("TextButton", {
 			AutoButtonColor = false,
-			BackgroundColor3 = Theme.Control,
+			BackgroundColor3 = HV.Theme.Control,
 			BackgroundTransparency = 0.02,
 			BorderSizePixel = 0,
 			Text = "",
@@ -6606,16 +6607,16 @@ local HanxTrendingMusic = (function()
 			Size = UDim2.new(1, 0, 0, 8),
 		}, progWrap)
 		corner(progBar, 99)
-		stroke(progBar, Theme.StrokeSoft, 1, 0.45)
-		local progFill = make("Frame", {
+		HV.stroke(progBar, HV.Theme.StrokeSoft, 1, 0.45)
+		local progFill = HV.make("Frame", {
 			BackgroundColor3 = ACCENT,
 			BackgroundTransparency = 0.05,
 			BorderSizePixel = 0,
 			Size = UDim2.new(0, 0, 1, 0),
 		}, progBar)
 		corner(progFill, 99)
-		local progKnob = make("Frame", {
-			BackgroundColor3 = WHITE,
+		local progKnob = HV.make("Frame", {
+			BackgroundColor3 = HV.WHITE,
 			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(0, 0, 0.5, 0),
@@ -6623,24 +6624,24 @@ local HanxTrendingMusic = (function()
 			ZIndex = 3,
 		}, progBar)
 		corner(progKnob, 99)
-		local curTime = make("TextLabel", {
+		local curTime = HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(0, 15),
 			Size = UDim2.fromOffset(40, 16),
 			Text = "0:00",
-			TextColor3 = Theme.Muted,
-			TextSize = fsz(8.8),
+			TextColor3 = HV.Theme.Muted,
+			TextSize = HV.fsz(8.8),
 			Font = Enum.Font.GothamSemibold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}, progWrap)
-		local durTime = make("TextLabel", {
+		local durTime = HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, 0, 0, 15),
 			Size = UDim2.fromOffset(40, 16),
 			Text = "-:--",
-			TextColor3 = Theme.Muted,
-			TextSize = fsz(8.8),
+			TextColor3 = HV.Theme.Muted,
+			TextSize = HV.fsz(8.8),
 			Font = Enum.Font.GothamSemibold,
 			TextXAlignment = Enum.TextXAlignment.Right,
 		}, progWrap)
@@ -6648,7 +6649,7 @@ local HanxTrendingMusic = (function()
 		local seeking = false
 		local function seekFromX(x)
 			if not (sound and sound.Parent) then return end
-			local ratio = safeClamp(((tonumber(x) or 0) - progBar.AbsolutePosition.X) / math.max(1, progBar.AbsoluteSize.X), 0, 1)
+			local ratio = HV.safeClamp(((tonumber(x) or 0) - progBar.AbsolutePosition.X) / math.max(1, progBar.AbsoluteSize.X), 0, 1)
 			seekToRatio(ratio)
 		end
 		progBar.InputBegan:Connect(function(input)
@@ -6673,12 +6674,12 @@ local HanxTrendingMusic = (function()
 			end
 		end)
 
-		local controls = make("Frame", {
+		local controls = HV.make("Frame", {
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, 44),
-			LayoutOrder = nextOrder(sec),
+			LayoutOrder = HV.nextOrder(sec),
 		}, sec)
-		make("UIListLayout", {
+		HV.make("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
 			HorizontalAlignment = Enum.HorizontalAlignment.Center,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
@@ -6696,15 +6697,15 @@ local HanxTrendingMusic = (function()
 		local repeatBtn, repeatStroke, repeatIcon = iconButton(controls, "repeat", 34, false, toggleRepeat)
 		repeatBtn.LayoutOrder = 5
 
-		local volRow = make("Frame", {
+		local volRow = HV.make("Frame", {
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, 24),
-			LayoutOrder = nextOrder(sec),
+			LayoutOrder = HV.nextOrder(sec),
 		}, sec)
-		addIcon(volRow, "volume-2", 14, Theme.Muted, UDim2.fromOffset(2, 5))
-		local volBar = make("TextButton", {
+		HV.addIcon(volRow, "volume-2", 14, HV.Theme.Muted, UDim2.fromOffset(2, 5))
+		local volBar = HV.make("TextButton", {
 			AutoButtonColor = false,
-			BackgroundColor3 = Theme.Control,
+			BackgroundColor3 = HV.Theme.Control,
 			BackgroundTransparency = 0.02,
 			BorderSizePixel = 0,
 			Text = "",
@@ -6713,16 +6714,16 @@ local HanxTrendingMusic = (function()
 			Size = UDim2.new(1, -64, 0, 8),
 		}, volRow)
 		corner(volBar, 99)
-		stroke(volBar, Theme.StrokeSoft, 1, 0.45)
-		local volFill = make("Frame", {
+		HV.stroke(volBar, HV.Theme.StrokeSoft, 1, 0.45)
+		local volFill = HV.make("Frame", {
 			BackgroundColor3 = ACCENT,
 			BackgroundTransparency = 0.05,
 			BorderSizePixel = 0,
 			Size = UDim2.new(0.6, 0, 1, 0),
 		}, volBar)
 		corner(volFill, 99)
-		local volKnob = make("Frame", {
-			BackgroundColor3 = WHITE,
+		local volKnob = HV.make("Frame", {
+			BackgroundColor3 = HV.WHITE,
 			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(0.5, 0.5),
 			Position = UDim2.new(0.6, 0, 0.5, 0),
@@ -6730,20 +6731,20 @@ local HanxTrendingMusic = (function()
 			ZIndex = 3,
 		}, volBar)
 		corner(volKnob, 99)
-		local volPct = make("TextLabel", {
+		local volPct = HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, 0, 0.5, 0),
 			Size = UDim2.fromOffset(36, 16),
 			Text = "60%",
-			TextColor3 = Theme.Muted,
-			TextSize = fsz(8.8),
+			TextColor3 = HV.Theme.Muted,
+			TextSize = HV.fsz(8.8),
 			Font = Enum.Font.GothamSemibold,
 			TextXAlignment = Enum.TextXAlignment.Right,
 		}, volRow)
 		local volDragging = false
 		local function volFromX(x)
-			local ratio = safeClamp(((tonumber(x) or 0) - volBar.AbsolutePosition.X) / math.max(1, volBar.AbsoluteSize.X), 0, 1)
+			local ratio = HV.safeClamp(((tonumber(x) or 0) - volBar.AbsolutePosition.X) / math.max(1, volBar.AbsoluteSize.X), 0, 1)
 			setVolume(ratio * 100)
 		end
 		volBar.InputBegan:Connect(function(input)
@@ -6768,18 +6769,18 @@ local HanxTrendingMusic = (function()
 			end
 		end)
 
-		local statusLabel = make("TextLabel", {
+		local statusLabel = HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Text = state.status,
-			TextColor3 = Theme.Muted,
-			TextSize = fsz(9.2),
+			TextColor3 = HV.Theme.Muted,
+			TextSize = HV.fsz(9.2),
 			Font = Enum.Font.Gotham,
 			TextWrapped = true,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Top,
-			LayoutOrder = nextOrder(sec),
+			LayoutOrder = HV.nextOrder(sec),
 		}, sec)
 
 		ui.coverImg = coverImg
@@ -6803,40 +6804,40 @@ local HanxTrendingMusic = (function()
 
 	-- ===== BUILD: SOURCES =====
 	local function buildSourceCard(sec)
-		local tabRow = make("Frame", {
+		local tabRow = HV.make("Frame", {
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, 30),
-			LayoutOrder = nextOrder(sec),
+			LayoutOrder = HV.nextOrder(sec),
 		}, sec)
-		make("UIListLayout", {
+		HV.make("UIListLayout", {
 			FillDirection = Enum.FillDirection.Horizontal,
 			VerticalAlignment = Enum.VerticalAlignment.Center,
 			Padding = UDim.new(0, 5),
 			SortOrder = Enum.SortOrder.LayoutOrder,
 		}, tabRow)
 		local function tabBtn(label, width, order)
-			local b = make("TextButton", {
+			local b = HV.make("TextButton", {
 				AutoButtonColor = false,
-				BackgroundColor3 = Theme.Control,
+				BackgroundColor3 = HV.Theme.Control,
 				BackgroundTransparency = 0.25,
 				BorderSizePixel = 0,
 				Size = UDim2.fromOffset(width, 28),
 				Text = label,
-				TextColor3 = WHITE,
-				TextSize = fsz(8.4),
+				TextColor3 = HV.WHITE,
+				TextSize = HV.fsz(8.4),
 				Font = Enum.Font.GothamBold,
 				LayoutOrder = order,
 			}, tabRow)
 			corner(b, 10)
-			stroke(b, Theme.Stroke, 1, 0.45)
+			HV.stroke(b, HV.Theme.Stroke, 1, 0.45)
 			return b
 		end
 		local tabTrend = tabBtn("TRENDING", 78, 1)
 		local tabYT = tabBtn("YOUTUBE", 72, 2)
 		local tabTT = tabBtn("TIKTOK", 64, 3)
-		local refreshBtn = make("TextButton", {
+		local refreshBtn = HV.make("TextButton", {
 			AutoButtonColor = false,
-			BackgroundColor3 = Theme.Control,
+			BackgroundColor3 = HV.Theme.Control,
 			BackgroundTransparency = 0.2,
 			BorderSizePixel = 0,
 			Size = UDim2.fromOffset(30, 28),
@@ -6844,8 +6845,8 @@ local HanxTrendingMusic = (function()
 			LayoutOrder = 4,
 		}, tabRow)
 		corner(refreshBtn, 10)
-		stroke(refreshBtn, Theme.Stroke, 1, 0.45)
-		glyphLabel(refreshBtn, "refresh-cw", 16, WHITE)
+		HV.stroke(refreshBtn, HV.Theme.Stroke, 1, 0.45)
+		glyphLabel(refreshBtn, "refresh-cw", 16, HV.WHITE)
 
 		tabTrend.MouseButton1Click:Connect(function()
 			pcall(function()
@@ -6883,40 +6884,40 @@ local HanxTrendingMusic = (function()
 			end)
 		end)
 
-		local notice = make("TextLabel", {
+		local notice = HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Text = "",
-			TextColor3 = Theme.Muted,
-			TextSize = fsz(9),
+			TextColor3 = HV.Theme.Muted,
+			TextSize = HV.fsz(9),
 			Font = Enum.Font.Gotham,
 			TextWrapped = true,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextYAlignment = Enum.TextYAlignment.Top,
-			LayoutOrder = nextOrder(sec),
+			LayoutOrder = HV.nextOrder(sec),
 		}, sec)
 
-		local list = make("ScrollingFrame", {
+		local list = HV.make("ScrollingFrame", {
 			Name = "TrackList",
-			BackgroundColor3 = Theme.Panel,
+			BackgroundColor3 = HV.Theme.Panel,
 			BackgroundTransparency = 0.35,
 			BorderSizePixel = 0,
 			Size = UDim2.new(1, 0, 0, 250),
 			CanvasSize = UDim2.new(0, 0, 0, 0),
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			ScrollBarThickness = 5,
-			ScrollBarImageColor3 = Theme.Stroke,
+			ScrollBarImageColor3 = HV.Theme.Stroke,
 			ScrollBarImageTransparency = 0.1,
 			VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
 			ScrollingDirection = Enum.ScrollingDirection.Y,
 			ClipsDescendants = true,
 			ElasticBehavior = Enum.ElasticBehavior.Never,
-			LayoutOrder = nextOrder(sec),
+			LayoutOrder = HV.nextOrder(sec),
 		}, sec)
 		corner(list, 14)
-		stroke(list, Theme.StrokeSoft, 1, 0.5)
-		pad(list, 6, 8, 6, 8)
+		HV.stroke(list, HV.Theme.StrokeSoft, 1, 0.5)
+		HV.pad(list, 6, 8, 6, 8)
 		listLayout(list, Enum.FillDirection.Vertical, 6)
 
 		ui.tabTrend = tabTrend
@@ -6928,30 +6929,30 @@ local HanxTrendingMusic = (function()
 
 	-- ===== BUILD: SEARCH =====
 	local function buildSearchCard(sec)
-		local searchRow = make("Frame", {
+		local searchRow = HV.make("Frame", {
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, 30),
-			LayoutOrder = nextOrder(sec),
+			LayoutOrder = HV.nextOrder(sec),
 		}, sec)
-		local box = make("TextBox", {
-			BackgroundColor3 = Theme.Control,
+		local box = HV.make("TextBox", {
+			BackgroundColor3 = HV.Theme.Control,
 			BackgroundTransparency = 0.05,
 			BorderSizePixel = 0,
 			ClearTextOnFocus = false,
 			PlaceholderText = "Search title / artist...",
-			PlaceholderColor3 = Theme.Muted,
+			PlaceholderColor3 = HV.Theme.Muted,
 			Text = "",
-			TextColor3 = WHITE,
-			TextSize = fsz(10),
+			TextColor3 = HV.WHITE,
+			TextSize = HV.fsz(10),
 			Font = Enum.Font.Gotham,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			Size = UDim2.new(1, -44, 1, 0),
 		}, searchRow)
 		corner(box, 10)
-		stroke(box, Theme.StrokeSoft, 1, 0.5)
-		pad(box, 30, 8, 0, 0)
-		addIcon(searchRow, "search", 13, Theme.Muted, UDim2.fromOffset(9, 8))
-		local searchBtn = make("TextButton", {
+		HV.stroke(box, HV.Theme.StrokeSoft, 1, 0.5)
+		HV.pad(box, 30, 8, 0, 0)
+		HV.addIcon(searchRow, "search", 13, HV.Theme.Muted, UDim2.fromOffset(9, 8))
+		local searchBtn = HV.make("TextButton", {
 			AutoButtonColor = false,
 			BackgroundColor3 = Color3.fromRGB(48, 42, 84),
 			BackgroundTransparency = 0.1,
@@ -6962,8 +6963,8 @@ local HanxTrendingMusic = (function()
 			Text = "",
 		}, searchRow)
 		corner(searchBtn, 10)
-		stroke(searchBtn, ACCENT, 1, 0.4)
-		addIcon(searchBtn, "search", 14, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		HV.stroke(searchBtn, ACCENT, 1, 0.4)
+		HV.addIcon(searchBtn, "search", 14, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		searchBtn.MouseButton1Click:Connect(function()
 			pcall(function() searchDeezer(box.Text) end)
 		end)
@@ -6973,39 +6974,39 @@ local HanxTrendingMusic = (function()
 			end
 		end)
 
-		make("TextLabel", {
+		HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
 			Text = "Search songs via Deezer (official 30s preview). Tracks without a preview are hidden.",
-			TextColor3 = Theme.Muted,
-			TextSize = fsz(9),
+			TextColor3 = HV.Theme.Muted,
+			TextSize = HV.fsz(9),
 			Font = Enum.Font.Gotham,
 			TextWrapped = true,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			LayoutOrder = nextOrder(sec),
+			LayoutOrder = HV.nextOrder(sec),
 		}, sec)
 
-		local list = make("ScrollingFrame", {
+		local list = HV.make("ScrollingFrame", {
 			Name = "SearchList",
-			BackgroundColor3 = Theme.Panel,
+			BackgroundColor3 = HV.Theme.Panel,
 			BackgroundTransparency = 0.35,
 			BorderSizePixel = 0,
 			Size = UDim2.new(1, 0, 0, 220),
 			CanvasSize = UDim2.new(0, 0, 0, 0),
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			ScrollBarThickness = 5,
-			ScrollBarImageColor3 = Theme.Stroke,
+			ScrollBarImageColor3 = HV.Theme.Stroke,
 			ScrollBarImageTransparency = 0.1,
 			VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
 			ScrollingDirection = Enum.ScrollingDirection.Y,
 			ClipsDescendants = true,
 			ElasticBehavior = Enum.ElasticBehavior.Never,
-			LayoutOrder = nextOrder(sec),
+			LayoutOrder = HV.nextOrder(sec),
 		}, sec)
 		corner(list, 14)
-		stroke(list, Theme.StrokeSoft, 1, 0.5)
-		pad(list, 6, 8, 6, 8)
+		HV.stroke(list, HV.Theme.StrokeSoft, 1, 0.5)
+		HV.pad(list, 6, 8, 6, 8)
 		listLayout(list, Enum.FillDirection.Vertical, 6)
 
 		ui.searchBox = box
@@ -7014,60 +7015,60 @@ local HanxTrendingMusic = (function()
 
 	-- ===== BUILD: PLAYLIST =====
 	local function buildPlaylistCard(sec)
-		local head = make("Frame", {
+		local head = HV.make("Frame", {
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, 24),
-			LayoutOrder = nextOrder(sec),
+			LayoutOrder = HV.nextOrder(sec),
 		}, sec)
-		local countLbl = make("TextLabel", {
+		local countLbl = HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(0, 0),
 			Size = UDim2.new(1, -64, 1, 0),
 			Text = "0 songs",
-			TextColor3 = Theme.Muted,
-			TextSize = fsz(9.2),
+			TextColor3 = HV.Theme.Muted,
+			TextSize = HV.fsz(9.2),
 			Font = Enum.Font.GothamSemibold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}, head)
-		local clearBtn = make("TextButton", {
+		local clearBtn = HV.make("TextButton", {
 			AutoButtonColor = false,
-			BackgroundColor3 = Theme.Control,
+			BackgroundColor3 = HV.Theme.Control,
 			BackgroundTransparency = 0.15,
 			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(1, 0.5),
 			Position = UDim2.new(1, 0, 0.5, 0),
 			Size = UDim2.fromOffset(58, 22),
 			Text = "CLEAR",
-			TextColor3 = WHITE,
-			TextSize = fsz(8.2),
+			TextColor3 = HV.WHITE,
+			TextSize = HV.fsz(8.2),
 			Font = Enum.Font.GothamBold,
 		}, head)
 		corner(clearBtn, 8)
-		stroke(clearBtn, Theme.Stroke, 1, 0.45)
+		HV.stroke(clearBtn, HV.Theme.Stroke, 1, 0.45)
 		clearBtn.MouseButton1Click:Connect(function()
 			pcall(clearPlaylist)
 		end)
 
-		local list = make("ScrollingFrame", {
+		local list = HV.make("ScrollingFrame", {
 			Name = "PlaylistList",
-			BackgroundColor3 = Theme.Panel,
+			BackgroundColor3 = HV.Theme.Panel,
 			BackgroundTransparency = 0.35,
 			BorderSizePixel = 0,
 			Size = UDim2.new(1, 0, 0, 180),
 			CanvasSize = UDim2.new(0, 0, 0, 0),
 			AutomaticCanvasSize = Enum.AutomaticSize.Y,
 			ScrollBarThickness = 5,
-			ScrollBarImageColor3 = Theme.Stroke,
+			ScrollBarImageColor3 = HV.Theme.Stroke,
 			ScrollBarImageTransparency = 0.1,
 			VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar,
 			ScrollingDirection = Enum.ScrollingDirection.Y,
 			ClipsDescendants = true,
 			ElasticBehavior = Enum.ElasticBehavior.Never,
-			LayoutOrder = nextOrder(sec),
+			LayoutOrder = HV.nextOrder(sec),
 		}, sec)
 		corner(list, 14)
-		stroke(list, Theme.StrokeSoft, 1, 0.5)
-		pad(list, 6, 8, 6, 8)
+		HV.stroke(list, HV.Theme.StrokeSoft, 1, 0.5)
+		HV.pad(list, 6, 8, 6, 8)
 		listLayout(list, Enum.FillDirection.Vertical, 6)
 
 		ui.playlistCount = countLbl
@@ -7087,13 +7088,13 @@ local HanxTrendingMusic = (function()
 			elseif mode == "playlist" then
 				msg = "Playlist kosong. Tambah lagu dengan tombol +."
 			end
-			make("TextLabel", {
+			HV.make("TextLabel", {
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, 0, 0, 0),
 				AutomaticSize = Enum.AutomaticSize.Y,
 				Text = msg,
-				TextColor3 = Theme.Muted,
-				TextSize = fsz(9.2),
+				TextColor3 = HV.Theme.Muted,
+				TextSize = HV.fsz(9.2),
 				Font = Enum.Font.Gotham,
 				TextWrapped = true,
 				TextXAlignment = Enum.TextXAlignment.Left,
@@ -7102,48 +7103,48 @@ local HanxTrendingMusic = (function()
 			return
 		end
 		for i, track in ipairs(list) do
-			local row = make("Frame", {
+			local row = HV.make("Frame", {
 				Name = "Track_" .. tostring(i),
-				BackgroundColor3 = Theme.Control,
+				BackgroundColor3 = HV.Theme.Control,
 				BackgroundTransparency = 0.1,
 				BorderSizePixel = 0,
 				Size = UDim2.new(1, 0, 0, 44),
 				LayoutOrder = i,
 			}, frame)
 			corner(row, 12)
-			local rowStroke = stroke(row, Theme.StrokeSoft, 1, 0.5)
+			local rowStroke = HV.stroke(row, HV.Theme.StrokeSoft, 1, 0.5)
 			local isCurTrack = state.current and state.current.Id == track.Id
-			local baseStrokeColor = isCurTrack and ACCENT or Theme.StrokeSoft
+			local baseStrokeColor = isCurTrack and ACCENT or HV.Theme.StrokeSoft
 			local baseStrokeTrans = isCurTrack and 0.15 or 0.5
 			if isCurTrack then
 				rowStroke.Color = ACCENT
 				rowStroke.Transparency = 0.15
 			end
 			row.MouseEnter:Connect(function()
-				pcall(function() tween(rowStroke, { Color = ACCENT, Transparency = 0.12 }, 0.14) end)
+				pcall(function() HV.tween(rowStroke, { Color = ACCENT, Transparency = 0.12 }, 0.14) end)
 			end)
 			row.MouseLeave:Connect(function()
-				pcall(function() tween(rowStroke, { Color = baseStrokeColor, Transparency = baseStrokeTrans }, 0.2) end)
+				pcall(function() HV.tween(rowStroke, { Color = baseStrokeColor, Transparency = baseStrokeTrans }, 0.2) end)
 			end)
-			make("TextLabel", {
+			HV.make("TextLabel", {
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(10, 5),
 				Size = UDim2.new(1, -86, 0, 16),
 				Text = tostring(i) .. ". " .. tostring(track.Title),
-				TextColor3 = WHITE,
-				TextSize = fsz(9.8),
+				TextColor3 = HV.WHITE,
+				TextSize = HV.fsz(9.8),
 				Font = Enum.Font.GothamBold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, row)
 			local subText = tostring(track.Artist) .. " • " .. tostring(track.Source) .. (track.Streamable and " • 30s preview" or " • metadata saja")
-			make("TextLabel", {
+			HV.make("TextLabel", {
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(10, 23),
 				Size = UDim2.new(1, -86, 0, 14),
 				Text = subText,
-				TextColor3 = track.Streamable and Theme.Muted or ACCENT,
-				TextSize = fsz(8.2),
+				TextColor3 = track.Streamable and HV.Theme.Muted or ACCENT,
+				TextSize = HV.fsz(8.2),
 				Font = Enum.Font.Gotham,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
@@ -7197,19 +7198,19 @@ local HanxTrendingMusic = (function()
 					ui.coverImg.Visible = false
 				end
 			end
-			setIconGlyph(ui.playIcon, state.playing and "pause" or "play", 20, WHITE)
+			HV.setIconGlyph(ui.playIcon, state.playing and "pause" or "play", 20, HV.WHITE)
 			if ui.shuffleStroke then
-				ui.shuffleStroke.Color = state.shuffle and ACCENT or Theme.Stroke
+				ui.shuffleStroke.Color = state.shuffle and ACCENT or HV.Theme.Stroke
 				ui.shuffleStroke.Transparency = state.shuffle and 0.15 or 0.45
 			end
 			if ui.repeatStroke then
-				ui.repeatStroke.Color = (state.repeatMode ~= "off") and ACCENT or Theme.Stroke
+				ui.repeatStroke.Color = (state.repeatMode ~= "off") and ACCENT or HV.Theme.Stroke
 				ui.repeatStroke.Transparency = (state.repeatMode ~= "off") and 0.15 or 0.45
 			end
 			local rIcon = state.repeatMode == "one" and "repeat-1" or "repeat"
 			if ui.repeatIconName ~= rIcon then
 				ui.repeatIconName = rIcon
-				setIconGlyph(ui.repeatIcon, rIcon, 15, WHITE)
+				HV.setIconGlyph(ui.repeatIcon, rIcon, 15, HV.WHITE)
 			end
 			if ui.volFill then ui.volFill.Size = UDim2.new(state.volume / 100, 0, 1, 0) end
 			if ui.volKnob then ui.volKnob.Position = UDim2.new(state.volume / 100, 0, 0.5, 0) end
@@ -7235,11 +7236,11 @@ local HanxTrendingMusic = (function()
 			for key, btn in pairs(tabs) do
 				if btn then
 					local active = (state.source == key)
-					btn.BackgroundColor3 = active and Theme.Hover or Theme.Control
+					btn.BackgroundColor3 = active and HV.Theme.Hover or HV.Theme.Control
 					btn.BackgroundTransparency = active and 0.02 or 0.25
 					local st = btn:FindFirstChildOfClass("UIStroke")
 					if st then
-						st.Color = active and ACCENT or Theme.Stroke
+						st.Color = active and ACCENT or HV.Theme.Stroke
 						st.Transparency = active and 0.2 or 0.45
 					end
 				end
@@ -7285,7 +7286,7 @@ local HanxTrendingMusic = (function()
 		if sound and sound.Parent and state.current then
 			pos = tonumber(sound.TimePosition) or 0
 		end
-		local ratio = len > 0 and safeClamp(pos / len, 0, 1) or 0
+		local ratio = len > 0 and HV.safeClamp(pos / len, 0, 1) or 0
 		ui.progFill.Size = UDim2.new(ratio, 0, 1, 0)
 		if ui.progKnob then ui.progKnob.Position = UDim2.new(ratio, 0, 0.5, 0) end
 		local ct = fmtTime(pos)
@@ -7297,12 +7298,12 @@ local HanxTrendingMusic = (function()
 	-- ===== HALAMAN =====
 	function M.BuildPage()
 		if destroyed then return end
-		local playerSec = sectionCard(GUIRefs.LeftColumn, "TRENDING PLAYER", ACCENT)
-		local sourceSec = sectionCard(GUIRefs.RightColumn, "TRENDING SOURCES", ACCENT)
-		local searchSec = sectionCard(GUIRefs.LeftColumn, "SEARCH SONGS", ACCENT)
-		local playlistSec = sectionCard(GUIRefs.RightColumn, "PLAYLIST", ACCENT)
-		addModuleRow({ playerSec }, { sourceSec })
-		addModuleRow({ searchSec }, { playlistSec })
+		local playerSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "TRENDING PLAYER", ACCENT)
+		local sourceSec = HV.sectionCard(HV.GUIRefs.RightColumn, "TRENDING SOURCES", ACCENT)
+		local searchSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "SEARCH SONGS", ACCENT)
+		local playlistSec = HV.sectionCard(HV.GUIRefs.RightColumn, "PLAYLIST", ACCENT)
+		HV.addModuleRow({ playerSec }, { sourceSec })
+		HV.addModuleRow({ searchSec }, { playlistSec })
 		ui = {
 			playerSection = playerSec,
 			sourceSection = sourceSec,
@@ -7329,7 +7330,7 @@ local HanxTrendingMusic = (function()
 		ui = {}
 	end
 
-	if hasVipFileIO() then pcall(loadState) end
+	if HV.hasVipFileIO() then pcall(loadState) end
 	initTikTok()
 
 	heartbeat = RunService.Heartbeat:Connect(function()
@@ -7348,7 +7349,7 @@ local HanxTrendingMusic = (function()
 				end
 			end
 			if state.playing and not state.loading then
-				local old = HanxMusic and HanxMusic.Sound
+				local old = HV.HanxMusic and HV.HanxMusic.Sound
 				if old and old.Parent and old.IsPlaying == true then
 					if sound and sound.Parent then pcall(function() sound:Stop() end) end
 					state.playing = false
@@ -7359,7 +7360,7 @@ local HanxTrendingMusic = (function()
 		end)
 	end)
 
-	table.insert(TOFCleanupHooks, function()
+	table.insert(HV.TOFCleanupHooks, function()
 		pcall(M.Destroy)
 	end)
 
@@ -7396,7 +7397,7 @@ HanxCamDBDV2 = (function()
 		return c and c:FindFirstChildOfClass("Humanoid")
 	end
 	local function num(key, def, lo, hi)
-		return safeClamp(tonumber(FeatureState[key]) or def, lo, hi)
+		return HV.safeClamp(tonumber(HV.FeatureState[key]) or def, lo, hi)
 	end
 
 	function API.initYaw()
@@ -7437,7 +7438,7 @@ HanxCamDBDV2 = (function()
 		local h = hum()
 		if h then h.AutoRotate = true end
 
-		API.chg = UserInputService.InputChanged:Connect(function(input)
+		API.chg = HV.UserInputService.InputChanged:Connect(function(input)
 			if not API.On then return end
 			local sens = num("CamDBDV2Sens", 0.55, 0.1, 2)
 			local pMin = num("CamDBDV2PitchMin", -0.55, -1.2, 0)
@@ -7451,15 +7452,15 @@ HanxCamDBDV2 = (function()
 				end
 				API.lastPos = p
 			elseif input.UserInputType == Enum.UserInputType.MouseMovement then
-				local locked = UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
-				if locked or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+				local locked = HV.UserInputService.MouseBehavior == Enum.MouseBehavior.LockCenter
+				if locked or HV.UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
 					API.yaw = API.yaw - input.Delta.X * 0.004 * sens * 2
 					API.pitch = math.clamp(API.pitch - input.Delta.Y * 0.004 * sens * 2, pMin, pMax)
 				end
 			end
 		end)
 
-		API.beg = UserInputService.InputBegan:Connect(function(input)
+		API.beg = HV.UserInputService.InputBegan:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.Touch then
 				local cc2 = cam()
 				if cc2 and cc2.ViewportSize.X * 0.22 < input.Position.X then
@@ -7469,7 +7470,7 @@ HanxCamDBDV2 = (function()
 			end
 		end)
 
-		API.endc = UserInputService.InputEnded:Connect(function(input)
+		API.endc = HV.UserInputService.InputEnded:Connect(function(input)
 			if input == API.lookInput then
 				API.lookInput = nil
 				API.lastPos = nil
@@ -7477,7 +7478,7 @@ HanxCamDBDV2 = (function()
 		end)
 
 		API.conn = RunService.RenderStepped:Connect(function(dt)
-			if unloaded or not API.On then return end
+			if HV.unloaded or not API.On then return end
 			local r = root()
 			local cc2 = cam()
 			if not (r and cc2) then return end
@@ -7516,259 +7517,259 @@ HanxCamDBDV2 = (function()
 			task.wait(0.6)
 			if API.On then API.start() end
 		end)
-		trackConn(API.charConn)
+		HV.trackConn(API.charConn)
 	end
 
-	table.insert(TOFCleanupHooks, function()
+	table.insert(HV.TOFCleanupHooks, function()
 		API.On = false
 		pcall(API.stop)
 	end)
 
-	SharedEnv.HanxCamDBDV2 = API
+	HV.SharedEnv.HanxCamDBDV2 = API
 	return API
 end)()
 
 do
-local camDBDState = { fov = nil, minZoom = nil, maxZoom = nil, mode = nil, lean = 0, lastYaw = nil, smoothFov = nil, smoothCF = nil, smoothPos = nil }
-Callbacks["Misc / CamDBDFov"] = function(v)
-	FeatureState.CamDBDFov = safeClamp(tonumber(v) or 75, 50, 100)
+HV.camDBDState = { fov = nil, minZoom = nil, maxZoom = nil, mode = nil, lean = 0, lastYaw = nil, smoothFov = nil, smoothCF = nil, smoothPos = nil }
+HV.Callbacks["Misc / CamDBDFov"] = function(v)
+	HV.FeatureState.CamDBDFov = HV.safeClamp(tonumber(v) or 75, 50, 100)
 end
-Callbacks["Misc / CamDBDZoom"] = function(v)
-	FeatureState.CamDBDZoom = safeClamp(tonumber(v) or 9, 4, 20)
+HV.Callbacks["Misc / CamDBDZoom"] = function(v)
+	HV.FeatureState.CamDBDZoom = HV.safeClamp(tonumber(v) or 9, 4, 20)
 end
-Callbacks["Misc / CamDBDSideOffset"] = function(v)
-	FeatureState.CamDBDSideOffset = safeClamp(tonumber(v) or 2.6, 0, 6)
+HV.Callbacks["Misc / CamDBDSideOffset"] = function(v)
+	HV.FeatureState.CamDBDSideOffset = HV.safeClamp(tonumber(v) or 2.6, 0, 6)
 end
-Callbacks["Misc / CamDBDHeight"] = function(v)
-	FeatureState.CamDBDHeight = safeClamp(tonumber(v) or 1.2, -2, 4)
+HV.Callbacks["Misc / CamDBDHeight"] = function(v)
+	HV.FeatureState.CamDBDHeight = HV.safeClamp(tonumber(v) or 1.2, -2, 4)
 end
-Callbacks["Misc / CamDBDSide"] = function(v)
-	FeatureState.CamDBDSide = (v == true) and 1 or -1
+HV.Callbacks["Misc / CamDBDSide"] = function(v)
+	HV.FeatureState.CamDBDSide = (v == true) and 1 or -1
 end
-Callbacks["Misc / CamDBDLean"] = function(v)
-	FeatureState.CamDBDLean = safeClamp(tonumber(v) or 0.35, 0, 1)
+HV.Callbacks["Misc / CamDBDLean"] = function(v)
+	HV.FeatureState.CamDBDLean = HV.safeClamp(tonumber(v) or 0.35, 0, 1)
 end
-Callbacks["Misc / CamDBDDelay"] = function(v)
-	FeatureState.CamDBDDelay = safeClamp(tonumber(v) or 20, 5, 60)
+HV.Callbacks["Misc / CamDBDDelay"] = function(v)
+	HV.FeatureState.CamDBDDelay = HV.safeClamp(tonumber(v) or 20, 5, 60)
 end
-Callbacks["Misc / CamDBDV2Distance"] = function(v)
-	FeatureState.CamDBDV2Distance = safeClamp(tonumber(v) or 13, 6, 20)
+HV.Callbacks["Misc / CamDBDV2Distance"] = function(v)
+	HV.FeatureState.CamDBDV2Distance = HV.safeClamp(tonumber(v) or 13, 6, 20)
 end
-Callbacks["Misc / CamDBDV2Height"] = function(v)
-	FeatureState.CamDBDV2Height = safeClamp(tonumber(v) or 4.2, 0, 8)
+HV.Callbacks["Misc / CamDBDV2Height"] = function(v)
+	HV.FeatureState.CamDBDV2Height = HV.safeClamp(tonumber(v) or 4.2, 0, 8)
 end
-Callbacks["Misc / CamDBDV2RunSmooth"] = function(v)
-	FeatureState.CamDBDV2RunSmooth = safeClamp(tonumber(v) or 0.1, 0.02, 0.6)
+HV.Callbacks["Misc / CamDBDV2RunSmooth"] = function(v)
+	HV.FeatureState.CamDBDV2RunSmooth = HV.safeClamp(tonumber(v) or 0.1, 0.02, 0.6)
 end
-Callbacks["Misc / CamDBDV2LookSmooth"] = function(v)
-	FeatureState.CamDBDV2LookSmooth = safeClamp(tonumber(v) or 0.28, 0.02, 0.9)
+HV.Callbacks["Misc / CamDBDV2LookSmooth"] = function(v)
+	HV.FeatureState.CamDBDV2LookSmooth = HV.safeClamp(tonumber(v) or 0.28, 0.02, 0.9)
 end
-Callbacks["Misc / CamDBDV2Sens"] = function(v)
-	FeatureState.CamDBDV2Sens = safeClamp(tonumber(v) or 0.55, 0.1, 2)
+HV.Callbacks["Misc / CamDBDV2Sens"] = function(v)
+	HV.FeatureState.CamDBDV2Sens = HV.safeClamp(tonumber(v) or 0.55, 0.1, 2)
 end
-Callbacks["Misc / CamDBDV2PitchMin"] = function(v)
-	FeatureState.CamDBDV2PitchMin = safeClamp(tonumber(v) or -0.55, -1.2, 0)
+HV.Callbacks["Misc / CamDBDV2PitchMin"] = function(v)
+	HV.FeatureState.CamDBDV2PitchMin = HV.safeClamp(tonumber(v) or -0.55, -1.2, 0)
 end
-Callbacks["Misc / CamDBDV2PitchMax"] = function(v)
-	FeatureState.CamDBDV2PitchMax = safeClamp(tonumber(v) or 0.45, 0, 1.2)
+HV.Callbacks["Misc / CamDBDV2PitchMax"] = function(v)
+	HV.FeatureState.CamDBDV2PitchMax = HV.safeClamp(tonumber(v) or 0.45, 0, 1.2)
 end
-Callbacks["Misc / CamDBDV2FOV"] = function(v)
-	FeatureState.CamDBDV2FOV = safeClamp(tonumber(v) or 70, 50, 100)
+HV.Callbacks["Misc / CamDBDV2FOV"] = function(v)
+	HV.FeatureState.CamDBDV2FOV = HV.safeClamp(tonumber(v) or 70, 50, 100)
 end
-Callbacks["Misc / CamDBDV2"] = function(v)
-	FeatureState.CamDBDV2 = (v == true)
-	if FeatureState.CamDBDV2 and FeatureState.CamDBD then
-		FeatureState.CamDBD = false
+HV.Callbacks["Misc / CamDBDV2"] = function(v)
+	HV.FeatureState.CamDBDV2 = (v == true)
+	if HV.FeatureState.CamDBDV2 and HV.FeatureState.CamDBD then
+		HV.FeatureState.CamDBD = false
 		invokeCallback("Misc / CamDBD", false)
 	end
-	local api = SharedEnv.HanxCamDBDV2
+	local api = HV.SharedEnv.HanxCamDBDV2
 	if type(api) == "table" and type(api.Set) == "function" then
-		api.Set(FeatureState.CamDBDV2 == true)
+		api.Set(HV.FeatureState.CamDBDV2 == true)
 	end
 end
 -- Kursor bebas dipaksa di render step paling akhir supaya tidak ditimpa script
 -- kamera game (game sering mengunci mouse ke tengah tiap frame).
-local FREECURSOR_BIND = "HanxFreeCursorForce"
-local function forceFreeCursor()
-	if unloaded or not FeatureState.CamDBDFreeCursor then return end
-	if UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then return end
+HV.FREECURSOR_BIND = "HanxFreeCursorForce"
+function HV.forceFreeCursor()
+	if HV.unloaded or not HV.FeatureState.CamDBDFreeCursor then return end
+	if HV.UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then return end
 	pcall(function()
-		if UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then
-			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		if HV.UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then
+			HV.UserInputService.MouseBehavior = Enum.MouseBehavior.Default
 		end
-		if not UserInputService.MouseIconEnabled then
-			UserInputService.MouseIconEnabled = true
+		if not HV.UserInputService.MouseIconEnabled then
+			HV.UserInputService.MouseIconEnabled = true
 		end
 		local okM, m = pcall(function() return LP:GetMouse() end)
 		if okM and m and m.Icon ~= "" then m.Icon = "" end
 	end)
 end
-Callbacks["Misc / CamDBDFreeCursor"] = function(v)
-	FeatureState.CamDBDFreeCursor = (v == true)
+HV.Callbacks["Misc / CamDBDFreeCursor"] = function(v)
+	HV.FeatureState.CamDBDFreeCursor = (v == true)
 	pcall(function()
-		if FeatureState.CamDBDFreeCursor then
-			RunService:BindToRenderStep(FREECURSOR_BIND, 3000, forceFreeCursor)
-			UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-			UserInputService.MouseIconEnabled = true
+		if HV.FeatureState.CamDBDFreeCursor then
+			RunService:BindToRenderStep(HV.FREECURSOR_BIND, 3000, HV.forceFreeCursor)
+			HV.UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+			HV.UserInputService.MouseIconEnabled = true
 		else
-			RunService:UnbindFromRenderStep(FREECURSOR_BIND)
+			RunService:UnbindFromRenderStep(HV.FREECURSOR_BIND)
 			-- Saat dimatikan, kursor harus hilang lagi dan kembali ke tengah layar.
-			UserInputService.MouseIconEnabled = false
-			UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+			HV.UserInputService.MouseIconEnabled = false
+			HV.UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 		end
 	end)
 end
 
-local function camDBDCapture()
+function HV.camDBDCapture()
 	local lp = LP
-	camDBDState.mode = lp.CameraMode
-	camDBDState.minZoom = lp.CameraMinZoomDistance
-	camDBDState.maxZoom = lp.CameraMaxZoomDistance
+	HV.camDBDState.mode = lp.CameraMode
+	HV.camDBDState.minZoom = lp.CameraMinZoomDistance
+	HV.camDBDState.maxZoom = lp.CameraMaxZoomDistance
 	local cam = workspace.CurrentCamera
-	camDBDState.fov = cam and cam.FieldOfView or 70
-	camDBDState.smoothFov = cam and cam.FieldOfView or 70
-	camDBDState.lean, camDBDState.lastYaw = 0, nil
-	camDBDState.smoothCF = nil
-	camDBDState.smoothPos = nil
-	camDBDState.extraYaw, camDBDState.extraPitch = 0, 0
-	camDBDState.lastSetCF, camDBDState.lastCleanCF = nil, nil
-	camDBDState.extraRot, camDBDState.prevBaseRot = nil, nil
-	camDBDState.smoothRot = nil
-	camDBDState.lastSetCF, camDBDState.lastBaseCF = nil, nil
+	HV.camDBDState.fov = cam and cam.FieldOfView or 70
+	HV.camDBDState.smoothFov = cam and cam.FieldOfView or 70
+	HV.camDBDState.lean, HV.camDBDState.lastYaw = 0, nil
+	HV.camDBDState.smoothCF = nil
+	HV.camDBDState.smoothPos = nil
+	HV.camDBDState.extraYaw, HV.camDBDState.extraPitch = 0, 0
+	HV.camDBDState.lastSetCF, HV.camDBDState.lastCleanCF = nil, nil
+	HV.camDBDState.extraRot, HV.camDBDState.prevBaseRot = nil, nil
+	HV.camDBDState.smoothRot = nil
+	HV.camDBDState.lastSetCF, HV.camDBDState.lastBaseCF = nil, nil
 end
-local function camDBDRestore()
+function HV.camDBDRestore()
 	pcall(function()
-		LP.CameraMode = camDBDState.mode or Enum.CameraMode.Classic
-		LP.CameraMinZoomDistance = camDBDState.minZoom or 0.5
-		LP.CameraMaxZoomDistance = camDBDState.maxZoom or 400
+		LP.CameraMode = HV.camDBDState.mode or Enum.CameraMode.Classic
+		LP.CameraMinZoomDistance = HV.camDBDState.minZoom or 0.5
+		LP.CameraMaxZoomDistance = HV.camDBDState.maxZoom or 400
 		local cam = workspace.CurrentCamera
-		if cam and camDBDState.fov then cam.FieldOfView = camDBDState.fov end
+		if cam and HV.camDBDState.fov then cam.FieldOfView = HV.camDBDState.fov end
 	end)
 end
-local CAMDBD_BIND = "HanxCamDBDFollow"
-local function camDBDStep(dt)
+HV.CAMDBD_BIND = "HanxCamDBDFollow"
+function HV.camDBDStep(dt)
 	-- [HEMAT FRAME / LUA PROTECT] kalau dua fitur mati, jangan sentuh UIS tiap frame.
-	if not FeatureState.CamDBDFreeCursor and not FeatureState.CamDBD then return end
-	if FeatureState.CamDBDFreeCursor then
+	if not HV.FeatureState.CamDBDFreeCursor and not HV.FeatureState.CamDBD then return end
+	if HV.FeatureState.CamDBDFreeCursor then
 		-- Jangan paksa saat tahan klik kanan (untuk putar kamera) agar tidak macet.
-		if not UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
-			if UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then UserInputService.MouseBehavior = Enum.MouseBehavior.Default end
-			if not UserInputService.MouseIconEnabled then UserInputService.MouseIconEnabled = true end
+		if not HV.UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2) then
+			if HV.UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default then HV.UserInputService.MouseBehavior = Enum.MouseBehavior.Default end
+			if not HV.UserInputService.MouseIconEnabled then HV.UserInputService.MouseIconEnabled = true end
 		end
 	end
-	if unloaded or not FeatureState.CamDBD then return end
+	if HV.unloaded or not HV.FeatureState.CamDBD then return end
 	local cam = workspace.CurrentCamera
 	local char = LP.Character
 	if not (cam and char) then return end
 	pcall(function()
 		LP.CameraMode = Enum.CameraMode.Classic
-		local z = safeClamp(tonumber(FeatureState.CamDBDZoom) or 9, 4, 20)
+		local z = HV.safeClamp(tonumber(HV.FeatureState.CamDBDZoom) or 9, 4, 20)
 		if LP.CameraMinZoomDistance ~= z then LP.CameraMinZoomDistance = z end
 		if LP.CameraMaxZoomDistance ~= z then LP.CameraMaxZoomDistance = z end
 		-- [FIX GETAR] Ambil kamera yang bersih. Kalau kamera game tidak sempat
 		-- menimpa CFrame kita frame lalu, pakai base terakhir supaya offset
 		-- tidak menumpuk tiap frame (ini penyebab kamera bergetar).
 		local baseCF = cam.CFrame
-		if camDBDState.lastSetCF and camDBDState.lastBaseCF
-			and (baseCF.Position - camDBDState.lastSetCF.Position).Magnitude < 0.05 then
-			baseCF = camDBDState.lastBaseCF
+		if HV.camDBDState.lastSetCF and HV.camDBDState.lastBaseCF
+			and (baseCF.Position - HV.camDBDState.lastSetCF.Position).Magnitude < 0.05 then
+			baseCF = HV.camDBDState.lastBaseCF
 		end
-		camDBDState.lastBaseCF = baseCF
+		HV.camDBDState.lastBaseCF = baseCF
 		-- Ikuti FOV kamera player asli dengan sedikit jeda (smooth) supaya tidak kaget.
 		local playerFov = cam.FieldOfView
-		if camDBDState.lastFovSet and math.abs(playerFov - camDBDState.lastFovSet) < 0.05 and camDBDState.playerFov then
-			playerFov = camDBDState.playerFov
+		if HV.camDBDState.lastFovSet and math.abs(playerFov - HV.camDBDState.lastFovSet) < 0.05 and HV.camDBDState.playerFov then
+			playerFov = HV.camDBDState.playerFov
 		end
-		camDBDState.playerFov = playerFov
-		if not camDBDState.smoothFov then camDBDState.smoothFov = playerFov end
-		local delayMul = safeClamp(tonumber(FeatureState.CamDBDDelay) or 20, 5, 60) / 10
+		HV.camDBDState.playerFov = playerFov
+		if not HV.camDBDState.smoothFov then HV.camDBDState.smoothFov = playerFov end
+		local delayMul = HV.safeClamp(tonumber(HV.FeatureState.CamDBDDelay) or 20, 5, 60) / 10
 		local stepDt = math.clamp(dt or 0.016, 0.001, 0.1)
 		local alpha = math.clamp(stepDt * delayMul, 0, 1)
-		camDBDState.smoothFov = camDBDState.smoothFov + (playerFov - camDBDState.smoothFov) * alpha
-		local fovNow = safeClamp(camDBDState.smoothFov, 30, 120)
+		HV.camDBDState.smoothFov = HV.camDBDState.smoothFov + (playerFov - HV.camDBDState.smoothFov) * alpha
+		local fovNow = HV.safeClamp(HV.camDBDState.smoothFov, 30, 120)
 		cam.FieldOfView = fovNow
-		camDBDState.lastFovSet = fovNow
+		HV.camDBDState.lastFovSet = fovNow
 		local lookVector = baseCF.LookVector
 		local yaw = math.atan2(lookVector.X, lookVector.Z)
-		if camDBDState.lastYaw then
-			local delta = yaw - camDBDState.lastYaw
+		if HV.camDBDState.lastYaw then
+			local delta = yaw - HV.camDBDState.lastYaw
 			if delta > math.pi then delta -= 2 * math.pi end
 			if delta < -math.pi then delta += 2 * math.pi end
 			-- [FIX GETAR] Redaman lean tidak tergantung FPS.
 			local decay = 1 - math.min(1, stepDt * 9)
 			local gain = delta * 6 * math.clamp(stepDt * 60, 0.25, 2)
-			camDBDState.lean = camDBDState.lean * decay + gain
+			HV.camDBDState.lean = HV.camDBDState.lean * decay + gain
 		end
-		camDBDState.lastYaw = yaw
+		HV.camDBDState.lastYaw = yaw
 		local rightVec = baseCF.RightVector
 		local upVec = baseCF.UpVector
-		local side = (FeatureState.CamDBDSide == 1) and 1 or -1
-		local offset = rightVec * (safeClamp(tonumber(FeatureState.CamDBDSideOffset) or 2.6, 0, 6) * side) + upVec * safeClamp(tonumber(FeatureState.CamDBDHeight) or 1.2, -2, 4)
-		local leanRoll = math.clamp(camDBDState.lean, -1, 1) * math.rad(safeClamp(tonumber(FeatureState.CamDBDLean) or 0.35, 0, 1) * 4 * side)
+		local side = (HV.FeatureState.CamDBDSide == 1) and 1 or -1
+		local offset = rightVec * (HV.safeClamp(tonumber(HV.FeatureState.CamDBDSideOffset) or 2.6, 0, 6) * side) + upVec * HV.safeClamp(tonumber(HV.FeatureState.CamDBDHeight) or 1.2, -2, 4)
+		local leanRoll = math.clamp(HV.camDBDState.lean, -1, 1) * math.rad(HV.safeClamp(tonumber(HV.FeatureState.CamDBDLean) or 0.35, 0, 1) * 4 * side)
 		-- Delay hanya untuk POSISI kamera (kamera menyusul pelan).
 		-- Arah pandang/geser layar tetap normal & mulus, tidak ikut delay.
 		local targetPos = baseCF.Position + offset
-		if not camDBDState.smoothPos then camDBDState.smoothPos = targetPos end
-		local delayVal = safeClamp(tonumber(FeatureState.CamDBDDelay) or 20, 5, 60)
+		if not HV.camDBDState.smoothPos then HV.camDBDState.smoothPos = targetPos end
+		local delayVal = HV.safeClamp(tonumber(HV.FeatureState.CamDBDDelay) or 20, 5, 60)
 		local smoothAlpha = 1 - math.exp(-stepDt * (delayVal / 4))
-		camDBDState.smoothPos = camDBDState.smoothPos:Lerp(targetPos, smoothAlpha)
+		HV.camDBDState.smoothPos = HV.camDBDState.smoothPos:Lerp(targetPos, smoothAlpha)
 		-- Arah/geser kamera pakai arah asli game apa adanya (normal, tidak ditahan/di-center-kan).
-		local finalCF = CFrame.new(camDBDState.smoothPos) * (baseCF - baseCF.Position) * CFrame.Angles(0, 0, leanRoll)
+		local finalCF = CFrame.new(HV.camDBDState.smoothPos) * (baseCF - baseCF.Position) * CFrame.Angles(0, 0, leanRoll)
 		cam.CFrame = finalCF
-		camDBDState.lastSetCF = finalCF
+		HV.camDBDState.lastSetCF = finalCF
 	end)
 end
-Callbacks["Misc / CamDBD"] = function(v)
-	FeatureState.CamDBD = (v == true)
-	if FeatureState.CamDBD and FeatureState.CamDBDV2 then
-		FeatureState.CamDBDV2 = false
+HV.Callbacks["Misc / CamDBD"] = function(v)
+	HV.FeatureState.CamDBD = (v == true)
+	if HV.FeatureState.CamDBD and HV.FeatureState.CamDBDV2 then
+		HV.FeatureState.CamDBDV2 = false
 		invokeCallback("Misc / CamDBDV2", false)
 	end
-	if not FeatureState.CamDBD then
-		camDBDState.smoothPos = nil
-		camDBDState.smoothCF = nil
-		camDBDState.extraYaw, camDBDState.extraPitch = 0, 0
-		camDBDState.lastSetCF, camDBDState.lastCleanCF = nil, nil
-		camDBDState.extraRot, camDBDState.prevBaseRot = nil, nil
-		camDBDState.smoothRot = nil
-		camDBDState.lastBaseCF = nil
-		pcall(function() RunService:UnbindFromRenderStep(CAMDBD_BIND) end)
-		camDBDRestore()
+	if not HV.FeatureState.CamDBD then
+		HV.camDBDState.smoothPos = nil
+		HV.camDBDState.smoothCF = nil
+		HV.camDBDState.extraYaw, HV.camDBDState.extraPitch = 0, 0
+		HV.camDBDState.lastSetCF, HV.camDBDState.lastCleanCF = nil, nil
+		HV.camDBDState.extraRot, HV.camDBDState.prevBaseRot = nil, nil
+		HV.camDBDState.smoothRot = nil
+		HV.camDBDState.lastBaseCF = nil
+		pcall(function() RunService:UnbindFromRenderStep(HV.CAMDBD_BIND) end)
+		HV.camDBDRestore()
 	else
-		camDBDCapture()
+		HV.camDBDCapture()
 		-- [FIX GETAR] Jalan SETELAH kamera game (priority Camera + 1)
 		-- supaya tidak saling timpa CFrame tiap frame.
-		pcall(function() RunService:BindToRenderStep(CAMDBD_BIND, Enum.RenderPriority.Camera.Value + 1, camDBDStep) end)
+		pcall(function() RunService:BindToRenderStep(HV.CAMDBD_BIND, Enum.RenderPriority.Camera.Value + 1, HV.camDBDStep) end)
 	end
 end
 
-table.insert(TOFCleanupHooks, function()
-	FeatureState.CamDBDFreeCursor = false
-	pcall(function() RunService:UnbindFromRenderStep(FREECURSOR_BIND) end)
-	pcall(function() RunService:UnbindFromRenderStep(CAMDBD_BIND) end)
-	camDBDState.lastSetCF, camDBDState.lastBaseCF = nil, nil
+table.insert(HV.TOFCleanupHooks, function()
+	HV.FeatureState.CamDBDFreeCursor = false
+	pcall(function() RunService:UnbindFromRenderStep(HV.FREECURSOR_BIND) end)
+	pcall(function() RunService:UnbindFromRenderStep(HV.CAMDBD_BIND) end)
+	HV.camDBDState.lastSetCF, HV.camDBDState.lastBaseCF = nil, nil
 	pcall(function()
-		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-		UserInputService.MouseIconEnabled = true
+		HV.UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+		HV.UserInputService.MouseIconEnabled = true
 	end)
 end)
 end
 
 -- ===== CAMERA ZOOM OUT (hanya jauhi kamera dari player) =====
 do
-local camZoomState = { savedMin = nil, savedMax = nil }
-Callbacks["Misc / CamZoomOutDistance"] = function(v)
-	FeatureState.CamZoomOutDistance = safeClamp(tonumber(v) or 80, 10, 500)
+HV.camZoomState = { savedMin = nil, savedMax = nil }
+HV.Callbacks["Misc / CamZoomOutDistance"] = function(v)
+	HV.FeatureState.CamZoomOutDistance = HV.safeClamp(tonumber(v) or 80, 10, 500)
 end
-Callbacks["Misc / CamZoomOut"] = function(v)
-	FeatureState.CamZoomOut = (v == true)
-	if FeatureState.CamZoomOut then
-		if FeatureState.CamDBD then invokeCallback("Misc / CamDBD", false) end
-		if FeatureState.CamDBDV2 then invokeCallback("Misc / CamDBDV2", false) end
+HV.Callbacks["Misc / CamZoomOut"] = function(v)
+	HV.FeatureState.CamZoomOut = (v == true)
+	if HV.FeatureState.CamZoomOut then
+		if HV.FeatureState.CamDBD then invokeCallback("Misc / CamDBD", false) end
+		if HV.FeatureState.CamDBDV2 then invokeCallback("Misc / CamDBDV2", false) end
 		pcall(function()
 			if LP then
-				if camZoomState.savedMin == nil then camZoomState.savedMin = LP.CameraMinZoomDistance end
-				if camZoomState.savedMax == nil then camZoomState.savedMax = LP.CameraMaxZoomDistance end
+				if HV.camZoomState.savedMin == nil then HV.camZoomState.savedMin = LP.CameraMinZoomDistance end
+				if HV.camZoomState.savedMax == nil then HV.camZoomState.savedMax = LP.CameraMaxZoomDistance end
 				LP.CameraMinZoomDistance = 0.5
 				LP.CameraMaxZoomDistance = 2000
 			end
@@ -7776,22 +7777,22 @@ Callbacks["Misc / CamZoomOut"] = function(v)
 	else
 		pcall(function()
 			if LP then
-				if camZoomState.savedMin ~= nil then LP.CameraMinZoomDistance = camZoomState.savedMin end
-				if camZoomState.savedMax ~= nil then LP.CameraMaxZoomDistance = camZoomState.savedMax end
+				if HV.camZoomState.savedMin ~= nil then LP.CameraMinZoomDistance = HV.camZoomState.savedMin end
+				if HV.camZoomState.savedMax ~= nil then LP.CameraMaxZoomDistance = HV.camZoomState.savedMax end
 			end
 		end)
-		camZoomState.savedMin, camZoomState.savedMax = nil, nil
+		HV.camZoomState.savedMin, HV.camZoomState.savedMax = nil, nil
 	end
 end
-trackConn(RunService.RenderStepped:Connect(function()
-	if unloaded or not FeatureState.CamZoomOut then return end
-	if FeatureState.CamDBD or FeatureState.CamDBDV2 then return end
+HV.trackConn(RunService.RenderStepped:Connect(function()
+	if HV.unloaded or not HV.FeatureState.CamZoomOut then return end
+	if HV.FeatureState.CamDBD or HV.FeatureState.CamDBDV2 then return end
 	local cam = workspace.CurrentCamera
 	local char = LP and LP.Character
 	if not (cam and char) then return end
 	local root = char:FindFirstChild("HumanoidRootPart")
 	if not root then return end
-	local dist = safeClamp(tonumber(FeatureState.CamZoomOutDistance) or 80, 10, 500)
+	local dist = HV.safeClamp(tonumber(HV.FeatureState.CamZoomOutDistance) or 80, 10, 500)
 	local look = cam.CFrame.LookVector
 	local focusPos = root.Position + Vector3.new(0, 1.6, 0)
 	pcall(function()
@@ -7802,46 +7803,46 @@ trackConn(RunService.RenderStepped:Connect(function()
 		cam.CFrame = CFrame.new(focusPos - look * dist, focusPos)
 	end)
 end))
-table.insert(TOFCleanupHooks, function()
-	FeatureState.CamZoomOut = false
+table.insert(HV.TOFCleanupHooks, function()
+	HV.FeatureState.CamZoomOut = false
 end)
 end
 ;(function()
-local hdSavedLevel = nil
-Callbacks["Misc / HDMode"] = function(v)
-	FeatureState.HDMode = (v == true) and isVipUnlocked()
-	if FeatureState.HDMode then
+HV.hdSavedLevel = nil
+HV.Callbacks["Misc / HDMode"] = function(v)
+	HV.FeatureState.HDMode = (v == true) and HV.isVipUnlocked()
+	if HV.FeatureState.HDMode then
 		antiLagOff()
-		if FeatureState.BoostFPS then invokeCallback("Misc / BoostFPS", false) end
-		if hdSavedLevel == nil then
+		if HV.FeatureState.BoostFPS then invokeCallback("Misc / BoostFPS", false) end
+		if HV.hdSavedLevel == nil then
 			pcall(function()
 				local s = settings()
-				if s and s.Rendering then hdSavedLevel = s.Rendering.QualityLevel end
+				if s and s.Rendering then HV.hdSavedLevel = s.Rendering.QualityLevel end
 			end)
 		end
 		setGraphicsQuality(Enum.QualityLevel.Level10)
 	else
 		-- Saat HD Mode mati, kembalikan kualitas grafis seperti sebelumnya (bukan maksimal).
-		if hdSavedLevel ~= nil then
+		if HV.hdSavedLevel ~= nil then
 			pcall(function()
 				local s = settings()
-				if s and s.Rendering then s.Rendering.QualityLevel = hdSavedLevel end
+				if s and s.Rendering then s.Rendering.QualityLevel = HV.hdSavedLevel end
 			end)
-			hdSavedLevel = nil
+			HV.hdSavedLevel = nil
 		end
 	end
 end
 end)()
 
-table.insert(TOFCleanupHooks, function() antiLagOff() if fullbrightOff then fullbrightOff() end pcall(function() if type(Callbacks["Misc / PingBooster"]) == "function" then Callbacks["Misc / PingBooster"](false) end end) end)
+table.insert(HV.TOFCleanupHooks, function() antiLagOff() if fullbrightOff then fullbrightOff() end pcall(function() if type(HV.Callbacks["Misc / PingBooster"]) == "function" then HV.Callbacks["Misc / PingBooster"](false) end end) end)
 ;(function()
 -- ===== SKIP LOADING (VIP) =====
-FeatureState.SkipLoading = false
-local skipHidden = {}
-local skipBtnAt = {}
-local skipScripts = {}
-local function skipRestoreLoading()
-	for inst, data in pairs(skipHidden) do
+HV.FeatureState.SkipLoading = false
+HV.skipHidden = {}
+HV.skipBtnAt = {}
+HV.skipScripts = {}
+function HV.skipRestoreLoading()
+	for inst, data in pairs(HV.skipHidden) do
 		pcall(function()
 			if inst and inst.Parent then
 				inst.Visible = data.visible
@@ -7849,26 +7850,26 @@ local function skipRestoreLoading()
 			end
 		end)
 	end
-	table.clear(skipHidden)
-	for inst, wasEnabled in pairs(skipScripts) do
+	table.clear(HV.skipHidden)
+	for inst, wasEnabled in pairs(HV.skipScripts) do
 		pcall(function()
 			if inst and inst.Parent then inst.Enabled = wasEnabled end
 		end)
 	end
-	table.clear(skipScripts)
+	table.clear(HV.skipScripts)
 end
 
 -- Script intro / cutscene dimatikan sementara saat skip aktif.
-local function skipDisableIntroScripts()
+function HV.skipDisableIntroScripts()
 	for _, root in ipairs({ LP:FindFirstChild("PlayerScripts"), LP:FindFirstChild("PlayerGui") }) do
 		if root then
 			pcall(function()
 				for _, d in ipairs(root:GetDescendants()) do
-					if d:IsA("LocalScript") and not skipScripts[d] then
+					if d:IsA("LocalScript") and not HV.skipScripts[d] then
 						local n = string.lower(tostring(d.Name))
 						if string.find(n, "intro", 1, true) or string.find(n, "cutscene", 1, true)
 							or string.find(n, "cinematic", 1, true) or string.find(n, "splash", 1, true) then
-							skipScripts[d] = d.Enabled
+							HV.skipScripts[d] = d.Enabled
 							d.Enabled = false
 						end
 					end
@@ -7879,45 +7880,45 @@ local function skipDisableIntroScripts()
 end
 
 -- Kamera dipegang hub tiap frame, jadi animasi kamera intro tidak bisa jalan.
-local skipCamBound = false
-local skipSpawnedAt = nil
-local skipBindName = "HanxSkipCamera"
-local skipTransUntil = 0
-local skipLastPos = nil
-local skipHadChar = false
+HV.skipCamBound = false
+HV.skipSpawnedAt = nil
+HV.skipBindName = "HanxSkipCamera"
+HV.skipTransUntil = 0
+HV.skipLastPos = nil
+HV.skipHadChar = false
 
-local function skipCameraStep()
-	if unloaded or not FeatureState.SkipLoading then return end
+function HV.skipCameraStep()
+	if HV.unloaded or not HV.FeatureState.SkipLoading then return end
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	local char = LP.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
 	local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head"))
 	if not hum then
-		skipSpawnedAt = nil
-		skipLastPos = nil
-		skipHadChar = false
+		HV.skipSpawnedAt = nil
+		HV.skipLastPos = nil
+		HV.skipHadChar = false
 		return
 	end
 	local now = os.clock()
-	if not skipSpawnedAt then skipSpawnedAt = now end
+	if not HV.skipSpawnedAt then HV.skipSpawnedAt = now end
 	-- Karakter baru spawn -> anggap sedang transisi masuk map.
-	if not skipHadChar then
-		skipHadChar = true
-		skipTransUntil = now + 8
+	if not HV.skipHadChar then
+		HV.skipHadChar = true
+		HV.skipTransUntil = now + 8
 	end
 	if root then
 		local pos = root.Position
 		-- Teleport jauh (lobby -> map / antar map) = animasi transisi mulai lagi.
-		if skipLastPos and (pos - skipLastPos).Magnitude > 60 then
-			skipSpawnedAt = now
-			skipTransUntil = now + 8
-			pcall(skipDisableIntroScripts)
+		if HV.skipLastPos and (pos - HV.skipLastPos).Magnitude > 60 then
+			HV.skipSpawnedAt = now
+			HV.skipTransUntil = now + 8
+			pcall(HV.skipDisableIntroScripts)
 		end
-		skipLastPos = pos
+		HV.skipLastPos = pos
 	end
 	-- 8 detik pertama setelah spawn/teleport, kamera dipegang penuh supaya animasi kamera game tidak jalan.
-	if root and (now - skipSpawnedAt) < 8 then
+	if root and (now - HV.skipSpawnedAt) < 8 then
 		cam.CameraType = Enum.CameraType.Scriptable
 		local look = root.Position + Vector3.new(0, 1.2, 0)
 		local dir = root.CFrame.LookVector
@@ -7928,38 +7929,38 @@ local function skipCameraStep()
 	if cam.CameraType ~= Enum.CameraType.Custom then cam.CameraType = Enum.CameraType.Custom end
 end
 
-local function setSkipCamera(on)
+function HV.setSkipCamera(on)
 	if on then
-		if skipCamBound then return end
-		skipCamBound = true
-		skipSpawnedAt = nil
-		pcall(function() RunService:UnbindFromRenderStep(skipBindName) end)
+		if HV.skipCamBound then return end
+		HV.skipCamBound = true
+		HV.skipSpawnedAt = nil
+		pcall(function() RunService:UnbindFromRenderStep(HV.skipBindName) end)
 		pcall(function()
-			RunService:BindToRenderStep(skipBindName, Enum.RenderPriority.Camera.Value + 20, skipCameraStep)
+			RunService:BindToRenderStep(HV.skipBindName, Enum.RenderPriority.Camera.Value + 20, HV.skipCameraStep)
 		end)
-	elseif skipCamBound then
-		skipCamBound = false
-		skipSpawnedAt = nil
-		pcall(function() RunService:UnbindFromRenderStep(skipBindName) end)
+	elseif HV.skipCamBound then
+		HV.skipCamBound = false
+		HV.skipSpawnedAt = nil
+		pcall(function() RunService:UnbindFromRenderStep(HV.skipBindName) end)
 	end
 end
 
-Callbacks["Misc / SkipLoading"] = function(v)
-	FeatureState.SkipLoading = (v == true) and isVipUnlocked()
-	setSkipCamera(FeatureState.SkipLoading)
-	if not FeatureState.SkipLoading then pcall(skipRestoreLoading) end
+HV.Callbacks["Misc / SkipLoading"] = function(v)
+	HV.FeatureState.SkipLoading = (v == true) and HV.isVipUnlocked()
+	HV.setSkipCamera(HV.FeatureState.SkipLoading)
+	if not HV.FeatureState.SkipLoading then pcall(HV.skipRestoreLoading) end
 end
 
-local SKIP_INTRO_KEYWORDS = {
+HV.SKIP_INTRO_KEYWORDS = {
 	"load", "intro", "cinematic", "transition", "cutscene", "story",
 	"location", "splash", "title", "mapname", "camera", "map",
 	"info", "tip", "hint", "announce", "notif",
 }
-local SKIP_BUTTON_KEYWORDS = { "skip", "lewati", "continue" }
-local SKIP_READY_KEYWORDS = { "ready", "start", "play" }
-local SKIP_LOBBY_KEYWORDS = { "lobby", "intermission", "waiting", "ready", "vote" }
+HV.SKIP_BUTTON_KEYWORDS = { "skip", "lewati", "continue" }
+HV.SKIP_READY_KEYWORDS = { "ready", "start", "play" }
+HV.SKIP_LOBBY_KEYWORDS = { "lobby", "intermission", "waiting", "ready", "vote" }
 
-local function skipNameHasAny(text, list)
+function HV.skipNameHasAny(text, list)
 	for _, word in ipairs(list) do
 		if string.find(text, word, 1, true) then return true end
 	end
@@ -7967,16 +7968,16 @@ local function skipNameHasAny(text, list)
 end
 
 -- 1. sembunyikan layar loading / intro / cinematic yang menutup game
-local function skipHideIntroGuis(pg, introTime)
+function HV.skipHideIntroGuis(pg, introTime)
 	for _, g in ipairs(pg:GetChildren()) do
 		if g:IsA("ScreenGui") then
 			local n = string.lower(tostring(g.Name))
-			local looksIntro = skipNameHasAny(n, SKIP_INTRO_KEYWORDS)
+			local looksIntro = HV.skipNameHasAny(n, HV.SKIP_INTRO_KEYWORDS)
 			local isOurs = string.find(n, "hanx", 1, true) ~= nil
 			-- saat karakter belum muncul, semua HUD disembunyikan supaya tidak ada animasi
 			if not isOurs and (looksIntro or introTime) then
-				if not skipHidden[g] then
-					skipHidden[g] = { visible = g.Visible, enabled = g.Enabled, intro = introTime }
+				if not HV.skipHidden[g] then
+					HV.skipHidden[g] = { visible = g.Visible, enabled = g.Enabled, intro = introTime }
 				end
 				g.Visible = false
 				g.Enabled = false
@@ -7986,8 +7987,8 @@ local function skipHideIntroGuis(pg, introTime)
 end
 
 -- karakter sudah muncul: HUD yang tadi disembunyikan karena intro dikembalikan
-local function skipRestoreIntroGuis()
-	for inst, data in pairs(skipHidden) do
+function HV.skipRestoreIntroGuis()
+	for inst, data in pairs(HV.skipHidden) do
 		if data.intro then
 			pcall(function()
 				if inst and inst.Parent then
@@ -7995,27 +7996,27 @@ local function skipRestoreIntroGuis()
 					inst.Enabled = data.enabled
 				end
 			end)
-			skipHidden[inst] = nil
+			HV.skipHidden[inst] = nil
 		end
 	end
 end
 
 -- 1a. saat masih intro: tekan spasi dan klik, script intro dimatikan
-local function skipIntroPress()
-	local lastSpam = skipBtnAt.__spam or 0
+function HV.skipIntroPress()
+	local lastSpam = HV.skipBtnAt.__spam or 0
 	if (os.clock() - lastSpam) > 0.6 then
-		skipBtnAt.__spam = os.clock()
+		HV.skipBtnAt.__spam = os.clock()
 		pcall(function()
 			local vim = game:GetService("VirtualInputManager")
 			vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
 			vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
 		end)
-		skipDisableIntroScripts()
+		HV.skipDisableIntroScripts()
 	end
 end
 
 -- 1b. lewati animasi kamera: kamera langsung ikut karakter sendiri
-local function skipResetCameraToCharacter()
+function HV.skipResetCameraToCharacter()
 	local cam = workspace.CurrentCamera
 	local char = LP.Character
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
@@ -8028,21 +8029,21 @@ local function skipResetCameraToCharacter()
 end
 
 -- 3. tombol Ready / Start / Play hanya di dalam GUI lobby / intermission
-local function skipButtonInLobbyGui(d, pg)
+function HV.skipButtonInLobbyGui(d, pg)
 	local par = d.Parent
 	for _ = 1, 4 do
 		if not par or par == pg then break end
 		local pn = string.lower(tostring(par.Name))
-		if skipNameHasAny(pn, SKIP_LOBBY_KEYWORDS) then return true end
+		if HV.skipNameHasAny(pn, HV.SKIP_LOBBY_KEYWORDS) then return true end
 		par = par.Parent
 	end
 	return false
 end
 
-local function skipClickButton(d)
-	local lastAt = skipBtnAt[d] or 0
+function HV.skipClickButton(d)
+	local lastAt = HV.skipBtnAt[d] or 0
 	if (os.clock() - lastAt) > 1.5 then
-		skipBtnAt[d] = os.clock()
+		HV.skipBtnAt[d] = os.clock()
 		pcall(function()
 			local conns = getconnections(d.MouseButton1Click)
 			for _, c in ipairs(conns) do pcall(function() c:Fire() end) end
@@ -8052,41 +8053,41 @@ end
 
 -- 2. tekan tombol skip / lewati / continue di mana saja
 -- 3. tekan tombol Ready / Start / Play, TAPI hanya di dalam GUI lobby / intermission
-local function skipHandleButtons(pg)
+function HV.skipHandleButtons(pg)
 	for _, d in ipairs(pg:GetDescendants()) do
 		if d:IsA("TextButton") and d.Visible then
 			local t = string.lower(tostring(d.Name) .. " " .. tostring(d.Text or ""))
-			local isSkip = skipNameHasAny(t, SKIP_BUTTON_KEYWORDS)
-			local isReady = (not isSkip) and skipNameHasAny(t, SKIP_READY_KEYWORDS) and skipButtonInLobbyGui(d, pg)
+			local isSkip = HV.skipNameHasAny(t, HV.SKIP_BUTTON_KEYWORDS)
+			local isReady = (not isSkip) and HV.skipNameHasAny(t, HV.SKIP_READY_KEYWORDS) and HV.skipButtonInLobbyGui(d, pg)
 			if isSkip or isReady then
-				skipClickButton(d)
+				HV.skipClickButton(d)
 			end
 		end
 	end
 end
 
-local function skipTickOnce()
+function HV.skipTickOnce()
 	local pg = LP:FindFirstChildOfClass("PlayerGui")
 	if not pg then return end
 	local charNow = LP.Character
 	local humNow = charNow and charNow:FindFirstChildOfClass("Humanoid")
-	local introTime = (humNow == nil) or (os.clock() < skipTransUntil)
-	skipHideIntroGuis(pg, introTime)
+	local introTime = (humNow == nil) or (os.clock() < HV.skipTransUntil)
+	HV.skipHideIntroGuis(pg, introTime)
 	if not introTime then
-		skipRestoreIntroGuis()
+		HV.skipRestoreIntroGuis()
 	end
 	if introTime then
-		skipIntroPress()
+		HV.skipIntroPress()
 	end
-	skipResetCameraToCharacter()
-	skipHandleButtons(pg)
+	HV.skipResetCameraToCharacter()
+	HV.skipHandleButtons(pg)
 end
 
 task.spawn(function()
-	while not unloaded do
+	while not HV.unloaded do
 		task.wait(0.6)
-		if FeatureState.SkipLoading and isVipUnlocked() then
-			pcall(skipTickOnce)
+		if HV.FeatureState.SkipLoading and HV.isVipUnlocked() then
+			pcall(HV.skipTickOnce)
 		end
 	end
 end)
@@ -8099,25 +8100,25 @@ end)()
 	local RS = game:GetService("ReplicatedStorage")
 	local CS = game:GetService("CollectionService")
 
-	local old = SharedEnv.HanxVault
+	local old = HV.SharedEnv.HanxVault
 	if old and old.Stop then pcall(old.Stop) end
 	local S = {
-		Enabled = FeatureState.VaultEnabled == true,
-		Mode = FeatureState.VaultMode or "Fast",
-		Unlimited = FeatureState.VaultUnlimited == true,
+		Enabled = HV.FeatureState.VaultEnabled == true,
+		Mode = HV.FeatureState.VaultMode or "Fast",
+		Unlimited = HV.FeatureState.VaultUnlimited == true,
 		Fast = false,
 		Always = false,
 	}
-	SharedEnv.HanxVault = S
+	HV.SharedEnv.HanxVault = S
 	-- Mode Fast dan Always tidak bisa aktif bersamaan; Unlimited ikut toggle utama.
 	local function applyModes()
-		local en = FeatureState.VaultEnabled == true
-		local always = (FeatureState.VaultMode or "Fast") == "Always"
+		local en = HV.FeatureState.VaultEnabled == true
+		local always = (HV.FeatureState.VaultMode or "Fast") == "Always"
 		S.Enabled = en
-		S.Mode = FeatureState.VaultMode or "Fast"
+		S.Mode = HV.FeatureState.VaultMode or "Fast"
 		S.Fast = en and not always
 		S.Always = en and always
-		S.Unlimited = en and FeatureState.VaultUnlimited == true
+		S.Unlimited = en and HV.FeatureState.VaultUnlimited == true
 	end
 	applyModes()
 
@@ -8171,7 +8172,7 @@ end)()
 		if S.Unlimited then pcall(function() CS:RemoveTag(inst, "Blocked") end) end
 	end)
 	task.spawn(function()
-		while SharedEnv.HanxVault == S do
+		while HV.SharedEnv.HanxVault == S do
 			if S.Unlimited then
 				for _, inst in ipairs(CS:GetTagged("Blocked")) do
 					pcall(function() CS:RemoveTag(inst, "Blocked") end)
@@ -8194,7 +8195,7 @@ end)()
 			end)
 			if string.find(nm, "vault", 1, true) then pcall(function() tr:Stop(0) end) end
 		end
-		while SharedEnv.HanxVault == S do
+		while HV.SharedEnv.HanxVault == S do
 			if S.Fast then
 				local ch = lp and lp.Character
 				local hum = ch and ch:FindFirstChildOfClass("Humanoid")
@@ -8227,37 +8228,37 @@ end)()
 		if animTask then pcall(task.cancel, animTask) end
 		for _, p in ipairs(patched) do pcall(function() p.t[p.k] = p.o end) end
 		patched = {}
-		if SharedEnv.HanxVault == S then SharedEnv.HanxVault = nil end
+		if HV.SharedEnv.HanxVault == S then HV.SharedEnv.HanxVault = nil end
 	end
 
 	-- Bridge toggle hub ke logic vault.
-	Callbacks["Survivor / VaultFast"] = function(v)
-		FeatureState.VaultEnabled = (v == true)
+	HV.Callbacks["Survivor / VaultFast"] = function(v)
+		HV.FeatureState.VaultEnabled = (v == true)
 		applyModes()
-		refreshToggleVisuals()
+		HV.refreshToggleVisuals()
 	end
-	Callbacks["Survivor / VaultModeFast"] = function(v)
+	HV.Callbacks["Survivor / VaultModeFast"] = function(v)
 		if v == true then
-			FeatureState.VaultMode = "Fast"
-		elseif FeatureState.VaultMode == "Fast" then
-			FeatureState.VaultMode = "Always"
+			HV.FeatureState.VaultMode = "Fast"
+		elseif HV.FeatureState.VaultMode == "Fast" then
+			HV.FeatureState.VaultMode = "Always"
 		end
 		applyModes()
-		refreshToggleVisuals()
+		HV.refreshToggleVisuals()
 	end
-	Callbacks["Survivor / VaultModeAlways"] = function(v)
+	HV.Callbacks["Survivor / VaultModeAlways"] = function(v)
 		if v == true then
-			FeatureState.VaultMode = "Always"
-		elseif FeatureState.VaultMode == "Always" then
-			FeatureState.VaultMode = "Fast"
+			HV.FeatureState.VaultMode = "Always"
+		elseif HV.FeatureState.VaultMode == "Always" then
+			HV.FeatureState.VaultMode = "Fast"
 		end
 		applyModes()
-		refreshToggleVisuals()
+		HV.refreshToggleVisuals()
 	end
-	Callbacks["Survivor / VaultUnlimited"] = function(v)
-		FeatureState.VaultUnlimited = (v == true)
+	HV.Callbacks["Survivor / VaultUnlimited"] = function(v)
+		HV.FeatureState.VaultUnlimited = (v == true)
 		applyModes()
-		refreshToggleVisuals()
+		HV.refreshToggleVisuals()
 	end
 end)()
 
@@ -8270,20 +8271,20 @@ end)()
 	local RunService = game:GetService("RunService")
 	local LP = Players.LocalPlayer
 
-	local old = SharedEnv.HanxButcher
+	local old = HV.SharedEnv.HanxButcher
 	if old and old.Stop then pcall(old.Stop) end
 	local Cfg = {
-		Enabled = FeatureState.ButcherVipEnabled == true,
-		FreeEnabled = FeatureState.ButcherFreeEnabled == true,
-		Prediction = FeatureState.ButcherPrediction ~= false,
-		PredMultiplier = tonumber(FeatureState.ButcherPredMult) or 1.0,
-		Range = tonumber(FeatureState.ButcherRange) or 50,
-		Speed = tonumber(FeatureState.ButcherSpeed) or 140,
-		AimHeightOffset = tonumber(FeatureState.ButcherAimHeight) or 0.5,
-		LowHp = FeatureState.ButcherLowHp == true,
-		AimHead = FeatureState.ButcherAimHead == true,
+		Enabled = HV.FeatureState.ButcherVipEnabled == true,
+		FreeEnabled = HV.FeatureState.ButcherFreeEnabled == true,
+		Prediction = HV.FeatureState.ButcherPrediction ~= false,
+		PredMultiplier = tonumber(HV.FeatureState.ButcherPredMult) or 1.0,
+		Range = tonumber(HV.FeatureState.ButcherRange) or 50,
+		Speed = tonumber(HV.FeatureState.ButcherSpeed) or 140,
+		AimHeightOffset = tonumber(HV.FeatureState.ButcherAimHeight) or 0.5,
+		LowHp = HV.FeatureState.ButcherLowHp == true,
+		AimHead = HV.FeatureState.ButcherAimHead == true,
 	}
-	SharedEnv.HanxButcher = Cfg
+	HV.SharedEnv.HanxButcher = Cfg
 
 	-- kecepatan datar (XZ) dihaluskan biar prediksi stabil
 	local velCache = setmetatable({}, { __mode = "k" })
@@ -8422,9 +8423,9 @@ end)()
 
 	task.spawn(function()
 		while alive and highlight and highlight.Parent do
-			local on = (Cfg.Enabled and isVipUnlocked()) or Cfg.FreeEnabled
-			if on and not unloaded then
-				local range = (Cfg.Enabled and isVipUnlocked()) and Cfg.Range or 50
+			local on = (Cfg.Enabled and HV.isVipUnlocked()) or Cfg.FreeEnabled
+			if on and not HV.unloaded then
+				local range = (Cfg.Enabled and HV.isVipUnlocked()) and Cfg.Range or 50
 				local t = getTarget(range)
 				highlight.Adornee = t and t.Parent or nil
 				task.wait(0.05)
@@ -8442,12 +8443,12 @@ end)()
 			local original
 			original = hookmetamethod(game, "__namecall", (newcclosure or function(f) return f end)(function(self, ...)
 				-- [FIX LAG] Jalur cepat: kalau fitur mati, langsung teruskan tanpa pcall lambat.
-				if not (alive and not unloaded and (Cfg.FreeEnabled == true or (Cfg.Enabled and isVipUnlocked()))) then
+				if not (alive and not HV.unloaded and (Cfg.FreeEnabled == true or (Cfg.Enabled and HV.isVipUnlocked()))) then
 					return original(self, ...)
 				end
 				local mOk, method = pcall(getnamecallmethod)
 				if not mOk then return original(self, ...) end
-				local vipOn = Cfg.Enabled and isVipUnlocked()
+				local vipOn = Cfg.Enabled and HV.isVipUnlocked()
 				if (vipOn or Cfg.FreeEnabled) and method == "FireServer" then
 					local okC, cls, nm = pcall(function() return self.ClassName, self.Name end)
 					if okC and cls == "RemoteEvent" and nm == "ChainThrow" then
@@ -8459,7 +8460,7 @@ end)()
 						end
 					end
 				end
-				if (alive and not unloaded and (vipOn or Cfg.FreeEnabled)) and setnamecallmethod then setnamecallmethod(method) end
+				if (alive and not HV.unloaded and (vipOn or Cfg.FreeEnabled)) and setnamecallmethod then setnamecallmethod(method) end
 				return original(self, ...)
 			end))
 		end)
@@ -8475,44 +8476,44 @@ end)()
 	Cfg.Hooked = hooked
 
 	-- Bridge toggle hub ke logic butcher.
-	Callbacks["Killer / ButcherFree"] = function(v)
+	HV.Callbacks["Killer / ButcherFree"] = function(v)
 		Cfg.FreeEnabled = (v == true)
-		FeatureState.ButcherFreeEnabled = Cfg.FreeEnabled
+		HV.FeatureState.ButcherFreeEnabled = Cfg.FreeEnabled
 		if Cfg.FreeEnabled then installHook() end
 	end
-	Callbacks["Killer / ButcherVip"] = function(v)
-		local on = (v == true) and isVipUnlocked()
+	HV.Callbacks["Killer / ButcherVip"] = function(v)
+		local on = (v == true) and HV.isVipUnlocked()
 		Cfg.Enabled = on
-		FeatureState.ButcherVipEnabled = on
+		HV.FeatureState.ButcherVipEnabled = on
 		if on then installHook() end
 	end
-	Callbacks["Killer / ButcherPredict"] = function(v)
+	HV.Callbacks["Killer / ButcherPredict"] = function(v)
 		Cfg.Prediction = (v == true)
-		FeatureState.ButcherPrediction = Cfg.Prediction
+		HV.FeatureState.ButcherPrediction = Cfg.Prediction
 	end
-	Callbacks["Killer / ButcherPredMult"] = function(v)
-		Cfg.PredMultiplier = safeClamp(tonumber(v) or 10, 0, 30) / 10
-		FeatureState.ButcherPredMult = Cfg.PredMultiplier
+	HV.Callbacks["Killer / ButcherPredMult"] = function(v)
+		Cfg.PredMultiplier = HV.safeClamp(tonumber(v) or 10, 0, 30) / 10
+		HV.FeatureState.ButcherPredMult = Cfg.PredMultiplier
 	end
-	Callbacks["Killer / ButcherRange"] = function(v)
-		Cfg.Range = safeClamp(tonumber(v) or 50, 10, 200)
-		FeatureState.ButcherRange = Cfg.Range
+	HV.Callbacks["Killer / ButcherRange"] = function(v)
+		Cfg.Range = HV.safeClamp(tonumber(v) or 50, 10, 200)
+		HV.FeatureState.ButcherRange = Cfg.Range
 	end
-	Callbacks["Killer / ButcherSpeed"] = function(v)
-		Cfg.Speed = safeClamp(tonumber(v) or 140, 50, 300)
-		FeatureState.ButcherSpeed = Cfg.Speed
+	HV.Callbacks["Killer / ButcherSpeed"] = function(v)
+		Cfg.Speed = HV.safeClamp(tonumber(v) or 140, 50, 300)
+		HV.FeatureState.ButcherSpeed = Cfg.Speed
 	end
-	Callbacks["Killer / ButcherAimH"] = function(v)
-		Cfg.AimHeightOffset = safeClamp((tonumber(v) or 1) / 2, -2, 3)
-		FeatureState.ButcherAimHeight = Cfg.AimHeightOffset
+	HV.Callbacks["Killer / ButcherAimH"] = function(v)
+		Cfg.AimHeightOffset = HV.safeClamp((tonumber(v) or 1) / 2, -2, 3)
+		HV.FeatureState.ButcherAimHeight = Cfg.AimHeightOffset
 	end
-	Callbacks["Killer / ButcherLowHp"] = function(v)
+	HV.Callbacks["Killer / ButcherLowHp"] = function(v)
 		Cfg.LowHp = (v == true)
-		FeatureState.ButcherLowHp = Cfg.LowHp
+		HV.FeatureState.ButcherLowHp = Cfg.LowHp
 	end
-	Callbacks["Killer / ButcherAimHead"] = function(v)
-		Cfg.AimHead = (v == true) and isVipUnlocked()
-		FeatureState.ButcherAimHead = Cfg.AimHead
+	HV.Callbacks["Killer / ButcherAimHead"] = function(v)
+		Cfg.AimHead = (v == true) and HV.isVipUnlocked()
+		HV.FeatureState.ButcherAimHead = Cfg.AimHead
 	end
 end)()
 
@@ -8530,30 +8531,30 @@ end)()
 	local LP = Players.LocalPlayer
 	local wrap = (type(newcclosure) == "function") and newcclosure or function(f) return f end
 	local tr = function(s)
-		local f = SharedEnv.HanxLangTranslate
+		local f = HV.SharedEnv.HanxLangTranslate
 		if type(f) == "function" then return f(s) end
 		return s
 	end
 
-	local old = SharedEnv.HanxVeil
+	local old = HV.SharedEnv.HanxVeil
 	if old and old.Stop then pcall(old.Stop) end
 
 	local Cfg = {
-		Enabled = FeatureState.VeilVipEnabled == true,
-		FreeEnabled = FeatureState.VeilFreeEnabled == true,
-		Predict = FeatureState.VeilVipPredict ~= false,
-		Zigzag = FeatureState.VeilVipZig ~= false,
-		Range = tonumber(FeatureState.VeilVipRange) or 500,
-		Fov = tonumber(FeatureState.VeilVipFov) or 230,
-		Speed = tonumber(FeatureState.VeilVipSpeed) or 280,
-		Drop = tonumber(FeatureState.VeilVipDrop) or 0.5,
-		ShowMarker = FeatureState.VeilVipMarker ~= false,
-		ShowLine = FeatureState.VeilVipLine ~= false,
+		Enabled = HV.FeatureState.VeilVipEnabled == true,
+		FreeEnabled = HV.FeatureState.VeilFreeEnabled == true,
+		Predict = HV.FeatureState.VeilVipPredict ~= false,
+		Zigzag = HV.FeatureState.VeilVipZig ~= false,
+		Range = tonumber(HV.FeatureState.VeilVipRange) or 500,
+		Fov = tonumber(HV.FeatureState.VeilVipFov) or 230,
+		Speed = tonumber(HV.FeatureState.VeilVipSpeed) or 280,
+		Drop = tonumber(HV.FeatureState.VeilVipDrop) or 0.5,
+		ShowMarker = HV.FeatureState.VeilVipMarker ~= false,
+		ShowLine = HV.FeatureState.VeilVipLine ~= false,
 		Mode = "auto",
 		LockedUserId = nil,
 		LockedChar = nil,
 	}
-	SharedEnv.HanxVeil = Cfg
+	HV.SharedEnv.HanxVeil = Cfg
 
 	local BAL = {
 		SpawnOffset = 3,
@@ -8606,7 +8607,7 @@ end)()
 		if okT and tagged then return true end
 		local killersFolder = workspace:FindFirstChild("Killers")
 		if killersFolder and char:IsDescendantOf(killersFolder) then return true end
-		local n = string.lower(safeToString(char.Name, ""))
+		local n = string.lower(HV.safeToString(char.Name, ""))
 		for _, kw in ipairs({ "killer", "zombie", "slasher", "stalker", "hunter", "monster", "abysswalker", "masked" }) do
 			if string.find(n, kw, 1, true) then return true end
 		end
@@ -8623,7 +8624,7 @@ end)()
 		if okT and tagged then return true end
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		if not hum or hum.Health <= 0 then return false end
-		local n = string.lower(safeToString(char.Name, ""))
+		local n = string.lower(HV.safeToString(char.Name, ""))
 		if string.find(n, "killer", 1, true) then return false end
 		return true
 	end
@@ -9006,7 +9007,7 @@ end)()
 	local viewDelayFn = nil
 	task.spawn(function()
 		for _ = 1, 16 do
-			if not alive or unloaded or viewDelayFn then return end
+			if not alive or HV.unloaded or viewDelayFn then return end
 			pcall(function()
 				local mods = ReplicatedStorage:FindFirstChild("Modules")
 				local world = mods and mods:FindFirstChild("World")
@@ -9096,7 +9097,7 @@ end)()
 			local outline = makeBeam("VeilOutline", Color3.fromRGB(8, 6, 14), 1.5, 1.0, 0.08, 0.7)
 			local core = makeBeam("VeilCore", Color3.fromRGB(205, 135, 255), 1.25, 0.85, 0.03, 1)
 			local started = os.clock()
-			while folder.Parent and alive and not unloaded do
+			while folder.Parent and alive and not HV.unloaded do
 				local alpha = (os.clock() - started) / BAL.TrailLife
 				if alpha >= 1 then break end
 				local function fade(base) return NumberSequence.new(math.clamp(base + alpha * (1 - base), 0, 1)) end
@@ -9208,12 +9209,12 @@ end)()
 			local original
 			original = hookmetamethod(game, "__namecall", ((type(newcclosure) == "function") and newcclosure or function(f) return f end)(function(self, ...)
 				-- [FIX LAG] Jalur cepat: kalau fitur mati, langsung teruskan tanpa pcall lambat.
-				if not (alive and not unloaded and (Cfg.FreeEnabled == true or (Cfg.Enabled and isVipUnlocked()))) then
+				if not (alive and not HV.unloaded and (Cfg.FreeEnabled == true or (Cfg.Enabled and HV.isVipUnlocked()))) then
 					return original(self, ...)
 				end
 				local mOk, method = pcall(getnamecallmethod)
 				if not mOk then return original(self, ...) end
-				local vipOn = Cfg.Enabled and isVipUnlocked()
+				local vipOn = Cfg.Enabled and HV.isVipUnlocked()
 				if (vipOn or Cfg.FreeEnabled) and method == "FireServer" then
 					local okC, nm = pcall(function() return self.Name end)
 					if okC and type(nm) == "string" and string.lower(nm) == "spearthrow" then
@@ -9370,7 +9371,7 @@ end)()
 	floatStroke.Thickness = 1.5
 	floatStroke.Transparency = 0.25
 	floatStroke.Parent = floatBtn
-	if type(addIcon) == "function" then addIcon(floatBtn, "crosshair", 26, Color3.fromRGB(255, 255, 255), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
+	if type(HV.addIcon) == "function" then HV.addIcon(floatBtn, "crosshair", 26, Color3.fromRGB(255, 255, 255), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
 	local floatDot = Instance.new("Frame")
 	floatDot.Name = "LockDot"
 	floatDot.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -9419,7 +9420,7 @@ end)()
 	headIcon.BorderSizePixel = 0
 	headIcon.Parent = header
 	Instance.new("UICorner", headIcon).CornerRadius = UDim.new(0, 8)
-	if type(addIcon) == "function" then addIcon(headIcon, "crosshair", 16, Color3.fromRGB(200, 185, 255), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
+	if type(HV.addIcon) == "function" then HV.addIcon(headIcon, "crosshair", 16, Color3.fromRGB(200, 185, 255), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
 	local headTitle = Instance.new("TextLabel")
 	headTitle.BackgroundTransparency = 1
 	headTitle.Position = UDim2.fromOffset(34, 0)
@@ -9440,7 +9441,7 @@ end)()
 	closeBtn.BorderSizePixel = 0
 	closeBtn.Parent = header
 	Instance.new("UICorner", closeBtn).CornerRadius = UDim.new(0, 9)
-	if type(addIcon) == "function" then addIcon(closeBtn, "x", 14, Color3.fromRGB(200, 195, 220), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
+	if type(HV.addIcon) == "function" then HV.addIcon(closeBtn, "x", 14, Color3.fromRGB(200, 195, 220), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
 
 	local statusLabel = Instance.new("TextLabel")
 	statusLabel.BackgroundTransparency = 1
@@ -9473,7 +9474,7 @@ end)()
 		st.Color = Color3.fromRGB(70, 60, 110)
 		st.Thickness = 1
 		st.Parent = b
-		if type(addIcon) == "function" then addIcon(b, iconName, 15, Color3.fromRGB(215, 208, 240), UDim2.fromOffset(12, 0), Vector2.new(0, 0.5)) end
+		if type(HV.addIcon) == "function" then HV.addIcon(b, iconName, 15, Color3.fromRGB(215, 208, 240), UDim2.fromOffset(12, 0), Vector2.new(0, 0.5)) end
 		local lbl = Instance.new("TextLabel")
 		lbl.BackgroundTransparency = 1
 		lbl.Position = UDim2.fromOffset(32, 0)
@@ -9504,7 +9505,7 @@ end)()
 	unlockStroke.Thickness = 1
 	unlockStroke.Transparency = 0.3
 	unlockStroke.Parent = unlockBtn
-	if type(addIcon) == "function" then addIcon(unlockBtn, "lock-open", 15, Color3.fromRGB(255, 190, 230), UDim2.fromOffset(12, 0), Vector2.new(0, 0.5)) end
+	if type(HV.addIcon) == "function" then HV.addIcon(unlockBtn, "lock-open", 15, Color3.fromRGB(255, 190, 230), UDim2.fromOffset(12, 0), Vector2.new(0, 0.5)) end
 	local unlockLbl = Instance.new("TextLabel")
 	unlockLbl.BackgroundTransparency = 1
 	unlockLbl.Position = UDim2.fromOffset(32, 0)
@@ -9548,7 +9549,7 @@ end)()
 	local lockConns = {}
 
 	local function setPanelsVisible()
-		local vipOn = Cfg.Enabled and isVipUnlocked()
+		local vipOn = Cfg.Enabled and HV.isVipUnlocked()
 		floatBtn.Visible = vipOn
 		if not vipOn then panel.Visible = false end
 	end
@@ -9672,7 +9673,7 @@ end)()
 			avatar.BorderSizePixel = 0
 			avatar.Parent = row
 			Instance.new("UICorner", avatar).CornerRadius = UDim.new(1, 0)
-			if type(addIcon) == "function" then addIcon(avatar, "user", 15, Color3.fromRGB(220, 210, 255), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
+			if type(HV.addIcon) == "function" then HV.addIcon(avatar, "user", 15, Color3.fromRGB(220, 210, 255), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
 			local nameLbl = Instance.new("TextLabel")
 			nameLbl.BackgroundTransparency = 1
 			nameLbl.Position = UDim2.fromOffset(44, 0)
@@ -9702,7 +9703,7 @@ end)()
 				check.Size = UDim2.fromOffset(16, 16)
 				check.BackgroundTransparency = 1
 				check.Parent = row
-				if type(addIcon) == "function" then addIcon(check, "check", 14, Color3.fromRGB(110, 240, 170), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
+				if type(HV.addIcon) == "function" then HV.addIcon(check, "check", 14, Color3.fromRGB(110, 240, 170), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5)) end
 			end
 			row.MouseButton1Click:Connect(function()
 				lockTo(e.char, e.name)
@@ -9779,14 +9780,14 @@ end)()
 	-- ===== LOOP UTAMA =====
 	local lastListRefresh = 0
 	local renderConn = RunService.RenderStepped:Connect(function()
-		if not alive or unloaded then return end
+		if not alive or HV.unloaded then return end
 		local camera = workspace.CurrentCamera
 		if camera and not placeInit then
 			placeInit = true
 			local vp = camera.ViewportSize
 			floatBtn.Position = UDim2.fromOffset(math.max(6, vp.X - 72), math.floor(vp.Y * 0.62))
 		end
-		local vipOn = Cfg.Enabled and isVipUnlocked()
+		local vipOn = Cfg.Enabled and HV.isVipUnlocked()
 		local freeOn = Cfg.FreeEnabled == true
 		local active = vipOn or freeOn
 		floatBtn.Visible = vipOn
@@ -9874,15 +9875,15 @@ end)()
 	end)
 
 	-- ===== CALLBACKS =====
-	Callbacks["Killer / VeilFree"] = function(v)
+	HV.Callbacks["Killer / VeilFree"] = function(v)
 		Cfg.FreeEnabled = (v == true)
-		FeatureState.VeilFreeEnabled = Cfg.FreeEnabled
+		HV.FeatureState.VeilFreeEnabled = Cfg.FreeEnabled
 		if Cfg.FreeEnabled then installHook() end
 	end
-	Callbacks["Killer / VeilVip"] = function(v)
-		local on = (v == true) and isVipUnlocked()
+	HV.Callbacks["Killer / VeilVip"] = function(v)
+		local on = (v == true) and HV.isVipUnlocked()
 		Cfg.Enabled = on
-		FeatureState.VeilVipEnabled = on
+		HV.FeatureState.VeilVipEnabled = on
 		if on then installHook() end
 		if not on then
 			Cfg.LockedUserId, Cfg.LockedChar, lockState.lockedName = nil, nil, nil
@@ -9891,37 +9892,37 @@ end)()
 			updateLockUI()
 		end
 	end
-	Callbacks["Killer / VeilPredict"] = function(v)
+	HV.Callbacks["Killer / VeilPredict"] = function(v)
 		Cfg.Predict = (v == true)
-		FeatureState.VeilVipPredict = Cfg.Predict
+		HV.FeatureState.VeilVipPredict = Cfg.Predict
 	end
-	Callbacks["Killer / VeilZig"] = function(v)
+	HV.Callbacks["Killer / VeilZig"] = function(v)
 		Cfg.Zigzag = (v == true)
-		FeatureState.VeilVipZig = Cfg.Zigzag
+		HV.FeatureState.VeilVipZig = Cfg.Zigzag
 	end
-	Callbacks["Killer / VeilRange"] = function(v)
-		Cfg.Range = safeClamp(tonumber(v) or 500, 30, 800)
-		FeatureState.VeilVipRange = Cfg.Range
+	HV.Callbacks["Killer / VeilRange"] = function(v)
+		Cfg.Range = HV.safeClamp(tonumber(v) or 500, 30, 800)
+		HV.FeatureState.VeilVipRange = Cfg.Range
 	end
-	Callbacks["Killer / VeilFov"] = function(v)
-		Cfg.Fov = safeClamp(tonumber(v) or 230, 100, 420)
-		FeatureState.VeilVipFov = Cfg.Fov
+	HV.Callbacks["Killer / VeilFov"] = function(v)
+		Cfg.Fov = HV.safeClamp(tonumber(v) or 230, 100, 420)
+		HV.FeatureState.VeilVipFov = Cfg.Fov
 	end
-	Callbacks["Killer / VeilSpeed"] = function(v)
-		Cfg.Speed = safeClamp(tonumber(v) or 280, 60, 400)
-		FeatureState.VeilVipSpeed = Cfg.Speed
+	HV.Callbacks["Killer / VeilSpeed"] = function(v)
+		Cfg.Speed = HV.safeClamp(tonumber(v) or 280, 60, 400)
+		HV.FeatureState.VeilVipSpeed = Cfg.Speed
 	end
-	Callbacks["Killer / VeilDrop"] = function(v)
-		Cfg.Drop = safeClamp((tonumber(v) or 5) / 10, 0, 1)
-		FeatureState.VeilVipDrop = Cfg.Drop
+	HV.Callbacks["Killer / VeilDrop"] = function(v)
+		Cfg.Drop = HV.safeClamp((tonumber(v) or 5) / 10, 0, 1)
+		HV.FeatureState.VeilVipDrop = Cfg.Drop
 	end
-	Callbacks["Killer / VeilMarker"] = function(v)
+	HV.Callbacks["Killer / VeilMarker"] = function(v)
 		Cfg.ShowMarker = (v == true)
-		FeatureState.VeilVipMarker = Cfg.ShowMarker
+		HV.FeatureState.VeilVipMarker = Cfg.ShowMarker
 	end
-	Callbacks["Killer / VeilLine"] = function(v)
+	HV.Callbacks["Killer / VeilLine"] = function(v)
 		Cfg.ShowLine = (v == true)
-		FeatureState.VeilVipLine = Cfg.ShowLine
+		HV.FeatureState.VeilVipLine = Cfg.ShowLine
 	end
 
 	-- [FIX LAG] installHook() dulu dipanggil di sini saat script dimuat, jadi SEMUA
@@ -9932,8 +9933,8 @@ end)()
 
 	-- loop ringan: scan fungsi charge hanya saat fitur aktif
 	task.spawn(function()
-		while alive and not unloaded do
-			if (Cfg.Enabled and isVipUnlocked()) or Cfg.FreeEnabled then
+		while alive and not HV.unloaded do
+			if (Cfg.Enabled and HV.isVipUnlocked()) or Cfg.FreeEnabled then
 				local ok, err = pcall(ensureChargeFn)
 			end
 			task.wait(0.9)
@@ -9965,8 +9966,8 @@ do
 	pcall(function() VIM = game:GetService("VirtualInputManager") end)
 
 	local TrapSkill = {
-		Enabled   = FeatureState.TrapSkill == true,
-		Mode      = (FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
+		Enabled   = HV.FeatureState.TrapSkill == true,
+		Mode      = (HV.FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
 		Busy      = false,
 		LastLine  = nil,
 		LastPress = 0,
@@ -9983,12 +9984,12 @@ do
 	end
 
 	local function syncToggleUI()
-		if type(SharedEnv.HanxRefreshToggleVisuals) == "function" then pcall(SharedEnv.HanxRefreshToggleVisuals) end
+		if type(HV.SharedEnv.HanxRefreshToggleVisuals) == "function" then pcall(HV.SharedEnv.HanxRefreshToggleVisuals) end
 	end
 
 	local function selectTrapMode(mode)
 		TrapSkill.Mode = (mode == "Instant") and "Instant" or "Legit"
-		FeatureState.TrapSkillMode = TrapSkill.Mode
+		HV.FeatureState.TrapSkillMode = TrapSkill.Mode
 		TrapSkill.LastLine = nil
 		TrapSkill.ForceLine, TrapSkill.ForceTarget = nil, nil
 		TrapSkill.InstantLock = nil
@@ -10279,11 +10280,11 @@ do
 		stopTrapLoop()
 		TrapSkill.Enabled = false
 	end
-	SharedEnv.HanxTrap = API
+	HV.SharedEnv.HanxTrap = API
 
-	Callbacks["Survivor / TrapSkill"] = function(v)
+	HV.Callbacks["Survivor / TrapSkill"] = function(v)
 		TrapSkill.Enabled = (v == true)
-		FeatureState.TrapSkill = TrapSkill.Enabled
+		HV.FeatureState.TrapSkill = TrapSkill.Enabled
 		TrapSkill.Busy = false
 		TrapSkill.LastLine = nil
 		TrapSkill.ForceLine, TrapSkill.ForceTarget = nil, nil
@@ -10297,21 +10298,21 @@ do
 		startTrapLoop()
 	end
 
-	Callbacks["Survivor / TrapLegit"] = function(v)
+	HV.Callbacks["Survivor / TrapLegit"] = function(v)
 		if v == true then
 			selectTrapMode("Legit")
 			syncToggleUI()
-		elseif FeatureState.TrapSkillMode == "Legit" then
+		elseif HV.FeatureState.TrapSkillMode == "Legit" then
 			selectTrapMode("Instant")
 			syncToggleUI()
 		end
 	end
 
-	Callbacks["Survivor / TrapInstant"] = function(v)
+	HV.Callbacks["Survivor / TrapInstant"] = function(v)
 		if v == true then
 			selectTrapMode("Instant")
 			syncToggleUI()
-		elseif FeatureState.TrapSkillMode == "Instant" then
+		elseif HV.FeatureState.TrapSkillMode == "Instant" then
 			selectTrapMode("Legit")
 			syncToggleUI()
 		end
@@ -10344,9 +10345,9 @@ do
     local GREAT_AFTER_APPEAR = 0.2  -- detik setelah prompt terlihat: bunyi ID blokir baru dianggap bunyi great
     local GUI_NAMES          = { "SkillCheckPromptGui", "SkillCheckPromptGui-con" }
 
-    local function skillAutoOn() return FeatureState.GenSkill == true end
-    local sndState      = SharedEnv.HanxSkillSound or { Normal = (FeatureState.GenSoundMode == "Normal"), Dbd = (FeatureState.GenSoundMode ~= "Normal") }
-    SharedEnv.HanxSkillSound = sndState
+    local function skillAutoOn() return HV.FeatureState.GenSkill == true end
+    local sndState      = HV.SharedEnv.HanxSkillSound or { Normal = (HV.FeatureState.GenSoundMode == "Normal"), Dbd = (HV.FeatureState.GenSoundMode ~= "Normal") }
+    HV.SharedEnv.HanxSkillSound = sndState
     local function normalSoundOn() return sndState.Normal ~= false end
     local function dbdSoundOn() return sndState.Dbd ~= false end
     local function muteOriginalNeeded() return dbdSoundOn() or not normalSoundOn() end
@@ -10456,7 +10457,7 @@ do
             mutedInsts[inst] = nil
         end
     end
-    SharedEnv.HanxSkillReleaseMutes = releaseMutes
+    HV.SharedEnv.HanxSkillReleaseMutes = releaseMutes
 
     local function handleSound(inst, source)
         if not skillAutoOn() then return end
@@ -10623,7 +10624,7 @@ do
                                 local okArg = firstArg
                                 if type(okArg) ~= "boolean" then okArg = true end
                                 if rName == "SkillCheckFailEvent" then
-									okArg = (FeatureState.GenSkill == true and FeatureState.GenSkillMode == "Instant") and true or false
+									okArg = (HV.FeatureState.GenSkill == true and HV.FeatureState.GenSkillMode == "Instant") and true or false
                                 end
                                 onHitSignal(okArg, false)
                             end
@@ -10686,10 +10687,10 @@ do
 end
 
 
-Callbacks["Survivor / GenSoundMode"] = function(v)
+HV.Callbacks["Survivor / GenSoundMode"] = function(v)
 	local mode = (v == "Normal") and "Normal" or "DBD"
-	FeatureState.GenSoundMode = mode
-	local s = SharedEnv.HanxSkillSound
+	HV.FeatureState.GenSoundMode = mode
+	local s = HV.SharedEnv.HanxSkillSound
 	if s then
 		s.Normal = (mode == "Normal")
 		s.Dbd = (mode == "DBD")
@@ -10708,15 +10709,15 @@ local VIM = game:GetService("VirtualInputManager")
 local LocalPlayer = game:GetService("Players").LocalPlayer
 local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
 
-if SharedEnv.HanxGenSkillStop then pcall(SharedEnv.HanxGenSkillStop) end
+if HV.SharedEnv.HanxGenSkillStop then pcall(HV.SharedEnv.HanxGenSkillStop) end
 
 local GUI_NAMES = { "SkillCheckPromptGui", "SkillCheckPromptGui-con" }
-local ACTION_PATHS = { "Survivor.Controls.action", "Survivor-mob.Controls.action" }
-local TOUCH_ID = 8822
-local TRIGGER_DELAY = 0.035
-local CONNS = {}
+HV.ACTION_PATHS = { "Survivor.Controls.action", "Survivor-mob.Controls.action" }
+HV.TOUCH_ID = 8822
+HV.TRIGGER_DELAY = 0.035
+HV.CONNS = {}
 
-local ST = {
+HV.ST = {
 	Busy = false,
 	PrevRot = nil,
 	LastTrigger = 0,
@@ -10726,22 +10727,22 @@ local ST = {
 	rootAt = 0,
 }
 
-local function normMode(m)
+function HV.normMode(m)
 	if m == "Instant" then return "Instant" end
 	if m == "Normal" then return "Normal" end
 	return "Legit"
 end
 
-local function isOn() return FeatureState.GenSkill == true end
-local function curMode() return normMode(FeatureState.GenSkillMode) end
-local function curCenter() return safeClamp(tonumber(FeatureState.GenSkillCenter) or 113, 0, 359) end
-local function curHalf() return safeClamp(tonumber(FeatureState.GenSkillHalf) or 7, 1, 30) end
+local function isOn() return HV.FeatureState.GenSkill == true end
+function HV.curMode() return HV.normMode(HV.FeatureState.GenSkillMode) end
+function HV.curCenter() return HV.safeClamp(tonumber(HV.FeatureState.GenSkillCenter) or 113, 0, 359) end
+function HV.curHalf() return HV.safeClamp(tonumber(HV.FeatureState.GenSkillHalf) or 7, 1, 30) end
 
 local function wrap(x)
 	return ((x + 180) % 360) - 180
 end
 
-local function inArc(x, a, b)
+function HV.inArc(x, a, b)
 	if a > b then
 		return x >= a or x <= b
 	end
@@ -10759,25 +10760,25 @@ local function crossed(prev, cur, target)
 	return d <= 0 and d >= step
 end
 
-local function getRoot()
-	local root = ST.rootCache
+function HV.getRoot()
+	local root = HV.ST.rootCache
 	if root and root.Parent then return root end
 	local now = os.clock()
-	if now - ST.rootAt < 0.5 then return nil end
-	ST.rootAt = now
-	ST.rootCache = nil
+	if now - HV.ST.rootAt < 0.5 then return nil end
+	HV.ST.rootAt = now
+	HV.ST.rootCache = nil
 	for _, gn in ipairs(GUI_NAMES) do
 		local r = PlayerGui:FindFirstChild(gn) or PlayerGui:FindFirstChild(gn, true)
 		if r then
-			ST.rootCache = r
+			HV.ST.rootCache = r
 			return r
 		end
 	end
 	return nil
 end
 
-local function getCheck()
-	local root = getRoot()
+function HV.getCheck()
+	local root = HV.getRoot()
 	if not root or root.Enabled == false then return nil end
 	local chk = root:FindFirstChild("Check") or root:FindFirstChild("Check", true)
 	if chk and chk.Visible then return chk end
@@ -10785,7 +10786,7 @@ local function getCheck()
 end
 
 -- prompt trap punya frame sendiri (ditangani kartu TRAP)
-local function isTrapCheck(chk)
+function HV.isTrapCheck(chk)
 	local tp = chk:FindFirstChild("TrapPerfect", true)
 	local tg = chk:FindFirstChild("TrapGoal", true)
 	if tp and tp:IsA("GuiObject") and tp.Visible then return true end
@@ -10793,7 +10794,7 @@ local function isTrapCheck(chk)
 	return false
 end
 
-local function pressSpace()
+function HV.pressSpace()
 	task.spawn(function()
 		pcall(function()
 			VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
@@ -10803,8 +10804,8 @@ local function pressSpace()
 	end)
 end
 
-local function findAction()
-	for _, path in ipairs(ACTION_PATHS) do
+function HV.findAction()
+	for _, path in ipairs(HV.ACTION_PATHS) do
 		local cur = PlayerGui
 		for seg in string.gmatch(path, "[^%.]+") do
 			cur = cur and cur:FindFirstChild(seg)
@@ -10816,32 +10817,32 @@ local function findAction()
 	return nil
 end
 
-local function touchAction()
-	local btnObj = findAction()
+function HV.touchAction()
+	local btnObj = HV.findAction()
 	if not btnObj then return false end
 	local p, sz = btnObj.AbsolutePosition, btnObj.AbsoluteSize
 	local i = GuiService:GetGuiInset()
 	local cx, cy = p.X + sz.X / 2 + i.X, p.Y + sz.Y / 2 + i.Y
 	pcall(function()
-		VIM:SendTouchEvent(TOUCH_ID, 0, cx, cy)
+		VIM:SendTouchEvent(HV.TOUCH_ID, 0, cx, cy)
 		task.wait(0.01)
-		VIM:SendTouchEvent(TOUCH_ID, 2, cx, cy)
+		VIM:SendTouchEvent(HV.TOUCH_ID, 2, cx, cy)
 	end)
 	return true
 end
 
-local function click()
+function HV.click()
 	-- HP: ketuk tombol di layar. Keyboard Space sintetis membuat game pindah ke tampilan PC.
-	if UIS.TouchEnabled and touchAction() then return end
-	pressSpace()
+	if UIS.TouchEnabled and HV.touchAction() then return end
+	HV.pressSpace()
 end
 
-local function fireInstant(line, snapRot)
+function HV.fireInstant(line, snapRot)
 	local now = os.clock()
-	if now - ST.LastTrigger < TRIGGER_DELAY then return false end
-	ST.LastTrigger = now
+	if now - HV.ST.LastTrigger < HV.TRIGGER_DELAY then return false end
+	HV.ST.LastTrigger = now
 	if snapRot and line and line.Parent then line.Rotation = snapRot end
-	local action = UIS.TouchEnabled and findAction() or nil
+	local action = UIS.TouchEnabled and HV.findAction() or nil
 	if action and action.Parent then
 		if typeof(firesignal) == "function" then
 			pcall(firesignal, action.MouseButton1Down)
@@ -10849,17 +10850,17 @@ local function fireInstant(line, snapRot)
 			pcall(function() action:Activate() end)
 		end
 	end
-	if UIS.TouchEnabled and touchAction() then return true end
-	pressSpace()
+	if UIS.TouchEnabled and HV.touchAction() then return true end
+	HV.pressSpace()
 	return true
 end
 
-local function trigger()
-	ST.Busy = true
+function HV.trigger()
+	HV.ST.Busy = true
 	task.spawn(function()
-		click()
+		HV.click()
 		task.wait(0.05)
-		ST.Busy = false
+		HV.ST.Busy = false
 	end)
 end
 
@@ -10874,7 +10875,7 @@ local function installHook()
 		oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
 			local method = getnamecallmethod()
 			if method == "FireServer" and not (type(checkcaller) == "function" and checkcaller())
-				and isOn() and curMode() == "Instant" then
+				and isOn() and HV.curMode() == "Instant" then
 				local okN, rName = pcall(function() return self.Name end)
 				if okN then
 					if rName == "SkillCheckFailEvent" then
@@ -10898,34 +10899,34 @@ local function installHook()
 	end)
 end
 
-local function resetState()
-	ST.Busy = false
-	ST.PrevRot = nil
-	ST.InstantPrompt = nil
-	ST.InstantFired = false
+function HV.resetState()
+	HV.ST.Busy = false
+	HV.ST.PrevRot = nil
+	HV.ST.InstantPrompt = nil
+	HV.ST.InstantFired = false
 end
 
 -- ===== loop utama =====
-table.insert(CONNS, RunService.RenderStepped:Connect(function(dt)
+table.insert(HV.CONNS, RunService.RenderStepped:Connect(function(dt)
 	pcall(function()
 		if not isOn() then
-			resetState()
+			HV.resetState()
 			return
 		end
-		local chk = getCheck()
+		local chk = HV.getCheck()
 		if not chk then
-			resetState()
+			HV.resetState()
 			return
 		end
-		if isTrapCheck(chk) then return end
+		if HV.isTrapCheck(chk) then return end
 
 		local line = chk:FindFirstChild("Line", true)
 		local goal = chk:FindFirstChild("Goal", true)
 		if not line or not goal then return end
 
-		local mode = curMode()
-		local center = curCenter()
-		local half = curHalf()
+		local mode = HV.curMode()
+		local center = HV.curCenter()
+		local half = HV.curHalf()
 		local lr = line.Rotation % 360
 		local gr = goal.Rotation % 360
 		local ctr = (gr + center) % 360
@@ -10934,39 +10935,39 @@ table.insert(CONNS, RunService.RenderStepped:Connect(function(dt)
 
 		if mode == "Instant" then
 			installHook()
-			if ST.InstantPrompt ~= chk then
-				ST.InstantPrompt = chk
-				ST.InstantFired = false
-				ST.Busy = false
+			if HV.ST.InstantPrompt ~= chk then
+				HV.ST.InstantPrompt = chk
+				HV.ST.InstantFired = false
+				HV.ST.Busy = false
 			end
 			line.Rotation = ctr
-			if ST.InstantFired or ST.Busy then return end
-			ST.Busy = true
-			ST.InstantFired = true
+			if HV.ST.InstantFired or HV.ST.Busy then return end
+			HV.ST.Busy = true
+			HV.ST.InstantFired = true
 			task.spawn(function()
 				-- 2 frame supaya Rotation terbaca client sebelum tekan
 				for _ = 1, 2 do RunService.RenderStepped:Wait() end
-				if not (isOn() and curMode() == "Instant") then
-					ST.Busy = false
+				if not (isOn() and HV.curMode() == "Instant") then
+					HV.ST.Busy = false
 					return
 				end
 				pcall(function()
 					if line.Parent then line.Rotation = ctr end
 				end)
-				fireInstant(line, ctr)
-				task.delay(0.12, function() ST.Busy = false end)
+				HV.fireInstant(line, ctr)
+				task.delay(0.12, function() HV.ST.Busy = false end)
 			end)
 			return
 		end
 
-		local prev = ST.PrevRot
-		ST.PrevRot = lr
-		if ST.Busy then return end
+		local prev = HV.ST.PrevRot
+		HV.ST.PrevRot = lr
+		if HV.ST.Busy then return end
 
 		local hit
 		if mode == "Legit" then
 			-- tekan di TENGAH zona putih
-			hit = inArc(lr, sR, eR)
+			hit = HV.inArc(lr, sR, eR)
 			if not hit and prev and dt and dt > 0 then
 				hit = crossed(prev, lr, ctr)
 			end
@@ -10986,68 +10987,68 @@ table.insert(CONNS, RunService.RenderStepped:Connect(function(dt)
 			end
 		end
 
-		if hit then trigger() end
+		if hit then HV.trigger() end
 	end)
 end))
 
 -- ===== bridge hub (toggle, mode, zona) =====
-local function setGenMode(m)
-	FeatureState.GenSkillMode = normMode(m)
-	resetState()
-	pcall(refreshToggleVisuals)
+function HV.setGenMode(m)
+	HV.FeatureState.GenSkillMode = HV.normMode(m)
+	HV.resetState()
+	pcall(HV.refreshToggleVisuals)
 end
 
-Callbacks["Survivor / GenSkill"] = function(v)
-	FeatureState.GenSkill = (v == true)
-	if not isOn() and SharedEnv.HanxSkillReleaseMutes then pcall(SharedEnv.HanxSkillReleaseMutes) end
-	resetState()
-	pcall(refreshToggleVisuals)
+HV.Callbacks["Survivor / GenSkill"] = function(v)
+	HV.FeatureState.GenSkill = (v == true)
+	if not isOn() and HV.SharedEnv.HanxSkillReleaseMutes then pcall(HV.SharedEnv.HanxSkillReleaseMutes) end
+	HV.resetState()
+	pcall(HV.refreshToggleVisuals)
 end
-Callbacks["Survivor / GenNormal"] = function(v)
+HV.Callbacks["Survivor / GenNormal"] = function(v)
 	if v == true then
-		setGenMode("Normal")
-	elseif FeatureState.GenSkillMode == "Normal" then
-		setGenMode("Legit")
+		HV.setGenMode("Normal")
+	elseif HV.FeatureState.GenSkillMode == "Normal" then
+		HV.setGenMode("Legit")
 	else
-		pcall(refreshToggleVisuals)
+		pcall(HV.refreshToggleVisuals)
 	end
 end
-Callbacks["Survivor / GenLegit"] = function(v)
+HV.Callbacks["Survivor / GenLegit"] = function(v)
 	if v == true then
-		setGenMode("Legit")
-	elseif curMode() == "Legit" then
-		setGenMode("Normal")
+		HV.setGenMode("Legit")
+	elseif HV.curMode() == "Legit" then
+		HV.setGenMode("Normal")
 	else
-		pcall(refreshToggleVisuals)
+		pcall(HV.refreshToggleVisuals)
 	end
 end
-Callbacks["Survivor / GenInstant"] = function(v)
+HV.Callbacks["Survivor / GenInstant"] = function(v)
 	if v == true then
-		setGenMode("Instant")
-	elseif FeatureState.GenSkillMode == "Instant" then
-		setGenMode("Legit")
+		HV.setGenMode("Instant")
+	elseif HV.FeatureState.GenSkillMode == "Instant" then
+		HV.setGenMode("Legit")
 	else
-		pcall(refreshToggleVisuals)
+		pcall(HV.refreshToggleVisuals)
 	end
 end
 
-Callbacks["Survivor / GenCenter"] = function(v)
-	FeatureState.GenSkillCenter = safeClamp(math.floor((tonumber(v) or 113) + 0.5), 0, 359)
-	resetState()
-	pcall(refreshToggleVisuals)
+HV.Callbacks["Survivor / GenCenter"] = function(v)
+	HV.FeatureState.GenSkillCenter = HV.safeClamp(math.floor((tonumber(v) or 113) + 0.5), 0, 359)
+	HV.resetState()
+	pcall(HV.refreshToggleVisuals)
 end
-Callbacks["Survivor / GenHalf"] = function(v)
-	FeatureState.GenSkillHalf = safeClamp(math.floor((tonumber(v) or 7) + 0.5), 1, 30)
-	pcall(refreshToggleVisuals)
+HV.Callbacks["Survivor / GenHalf"] = function(v)
+	HV.FeatureState.GenSkillHalf = HV.safeClamp(math.floor((tonumber(v) or 7) + 0.5), 1, 30)
+	pcall(HV.refreshToggleVisuals)
 end
 
-SharedEnv.HanxGenSkillStop = function()
-	FeatureState.GenSkill = false
-	if SharedEnv.HanxSkillReleaseMutes then pcall(SharedEnv.HanxSkillReleaseMutes) end
-	resetState()
-	for _, c in ipairs(CONNS) do pcall(function() c:Disconnect() end) end
-	table.clear(CONNS)
-	SharedEnv.HanxGenSkillStop = nil
+HV.SharedEnv.HanxGenSkillStop = function()
+	HV.FeatureState.GenSkill = false
+	if HV.SharedEnv.HanxSkillReleaseMutes then pcall(HV.SharedEnv.HanxSkillReleaseMutes) end
+	HV.resetState()
+	for _, c in ipairs(HV.CONNS) do pcall(function() c:Disconnect() end) end
+	table.clear(HV.CONNS)
+	HV.SharedEnv.HanxGenSkillStop = nil
 end
 end
 
@@ -11064,10 +11065,10 @@ local CollectionService = game:GetService("CollectionService")
 local LP = Players.LocalPlayer
 
 -- re-execute: matikan instance lama biar gak dobel
-if SharedEnv.HanxAutoPalletStop then pcall(SharedEnv.HanxAutoPalletStop) end
+if HV.SharedEnv.HanxAutoPalletStop then pcall(HV.SharedEnv.HanxAutoPalletStop) end
 
 local CFG = {
-    Distance  = math.clamp(tonumber(FeatureState.AutoPalletDistance) or 9, 5, 60), -- killer masuk radius ini -> drop
+    Distance  = math.clamp(tonumber(HV.FeatureState.AutoPalletDistance) or 9, 5, 60), -- killer masuk radius ini -> drop
     Method    = "Remote",
     Reach     = 12,    -- jarak maksimal lo ke pallet
     Cooldown  = 0,     -- 0 = tanpa delay antar drop
@@ -11080,11 +11081,11 @@ local CFG = {
 }
 
 local pallets, used, tries, prompts = {}, {}, {}, {}
-local lastFire = 0
+HV.lastFire = 0
 local active = false
 local conns = {}
 
-local function findPalletRoot(point)
+function HV.findPalletRoot(point)
     local anc = point.Parent
     while anc and anc ~= workspace do
         if anc:IsA("Model") or anc:IsA("Folder") then return anc end
@@ -11093,9 +11094,9 @@ local function findPalletRoot(point)
     return point.Parent
 end
 
-local function addPallet(obj)
+function HV.addPallet(obj)
     if obj.Name == "PalletPoint" or obj.Name == "PalletPointSlide" then
-        local root = findPalletRoot(obj)
+        local root = HV.findPalletRoot(obj)
         if root and not pallets[root] then pallets[root] = true end
     elseif (obj.Name == "Pallet" or obj.Name == "Palletwrong")
         and (obj:IsA("Model") or obj:IsA("Folder")) then
@@ -11107,29 +11108,29 @@ local function scan()
     local map = workspace:FindFirstChild("Map") or workspace
     for _, obj in ipairs(map:GetDescendants()) do
         if not active then break end
-        addPallet(obj)
+        HV.addPallet(obj)
     end
 end
 
-local function getPoint(pal)
+function HV.getPoint(pal)
     return pal:FindFirstChild("PalletPoint", true)
         or pal:FindFirstChild("PalletPointSlide", true)
         or pal:FindFirstChildWhichIsA("BasePart", true)
 end
 
-local function getSlidePoint(pal)
+function HV.getSlidePoint(pal)
     return pal:FindFirstChild("PalletPointSlide", true)
         or pal:FindFirstChild("PalletPoint", true)
 end
 
-local function getPrompt(pal)
+function HV.getPrompt(pal)
     if prompts[pal] and prompts[pal].Parent then return prompts[pal] end
     for _, obj in ipairs(pal:GetDescendants()) do
         if obj:IsA("ProximityPrompt") then prompts[pal] = obj; return obj end
     end
 end
 
-local HINTS = {
+HV.HINTS = {
     "zombie", "slasher", "monster", "killer", "veil", "stalker",
     "masked", "abysswalker", "hunter", "butcher", "nina"
 }
@@ -11147,14 +11148,14 @@ local function isKillerChar(char)
         return true
     end
     local n = string.lower(char.Name)
-    for _, kw in ipairs(HINTS) do
+    for _, kw in ipairs(HV.HINTS) do
         if n:find(kw, 1, true) then return true end
     end
     return false
 end
 
 local killerCache, killerCacheAt = {}, 0
-local function getKillers()
+function HV.getKillers()
     local now = os.clock()
     if (now - killerCacheAt) < 0.25 then return killerCache end
     killerCacheAt = now
@@ -11187,15 +11188,15 @@ local function getKillers()
 end
 
 -- riwayat posisi killer buat deteksi fake (maju-mundur)
-local hist = setmetatable({}, { __mode = "k" })
+HV.hist = setmetatable({}, { __mode = "k" })
 
-local function recordKillers()
+function HV.recordKillers()
     local now = os.clock()
-    for _, entry in ipairs(getKillers()) do
+    for _, entry in ipairs(HV.getKillers()) do
         local hrp = entry.hrp
         if hrp and hrp.Parent then
-            local h = hist[hrp]
-            if not h then h = {}; hist[hrp] = h end
+            local h = HV.hist[hrp]
+            if not h then h = {}; HV.hist[hrp] = h end
             h[#h + 1] = { t = now, pos = hrp.Position }
             while #h > 1 and now - h[1].t > 0.6 do table.remove(h, 1) end
         end
@@ -11203,9 +11204,9 @@ local function recordKillers()
 end
 
 -- true kalau killer beneran commit: jaraknya ke pallet terus mengecil selama window
-local function isCommitted(hrp, point)
+function HV.isCommitted(hrp, point)
     if not CFG.AntiFake or CFG.FakeWindow <= 0 then return true end
-    local h = hist[hrp]
+    local h = HV.hist[hrp]
     if not h or #h < 3 then return false end
     local W = CFG.FakeWindow
     local pp = point.Position
@@ -11226,13 +11227,13 @@ local function isCommitted(hrp, point)
 end
 
 -- killer masuk area pallet (radius slider) DAN beneran mendekat
-local function killerEntering(point)
-    for _, entry in ipairs(getKillers()) do
+function HV.killerEntering(point)
+    for _, entry in ipairs(HV.getKillers()) do
         local hrp = entry.hrp
         if hrp and hrp.Parent then
             local vel = hrp.AssemblyLinearVelocity or Vector3.zero
             local pos = hrp.Position + vel * CFG.Lead
-            if (pos - point.Position).Magnitude <= CFG.Distance and isCommitted(hrp, point) then
+            if (pos - point.Position).Magnitude <= CFG.Distance and HV.isCommitted(hrp, point) then
                 return true
             end
         end
@@ -11240,19 +11241,19 @@ local function killerEntering(point)
     return false
 end
 
-local function dropPallet(pal)
+function HV.dropPallet(pal)
     local fired = false
     if CFG.Method ~= "Prompt" then
         local remotes = ReplicatedStorage:FindFirstChild("Remotes")
         local folder = remotes and remotes:FindFirstChild("Pallet")
         local event = folder and folder:FindFirstChild("PalletDropEvent")
-        local target = getSlidePoint(pal)
+        local target = HV.getSlidePoint(pal)
         if event and target then
             fired = pcall(function() event:FireServer(target) end)
         end
     end
     if CFG.Method ~= "Remote" then
-        local prompt = getPrompt(pal)
+        local prompt = HV.getPrompt(pal)
         if prompt and typeof(fireproximityprompt) == "function" then
             local ok = pcall(fireproximityprompt, prompt)
             fired = fired or ok
@@ -11262,7 +11263,7 @@ local function dropPallet(pal)
 end
 
 local function step()
-    if not active or os.clock() - lastFire < CFG.Cooldown then return end
+    if not active or os.clock() - HV.lastFire < CFG.Cooldown then return end
 
     -- kalau lo sendiri killer, jangan jalan
     local myTeam = LP.Team
@@ -11272,20 +11273,20 @@ local function step()
     local root = char and char:FindFirstChild("HumanoidRootPart")
     local hum = char and char:FindFirstChildOfClass("Humanoid")
     if not root or not hum or hum.Health <= 0 then return end
-    if #getKillers() == 0 then return end
-    recordKillers()
+    if #HV.getKillers() == 0 then return end
+    HV.recordKillers()
 
     local best, bestDist = nil, CFG.Reach
     for pal in pairs(pallets) do
         if not pal.Parent then
             pallets[pal] = nil
         elseif not used[pal] or os.clock() - used[pal] >= CFG.PerPallet then
-            local point = getPoint(pal)
+            local point = HV.getPoint(pal)
             local destroyed = pal:GetAttribute("Destroyed") or pal:GetAttribute("Broken")
             if point and not destroyed and (tries[pal] or 0) < CFG.MaxTries then
                 local playerDist = (root.Position - point.Position).Magnitude
                 if playerDist < bestDist then
-                    if killerEntering(point) then
+                    if HV.killerEntering(point) then
                         best, bestDist = pal, playerDist
                     end
                 end
@@ -11294,10 +11295,10 @@ local function step()
     end
 
     if best then
-        lastFire = os.clock()
-        used[best] = lastFire
+        HV.lastFire = os.clock()
+        used[best] = HV.lastFire
         tries[best] = (tries[best] or 0) + 1
-        dropPallet(best)
+        HV.dropPallet(best)
     end
 end
 
@@ -11306,29 +11307,29 @@ local function stop()
     for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
     conns = {}
     pallets, used, tries = {}, {}, {}
-    hist = setmetatable({}, { __mode = "k" })
+    HV.hist = setmetatable({}, { __mode = "k" })
 end
 
-local function start()
+function HV.start()
     if active then return end
     active = true
     scan()
-    conns[#conns + 1] = workspace.DescendantAdded:Connect(addPallet)
+    conns[#conns + 1] = workspace.DescendantAdded:Connect(HV.addPallet)
     conns[#conns + 1] = RunService.Heartbeat:Connect(function() pcall(step) end)
     conns[#conns + 1] = LP.CharacterAdded:Connect(function() used, tries = {}, {} end)
 end
 
-SharedEnv.HanxAutoPalletStop = function()
+HV.SharedEnv.HanxAutoPalletStop = function()
     stop()
-    FeatureState.AutoPallet = false
-    SharedEnv.HanxAutoPalletStop = nil
+    HV.FeatureState.AutoPallet = false
+    HV.SharedEnv.HanxAutoPalletStop = nil
 end
 
 -- ===== Bridge hub =====
-Callbacks["Survivor / AutoPallet"] = function(v)
-    FeatureState.AutoPallet = (v == true)
-    if FeatureState.AutoPallet then
-        local okS, errS = pcall(start)
+HV.Callbacks["Survivor / AutoPallet"] = function(v)
+    HV.FeatureState.AutoPallet = (v == true)
+    if HV.FeatureState.AutoPallet then
+        local okS, errS = pcall(HV.start)
         if not okS then
             active = false
             warn("[HANX] Auto Pallet gagal start: " .. tostring(errS))
@@ -11337,23 +11338,23 @@ Callbacks["Survivor / AutoPallet"] = function(v)
         stop()
     end
 end
-Callbacks["Survivor / AutoPalletDistance"] = function(v)
+HV.Callbacks["Survivor / AutoPalletDistance"] = function(v)
     local d = math.clamp(tonumber(v) or 9, 5, 60)
-    FeatureState.AutoPalletDistance = d
+    HV.FeatureState.AutoPalletDistance = d
     CFG.Distance = d
-    pcall(refreshToggleVisuals)
+    pcall(HV.refreshToggleVisuals)
 end
 end
 
 -- ===== REJOIN / SERVER HOP (FREE) =====
 do
-local rejoinBusy = false
+HV.rejoinBusy = false
 
 -- Notifikasi "Teleport Failed" dari Roblox disembunyikan kalau bisa diakses.
-local function hideTeleportPopup(duration)
+function HV.hideTeleportPopup(duration)
 	task.spawn(function()
 		local stopAt = os.clock() + (duration or 12)
-		while os.clock() < stopAt and not unloaded do
+		while os.clock() < stopAt and not HV.unloaded do
 			pcall(function()
 				local coreGui = game:GetService("CoreGui")
 				for _, gui in ipairs(coreGui:GetChildren()) do
@@ -11361,7 +11362,7 @@ local function hideTeleportPopup(duration)
 						local found = false
 						for _, d in ipairs(gui:GetDescendants()) do
 							if d:IsA("TextLabel") then
-								local t = string.lower(safeToString(d.Text, ""))
+								local t = string.lower(HV.safeToString(d.Text, ""))
 								if string.find(t, "teleport failed", 1, true)
 									or string.find(t, "attempted to teleport", 1, true) then
 									found = true
@@ -11382,38 +11383,38 @@ local function hideTeleportPopup(duration)
 end
 
 -- Cara 1: teleport ke server yang sama. Cara 2 dipakai kalau cara 1 ditolak game.
-local function teleportToServer(jobId)
-	if rejoinBusy then return end
-	rejoinBusy = true
-	hideTeleportPopup(14)
+function HV.teleportToServer(jobId)
+	if HV.rejoinBusy then return end
+	HV.rejoinBusy = true
+	HV.hideTeleportPopup(14)
 	local startJob = game.JobId
 	if jobId and jobId ~= "" then
 		pcall(function()
-			TeleportService:TeleportToPlaceInstance(game.PlaceId, jobId, LocalPlayer)
+			HV.TeleportService:TeleportToPlaceInstance(game.PlaceId, jobId, LocalPlayer)
 		end)
 	end
 	task.delay(5, function()
 		if game.JobId ~= startJob then
-			rejoinBusy = false
+			HV.rejoinBusy = false
 			return
 		end
 		-- game menolak teleport ke server tertentu, coba teleport biasa
-		pcall(function() TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
-		task.delay(5, function() rejoinBusy = false end)
+		pcall(function() HV.TeleportService:Teleport(game.PlaceId, LocalPlayer) end)
+		task.delay(5, function() HV.rejoinBusy = false end)
 	end)
 end
 
-Callbacks["Misc / Rejoin"] = function(v)
+HV.Callbacks["Misc / Rejoin"] = function(v)
 	if v ~= true then return end
-	teleportToServer(game.JobId)
+	HV.teleportToServer(game.JobId)
 end
 
-local function fetchPublicServers()
+function HV.fetchPublicServers()
 	local url = "https://games.roblox.com/v1/games/" .. tostring(game.PlaceId)
 		.. "/servers/Public?sortOrder=Desc&limit=100&excludeFullGames=true"
 	local ok, body = pcall(function() return game:HttpGet(url) end)
 	if not ok or type(body) ~= "string" or #body == 0 then return {} end
-	local decOk, data = pcall(function() return HttpService:JSONDecode(body) end)
+	local decOk, data = pcall(function() return HV.HttpService:JSONDecode(body) end)
 	if not decOk or type(data) ~= "table" or type(data.data) ~= "table" then return {} end
 	local list = {}
 	for _, srv in ipairs(data.data) do
@@ -11425,67 +11426,67 @@ local function fetchPublicServers()
 	return list
 end
 
-Callbacks["Misc / ServerHop"] = function(v)
+HV.Callbacks["Misc / ServerHop"] = function(v)
 	if v ~= true then return end
 	task.spawn(function()
-		local servers = fetchPublicServers()
+		local servers = HV.fetchPublicServers()
 		if #servers == 0 then
-			teleportToServer(nil)
+			HV.teleportToServer(nil)
 			return
 		end
-		teleportToServer(servers[math.random(1, #servers)].id)
+		HV.teleportToServer(servers[math.random(1, #servers)].id)
 	end)
 end
 
-Callbacks["Misc / ServerLow"] = function(v)
+HV.Callbacks["Misc / ServerLow"] = function(v)
 	if v ~= true then return end
 	task.spawn(function()
-		local servers = fetchPublicServers()
+		local servers = HV.fetchPublicServers()
 		if #servers == 0 then
-			teleportToServer(nil)
+			HV.teleportToServer(nil)
 			return
 		end
 		table.sort(servers, function(a, b) return (a.playing or 0) < (b.playing or 0) end)
-		teleportToServer(servers[1].id)
+		HV.teleportToServer(servers[1].id)
 	end)
 end
 end
 
-Callbacks["Config / ResetPos"] = function()
-	GUIRefs.Root.Position = UDim2.fromScale(0.5, 0.5)
-	lockRootInsideScreen()
+HV.Callbacks["Config / ResetPos"] = function()
+	HV.GUIRefs.Root.Position = UDim2.fromScale(0.5, 0.5)
+	HV.lockRootInsideScreen()
 end
-Callbacks["Config / CopyUserId"] = function()
-	copyToClip(tostring(LocalPlayer.UserId))
+HV.Callbacks["Config / CopyUserId"] = function()
+	HV.copyToClip(tostring(LocalPlayer.UserId))
 end
-Callbacks["Config / CopyBuyUrl"] = function()
-	copyToClip(HANX_ENDPOINTS.website)
+HV.Callbacks["Config / CopyBuyUrl"] = function()
+	HV.copyToClip(HV.HANX_ENDPOINTS.website)
 end
 
 -- ============================================================================
 -- -- HOME --
 -- ============================================================================
 --=====HOME & REDEEM KEY FREE/VIP======----
-local function buildHome()
+function HV.buildHome()
 	local function goToPage(pageName)
-		if type(GUIRefs.SelectPage) ~= "function" then return end
-		for _, p in ipairs(GUIRefs.Pages or {}) do
+		if type(HV.GUIRefs.SelectPage) ~= "function" then return end
+		for _, p in ipairs(HV.GUIRefs.Pages or {}) do
 			if p.Name == pageName then
-				pcall(GUIRefs.SelectPage, p)
+				pcall(HV.GUIRefs.SelectPage, p)
 				return
 			end
 		end
 	end
 
 	local function trHome(text)
-		if type(SharedEnv.HanxLangTranslate) == "function" then
-			return SharedEnv.HanxLangTranslate(text)
+		if type(HV.SharedEnv.HanxLangTranslate) == "function" then
+			return HV.SharedEnv.HanxLangTranslate(text)
 		end
 		return text
 	end
 
 	local function addChip(parent, text, width, bgColor, order)
-		local chip = make("Frame", {
+		local chip = HV.make("Frame", {
 			BackgroundColor3 = bgColor or Color3.fromRGB(40, 38, 70),
 			BackgroundTransparency = 0.05,
 			BorderSizePixel = 0,
@@ -11493,31 +11494,31 @@ local function buildHome()
 			LayoutOrder = order or 0,
 		}, parent)
 		corner(chip, 99)
-		stroke(chip, Color3.fromRGB(136, 130, 180), 1, 0.5)
-		local lbl = make("TextLabel", {
+		HV.stroke(chip, Color3.fromRGB(136, 130, 180), 1, 0.5)
+		local lbl = HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
 			Text = text,
-			TextColor3 = WHITE,
-			TextSize = fsz(9.5),
+			TextColor3 = HV.WHITE,
+			TextSize = HV.fsz(9.5),
 			Font = Enum.Font.GothamBold,
 		}, chip)
 		return chip, lbl
 	end
 
 	-- ===== HERO =====
-	local heroCard = make("Frame", {
+	local heroCard = HV.make("Frame", {
 		Name = "HomeHero",
 		BackgroundColor3 = Color3.fromRGB(26, 24, 48),
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		ClipsDescendants = true,
-		LayoutOrder = nextOrder(GUIRefs.LeftColumn),
-	}, GUIRefs.LeftColumn)
+		LayoutOrder = HV.nextOrder(HV.GUIRefs.LeftColumn),
+	}, HV.GUIRefs.LeftColumn)
 	corner(heroCard, 22)
-	stroke(heroCard, Color3.fromRGB(104, 98, 160), 1, 0.35)
-	pad(heroCard, 12, 12, 10, 10)
+	HV.stroke(heroCard, Color3.fromRGB(104, 98, 160), 1, 0.35)
+	HV.pad(heroCard, 12, 12, 10, 10)
 
 	local heroGrad = Instance.new("UIGradient")
 	heroGrad.Rotation = 22
@@ -11533,14 +11534,14 @@ local function buildHome()
 		t:Play()
 	end
 
-	local heroRow = make("Frame", {
+	local heroRow = HV.make("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = 0,
 	}, heroCard)
 
-	local heroGlow = make("Frame", {
+	local heroGlow = HV.make("Frame", {
 		BackgroundColor3 = Color3.fromRGB(100, 92, 160),
 		BackgroundTransparency = 0.94,
 		BorderSizePixel = 0,
@@ -11548,7 +11549,7 @@ local function buildHome()
 		Position = UDim2.new(1, -86, 0.5, -46),
 	}, heroRow)
 	corner(heroGlow, 999)
-	local heroGlowSmall = make("Frame", {
+	local heroGlowSmall = HV.make("Frame", {
 		BackgroundColor3 = Color3.fromRGB(140, 110, 150),
 		BackgroundTransparency = 0.95,
 		BorderSizePixel = 0,
@@ -11557,11 +11558,11 @@ local function buildHome()
 	}, heroRow)
 	corner(heroGlowSmall, 999)
 
-	local heroLogo = createLogoBadge(heroRow, UDim2.fromOffset(46, 46), UDim2.fromOffset(0, 0), 13, HANX_ASSETS.logo_id)
+	local heroLogo = HV.createLogoBadge(heroRow, UDim2.fromOffset(46, 46), UDim2.fromOffset(0, 0), 13, HV.HANX_ASSETS.logo_id)
 	heroLogo.AnchorPoint = Vector2.new(0, 0.5)
 	heroLogo.Position = UDim2.new(0, 0, 0.5, 0)
 
-	local heroText = make("Frame", {
+	local heroText = HV.make("Frame", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(56, 0),
 		Size = UDim2.new(1, -56, 0, 0),
@@ -11570,44 +11571,44 @@ local function buildHome()
 	}, heroRow)
 	listLayout(heroText, Enum.FillDirection.Vertical, 3)
 
-	GUIRefs.HeroTitleLabel = make("TextLabel", {
+	HV.GUIRefs.HeroTitleLabel = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = "HANX HUB",
-		TextColor3 = WHITE,
-		TextSize = fsz(21),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(21),
 		Font = Enum.Font.GothamBlack,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = 0,
 	}, heroText)
-	make("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 16 }, GUIRefs.HeroTitleLabel)
-	GUIRefs.HeroTitleGradient = Instance.new("UIGradient")
-	GUIRefs.HeroTitleGradient.Color = ColorSequence.new({
+	HV.make("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 16 }, HV.GUIRefs.HeroTitleLabel)
+	HV.GUIRefs.HeroTitleGradient = Instance.new("UIGradient")
+	HV.GUIRefs.HeroTitleGradient.Color = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, Color3.fromRGB(170, 168, 200)),
 		ColorSequenceKeypoint.new(0.32, Color3.fromRGB(194, 192, 216)),
 		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(240, 240, 248)),
 		ColorSequenceKeypoint.new(0.68, Color3.fromRGB(194, 192, 216)),
 		ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 168, 200)),
 	})
-	GUIRefs.HeroTitleGradient.Offset = Vector2.new(-0.6, 0)
-	GUIRefs.HeroTitleGradient.Parent = GUIRefs.HeroTitleLabel
+	HV.GUIRefs.HeroTitleGradient.Offset = Vector2.new(-0.6, 0)
+	HV.GUIRefs.HeroTitleGradient.Parent = HV.GUIRefs.HeroTitleLabel
 
-	local heroSub = make("TextLabel", {
+	local heroSub = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		Text = trHome(State.IsVip and "THANK YOU FOR CHOOSING HANX HUB — ALL UNLOCKED" or "THANK YOU FOR USING HANX HUB — FREE + VIP TIERS"),
+		Text = trHome(HV.State.IsVip and "THANK YOU FOR CHOOSING HANX HUB — ALL UNLOCKED" or "THANK YOU FOR USING HANX HUB — FREE + VIP TIERS"),
 		TextColor3 = Color3.fromRGB(212, 210, 228),
-		TextSize = fsz(10.5),
+		TextSize = HV.fsz(10.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
 		LayoutOrder = 1,
 	}, heroText)
-	make("UITextSizeConstraint", { MaxTextSize = 11, MinTextSize = 8.5 }, heroSub)
+	HV.make("UITextSizeConstraint", { MaxTextSize = 11, MinTextSize = 8.5 }, heroSub)
 
-	local chipRow = make("Frame", {
+	local chipRow = HV.make("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 20),
 		LayoutOrder = 2,
@@ -11615,25 +11616,25 @@ local function buildHome()
 	local chipLayout = listLayout(chipRow, Enum.FillDirection.Horizontal, 5)
 	chipLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 	addChip(chipRow, "v4.0", 42, Color3.fromRGB(42, 40, 76), 0)
-	local tierChip, tierChipLbl = addChip(chipRow, State.IsVip and "VIP" or trHome("FREE"), 58, State.IsVip and Theme.AccentDeep or Color3.fromRGB(36, 34, 64), 1)
+	local tierChip, tierChipLbl = addChip(chipRow, HV.State.IsVip and "VIP" or trHome("FREE"), 58, HV.State.IsVip and HV.Theme.AccentDeep or Color3.fromRGB(36, 34, 64), 1)
 	addChip(chipRow, "HANX HUB", 76, Color3.fromRGB(32, 30, 58), 2)
 
-	local heroMeta = make("TextLabel", {
+	local heroMeta = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = "Place ID: " .. tostring(game.PlaceId) .. " • Engine: Hanx Hub",
 		TextColor3 = Color3.fromRGB(168, 164, 198),
-		TextSize = fsz(9),
+		TextSize = HV.fsz(9),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
 		LayoutOrder = 3,
 	}, heroText)
-	make("UITextSizeConstraint", { MaxTextSize = 9.5, MinTextSize = 7.5 }, heroMeta)
+	HV.make("UITextSizeConstraint", { MaxTextSize = 9.5, MinTextSize = 7.5 }, heroMeta)
 
 	-- ===== SESSION & QUICK ACTIONS =====
-	local quickCard = make("Frame", {
+	local quickCard = HV.make("Frame", {
 		Name = "HomeQuickActions",
 		BackgroundColor3 = Color3.fromRGB(24, 22, 46),
 		BackgroundTransparency = 0.16,
@@ -11641,11 +11642,11 @@ local function buildHome()
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		ClipsDescendants = true,
-		LayoutOrder = nextOrder(GUIRefs.LeftColumn),
-	}, GUIRefs.LeftColumn)
+		LayoutOrder = HV.nextOrder(HV.GUIRefs.LeftColumn),
+	}, HV.GUIRefs.LeftColumn)
 	corner(quickCard, 22)
-	stroke(quickCard, Color3.fromRGB(92, 86, 146), 1, 0.45)
-	pad(quickCard, 12, 12, 10, 10)
+	HV.stroke(quickCard, Color3.fromRGB(92, 86, 146), 1, 0.45)
+	HV.pad(quickCard, 12, 12, 10, 10)
 	listLayout(quickCard, Enum.FillDirection.Vertical, 7)
 
 	local quickGrad = Instance.new("UIGradient")
@@ -11661,43 +11662,43 @@ local function buildHome()
 		t:Play()
 	end
 
-	local quickTitleRow = make("Frame", {
+	local quickTitleRow = HV.make("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 24),
 		LayoutOrder = 0,
 	}, quickCard)
 	local quickTitleLayout = listLayout(quickTitleRow, Enum.FillDirection.Horizontal, 7)
 	quickTitleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	local quickBadge = make("Frame", {
-		BackgroundColor3 = Theme.AccentDeep,
+	local quickBadge = HV.make("Frame", {
+		BackgroundColor3 = HV.Theme.AccentDeep,
 		BackgroundTransparency = 0.05,
 		BorderSizePixel = 0,
 		Size = UDim2.fromOffset(22, 22),
 		LayoutOrder = 0,
 	}, quickTitleRow)
 	corner(quickBadge, 8)
-	stroke(quickBadge, Color3.fromRGB(130, 124, 180), 1, 0.45)
-	addIcon(quickBadge, "sparkles", 11, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	local quickTitle = make("TextLabel", {
+	HV.stroke(quickBadge, Color3.fromRGB(130, 124, 180), 1, 0.45)
+	HV.addIcon(quickBadge, "sparkles", 11, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local quickTitle = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, -30, 1, 0),
 		Text = "SESSION & QUICK ACTIONS",
-		TextColor3 = WHITE,
-		TextSize = fsz(12),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(12),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = 1,
 	}, quickTitleRow)
-	make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, quickTitle)
+	HV.make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, quickTitle)
 
-	local statsRow = make("Frame", {
+	local statsRow = HV.make("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 50),
 		LayoutOrder = 1,
 	}, quickCard)
 
 	local function makeStatTile(titleText, iconName, pos, sizeX)
-		local tile = make("Frame", {
+		local tile = HV.make("Frame", {
 			BackgroundColor3 = Color3.fromRGB(34, 32, 60),
 			BackgroundTransparency = 0.25,
 			BorderSizePixel = 0,
@@ -11705,25 +11706,25 @@ local function buildHome()
 			Size = UDim2.new(sizeX, -4, 1, 0),
 		}, statsRow)
 		corner(tile, 12)
-		stroke(tile, Color3.fromRGB(88, 82, 140), 1, 0.5)
-		addIcon(tile, iconName, 10, Color3.fromRGB(160, 156, 196), UDim2.fromOffset(7, 7))
-		make("TextLabel", {
+		HV.stroke(tile, Color3.fromRGB(88, 82, 140), 1, 0.5)
+		HV.addIcon(tile, iconName, 10, Color3.fromRGB(160, 156, 196), UDim2.fromOffset(7, 7))
+		HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(21, 6),
 			Size = UDim2.new(1, -24, 0, 10),
 			Text = titleText,
 			TextColor3 = Color3.fromRGB(160, 156, 192),
-			TextSize = fsz(8),
+			TextSize = HV.fsz(8),
 			Font = Enum.Font.GothamBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}, tile)
-		local val = make("TextLabel", {
+		local val = HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(7, 19),
 			Size = UDim2.new(1, -12, 0, 20),
 			Text = "-",
-			TextColor3 = WHITE,
-			TextSize = fsz(12),
+			TextColor3 = HV.WHITE,
+			TextSize = HV.fsz(12),
 			Font = Enum.Font.GothamBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
@@ -11735,51 +11736,51 @@ local function buildHome()
 	local autoTile, autoVal = makeStatTile("AUTO LOAD", "zap", UDim2.new(0.333, 2, 0, 0), 0.333)
 	local idTile, idVal = makeStatTile("USER ID", "copy", UDim2.new(0.667, 4, 0, 0), 0.333)
 	idVal.Text = tostring(LocalPlayer.UserId)
-	idVal.TextSize = fsz(10)
+	idVal.TextSize = HV.fsz(10)
 
-	local idCopyBtn = make("TextButton", {
+	local idCopyBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		Text = "",
 	}, idTile)
-	trackConn(idCopyBtn.MouseButton1Click:Connect(function()
-		copyToClip(tostring(LocalPlayer.UserId))
+	HV.trackConn(idCopyBtn.MouseButton1Click:Connect(function()
+		HV.copyToClip(tostring(LocalPlayer.UserId))
 		idVal.Text = trHome("ID Copied")
 		idVal.TextColor3 = Color3.fromRGB(150, 190, 170)
 		task.delay(1.1, function()
 			if idVal and idVal.Parent then
 				idVal.Text = tostring(LocalPlayer.UserId)
-				idVal.TextColor3 = WHITE
+				idVal.TextColor3 = HV.WHITE
 			end
 		end)
 	end))
 
-	table.insert(DynamicVipHooks, function(isVip)
+	table.insert(HV.DynamicVipHooks, function(isVip)
 		if heroSub and heroSub.Parent then
 			heroSub.Text = trHome(isVip and "THANK YOU FOR CHOOSING HANX HUB — ALL UNLOCKED" or "THANK YOU FOR USING HANX HUB — FREE + VIP TIERS")
 		end
 		if tierChipLbl and tierChipLbl.Parent and tierChip and tierChip.Parent then
 			tierChipLbl.Text = isVip and "VIP" or trHome("FREE")
-			tierChip.BackgroundColor3 = isVip and Theme.AccentDeep or Color3.fromRGB(36, 34, 64)
+			tierChip.BackgroundColor3 = isVip and HV.Theme.AccentDeep or Color3.fromRGB(36, 34, 64)
 		end
 		if tierVal and tierVal.Parent then
 			tierVal.Text = isVip and "VIP" or trHome("FREE")
-			tierVal.TextColor3 = isVip and Color3.fromRGB(206, 188, 144) or WHITE
+			tierVal.TextColor3 = isVip and Color3.fromRGB(206, 188, 144) or HV.WHITE
 		end
 		if autoVal and autoVal.Parent then
-			local on = FeatureState.AutoLoadEnabled and true or false
-			autoVal.Text = on and ("ON • " .. tostring(safeToString(FeatureState.AutoLoadSlotName, "default"))) or "OFF"
-			autoVal.TextColor3 = on and Color3.fromRGB(150, 190, 170) or WHITE
+			local on = HV.FeatureState.AutoLoadEnabled and true or false
+			autoVal.Text = on and ("ON • " .. tostring(HV.safeToString(HV.FeatureState.AutoLoadSlotName, "default"))) or "OFF"
+			autoVal.TextColor3 = on and Color3.fromRGB(150, 190, 170) or HV.WHITE
 		end
 	end)
 
-	local shortcutLbl = make("TextLabel", {
+	local shortcutLbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 12),
 		Text = "SHORTCUTS",
 		TextColor3 = Color3.fromRGB(168, 164, 198),
-		TextSize = fsz(9),
+		TextSize = HV.fsz(9),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = 2,
@@ -11787,12 +11788,12 @@ local function buildHome()
 
 	local function addShortcut(parent, pageName, size, pos, order)
 		local pageObj
-		for _, pg in ipairs(GUIRefs.Pages or {}) do
+		for _, pg in ipairs(HV.GUIRefs.Pages or {}) do
 			if pg.Name == pageName then pageObj = pg break end
 		end
 		if not pageObj then return end
 		local accent = pageObj.Color or Color3.fromRGB(150, 142, 190)
-		local btn = make("TextButton", {
+		local btn = HV.make("TextButton", {
 			AutoButtonColor = false,
 			BackgroundColor3 = Color3.fromRGB(30, 28, 54),
 			BackgroundTransparency = 0.25,
@@ -11803,8 +11804,8 @@ local function buildHome()
 			Text = "",
 		}, parent)
 		corner(btn, 10)
-		local st = stroke(btn, accent, 1, 0.55)
-		local chip = make("Frame", {
+		local st = HV.stroke(btn, accent, 1, 0.55)
+		local chip = HV.make("Frame", {
 			BackgroundColor3 = accent,
 			BackgroundTransparency = 0.86,
 			BorderSizePixel = 0,
@@ -11812,54 +11813,54 @@ local function buildHome()
 			Position = UDim2.fromOffset(7, 5),
 		}, btn)
 		corner(chip, 8)
-		addIcon(chip, pageObj.Icon or "star", 12, accent, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-		make("TextLabel", {
+		HV.addIcon(chip, pageObj.Icon or "star", 12, accent, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			Position = UDim2.fromOffset(34, 0),
 			Size = UDim2.new(1, -48, 1, 0),
 			Text = pageName,
-			TextColor3 = WHITE,
-			TextSize = fsz(10.5),
+			TextColor3 = HV.WHITE,
+			TextSize = HV.fsz(10.5),
 			Font = Enum.Font.GothamBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}, btn)
-		addIcon(btn, "chevron-right", 10, Color3.fromRGB(140, 136, 176), UDim2.new(1, -14, 0.5, 0), Vector2.new(0, 0.5))
-		trackConn(btn.MouseEnter:Connect(function()
-			tween(btn, { BackgroundTransparency = 0 }, 0.14)
+		HV.addIcon(btn, "chevron-right", 10, Color3.fromRGB(140, 136, 176), UDim2.new(1, -14, 0.5, 0), Vector2.new(0, 0.5))
+		HV.trackConn(btn.MouseEnter:Connect(function()
+			HV.tween(btn, { BackgroundTransparency = 0 }, 0.14)
 			st.Transparency = 0.25
 		end))
-		trackConn(btn.MouseLeave:Connect(function()
-			tween(btn, { BackgroundTransparency = 0.25 }, 0.18)
+		HV.trackConn(btn.MouseLeave:Connect(function()
+			HV.tween(btn, { BackgroundTransparency = 0.25 }, 0.18)
 			st.Transparency = 0.55
 		end))
-		trackConn(btn.MouseButton1Click:Connect(function()
+		HV.trackConn(btn.MouseButton1Click:Connect(function()
 			goToPage(pageName)
 		end))
 	end
 
-	local rowA = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 3 }, quickCard)
+	local rowA = HV.make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 3 }, quickCard)
 	addShortcut(rowA, "Survivor", UDim2.new(0.5, -3, 1, 0), UDim2.fromOffset(0, 0))
 	addShortcut(rowA, "Visuals", UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0))
 
-	local rowB = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 4 }, quickCard)
+	local rowB = HV.make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 4 }, quickCard)
 	addShortcut(rowB, "Killer", UDim2.new(0.5, -3, 1, 0), UDim2.fromOffset(0, 0))
 	addShortcut(rowB, "Misc", UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0))
 
-	local rowC = make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 5 }, quickCard)
+	local rowC = HV.make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 5 }, quickCard)
 	addShortcut(rowC, "Config", UDim2.new(1, 0, 1, 0), UDim2.fromOffset(0, 0))
 
 	-- ===== REDEEM KEY =====
-	local redeemCard = make("Frame", {
+	local redeemCard = HV.make("Frame", {
 		Name = "HomeRedeem",
 		BackgroundColor3 = Color3.fromRGB(28, 26, 54),
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = nextOrder(GUIRefs.RightColumn),
-	}, GUIRefs.RightColumn)
+		LayoutOrder = HV.nextOrder(HV.GUIRefs.RightColumn),
+	}, HV.GUIRefs.RightColumn)
 	corner(redeemCard, 22)
-	local redeemStroke = stroke(redeemCard, Theme.Stroke, 1, 0.4)
-	pad(redeemCard, 12, 12, 10, 10)
+	local redeemStroke = HV.stroke(redeemCard, HV.Theme.Stroke, 1, 0.4)
+	HV.pad(redeemCard, 12, 12, 10, 10)
 	listLayout(redeemCard, Enum.FillDirection.Vertical, 8)
 
 	local redeemGrad = Instance.new("UIGradient")
@@ -11875,85 +11876,85 @@ local function buildHome()
 		t:Play()
 	end
 
-	local redeemTitleRow = make("Frame", {
+	local redeemTitleRow = HV.make("Frame", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 30),
 		LayoutOrder = 0,
 	}, redeemCard)
 	local redeemTitleLayout = listLayout(redeemTitleRow, Enum.FillDirection.Horizontal, 8)
 	redeemTitleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	local redeemBadge = make("Frame", {
-		BackgroundColor3 = Theme.AccentDeep,
+	local redeemBadge = HV.make("Frame", {
+		BackgroundColor3 = HV.Theme.AccentDeep,
 		BorderSizePixel = 0,
 		Size = UDim2.fromOffset(28, 28),
 		LayoutOrder = 0,
 	}, redeemTitleRow)
 	corner(redeemBadge, 9)
-	stroke(redeemBadge, Color3.fromRGB(130, 124, 180), 1, 0.4)
-	addIcon(redeemBadge, "key-round", 14, WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	HV.stroke(redeemBadge, Color3.fromRGB(130, 124, 180), 1, 0.4)
+	HV.addIcon(redeemBadge, "key-round", 14, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
-	local redeemTitle = make("TextLabel", {
+	local redeemTitle = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, -36, 1, 0),
 		Text = "REDEEM KEY",
-		TextColor3 = WHITE,
-		TextSize = fsz(13),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(13),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = 1,
 	}, redeemTitleRow)
-	make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, redeemTitle)
+	HV.make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, redeemTitle)
 
-	local keyWrap = make("Frame", {
-		BackgroundColor3 = Theme.Control,
+	local keyWrap = HV.make("Frame", {
+		BackgroundColor3 = HV.Theme.Control,
 		BackgroundTransparency = 0.2,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 34),
 		LayoutOrder = 1,
 	}, redeemCard)
 	corner(keyWrap, 10)
-	local keyWrapStroke = stroke(keyWrap, Theme.Stroke, 1, 0.42)
-	addIcon(keyWrap, "key-round", 13, Color3.fromRGB(160, 156, 194), UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5))
+	local keyWrapStroke = HV.stroke(keyWrap, HV.Theme.Stroke, 1, 0.42)
+	HV.addIcon(keyWrap, "key-round", 13, Color3.fromRGB(160, 156, 194), UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5))
 
-	local keyInput = make("TextBox", {
+	local keyInput = HV.make("TextBox", {
 		ClearTextOnFocus = false,
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(30, 0),
 		Size = UDim2.new(1, -40, 1, 0),
 		PlaceholderText = "HANX-XXXX-XXXX",
-		PlaceholderColor3 = Theme.Muted,
-		Text = State.Key,
-		TextColor3 = WHITE,
-		TextSize = fsz(12),
+		PlaceholderColor3 = HV.Theme.Muted,
+		Text = HV.State.Key,
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(12),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		TextEditable = not State.RedeemLocked,
+		TextEditable = not HV.State.RedeemLocked,
 	}, keyWrap)
 
-	trackConn(keyInput.Focused:Connect(function()
-		tween(keyWrap, { BackgroundColor3 = Theme.Hover }, 0.16)
-		tween(keyWrapStroke, { Color = WHITE, Transparency = 0.2 }, 0.16)
+	HV.trackConn(keyInput.Focused:Connect(function()
+		HV.tween(keyWrap, { BackgroundColor3 = HV.Theme.Hover }, 0.16)
+		HV.tween(keyWrapStroke, { Color = HV.WHITE, Transparency = 0.2 }, 0.16)
 	end))
-	trackConn(keyInput.FocusLost:Connect(function()
-		tween(keyWrap, { BackgroundColor3 = Theme.Control }, 0.2)
-		tween(keyWrapStroke, { Color = Theme.Stroke, Transparency = 0.42 }, 0.2)
+	HV.trackConn(keyInput.FocusLost:Connect(function()
+		HV.tween(keyWrap, { BackgroundColor3 = HV.Theme.Control }, 0.2)
+		HV.tween(keyWrapStroke, { Color = HV.Theme.Stroke, Transparency = 0.42 }, 0.2)
 	end))
 
-	local redeemBtn = make("TextButton", {
+	local redeemBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = State.RedeemLocked and Theme.AccentDeep or Theme.Accent,
+		BackgroundColor3 = HV.State.RedeemLocked and HV.Theme.AccentDeep or HV.Theme.Accent,
 		Size = UDim2.new(1, 0, 0, 38),
-		Text = trHome(State.RedeemLocked and "LOCKED • REDEEMED" or "Redeem VIP Key"),
-		TextColor3 = WHITE,
-		TextSize = fsz(13),
+		Text = trHome(HV.State.RedeemLocked and "LOCKED • REDEEMED" or "Redeem VIP Key"),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(13),
 		Font = Enum.Font.GothamBold,
 		LayoutOrder = 2,
 	}, redeemCard)
 	corner(redeemBtn, 11)
-	luxFill(redeemBtn, Color3.fromRGB(108, 96, 184), Color3.fromRGB(68, 58, 128))
+	HV.luxFill(redeemBtn, Color3.fromRGB(108, 96, 184), Color3.fromRGB(68, 58, 128))
 
-	local statusBox = make("Frame", {
-		BackgroundColor3 = Theme.Control,
+	local statusBox = HV.make("Frame", {
+		BackgroundColor3 = HV.Theme.Control,
 		BackgroundTransparency = 0.45,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
@@ -11961,86 +11962,86 @@ local function buildHome()
 		LayoutOrder = 3,
 	}, redeemCard)
 	corner(statusBox, 10)
-	stroke(statusBox, Theme.Stroke, 1, 0.55)
-	pad(statusBox, 9, 9, 6, 6)
+	HV.stroke(statusBox, HV.Theme.Stroke, 1, 0.55)
+	HV.pad(statusBox, 9, 9, 6, 6)
 
-	local statusSub = make("TextLabel", {
+	local statusSub = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		Text = trHome(State.StatusMsg),
+		Text = trHome(HV.State.StatusMsg),
 		TextColor3 = Color3.fromRGB(190, 188, 212),
-		TextSize = fsz(10),
+		TextSize = HV.fsz(10),
 		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
 	}, statusBox)
-	make("UITextSizeConstraint", { MaxTextSize = 10.5, MinTextSize = 8 }, statusSub)
+	HV.make("UITextSizeConstraint", { MaxTextSize = 10.5, MinTextSize = 8 }, statusSub)
 
 	local isBusy = false
 	local function syncHomeVip(isVip, expiringSoon, remSec, pulse)
 		if not redeemCard or not redeemCard.Parent then return end
-		keyInput.TextEditable = (not State.RedeemLocked) and (not isBusy)
+		keyInput.TextEditable = (not HV.State.RedeemLocked) and (not isBusy)
 		if expiringSoon then
 			local secLabel = string.format("%.1fs", math.max(0, remSec or 0))
-			redeemStroke.Color = WHITE
-			redeemBtn.BackgroundColor3 = pulse and Theme.Accent or Theme.AccentDeep
-			redeemBtn.TextColor3 = WHITE
+			redeemStroke.Color = HV.WHITE
+			redeemBtn.BackgroundColor3 = pulse and HV.Theme.Accent or HV.Theme.AccentDeep
+			redeemBtn.TextColor3 = HV.WHITE
 			redeemBtn.Text = trHome("LOCKED • EXP " .. secLabel)
 			statusSub.Text = trHome("EXPIRING IN " .. secLabel)
-			statusSub.TextColor3 = WHITE
+			statusSub.TextColor3 = HV.WHITE
 		elseif isVip then
-			redeemStroke.Color = WHITE
-			tween(redeemBtn, { BackgroundColor3 = Theme.AccentDeep }, 0.2)
-			redeemBtn.TextColor3 = WHITE
+			redeemStroke.Color = HV.WHITE
+			HV.tween(redeemBtn, { BackgroundColor3 = HV.Theme.AccentDeep }, 0.2)
+			redeemBtn.TextColor3 = HV.WHITE
 			redeemBtn.Text = trHome("LOCKED • SAVED VIP")
-			statusSub.Text = trHome((remSec and remSec > 0) and ("VIP SAVED • EXP: " .. formatDuration(remSec)) or State.StatusMsg)
-			statusSub.TextColor3 = WHITE
+			statusSub.Text = trHome((remSec and remSec > 0) and ("VIP SAVED • EXP: " .. HV.formatDuration(remSec)) or HV.State.StatusMsg)
+			statusSub.TextColor3 = HV.WHITE
 		elseif not isBusy then
-			redeemStroke.Color = Theme.Stroke
-			tween(redeemBtn, { BackgroundColor3 = Theme.Accent }, 0.2)
-			redeemBtn.TextColor3 = WHITE
+			redeemStroke.Color = HV.Theme.Stroke
+			HV.tween(redeemBtn, { BackgroundColor3 = HV.Theme.Accent }, 0.2)
+			redeemBtn.TextColor3 = HV.WHITE
 			redeemBtn.Text = trHome("Redeem VIP Key")
-			statusSub.Text = trHome(State.StatusMsg)
+			statusSub.Text = trHome(HV.State.StatusMsg)
 			statusSub.TextColor3 = Color3.fromRGB(212, 204, 242)
 		end
 	end
 
-	table.insert(DynamicVipHooks, syncHomeVip)
-	syncHomeVip(State.IsVip, State.ExpiringSoon, State.ExpiresAt and (State.ExpiresAt - os.clock()) or nil, true)
+	table.insert(HV.DynamicVipHooks, syncHomeVip)
+	syncHomeVip(HV.State.IsVip, HV.State.ExpiringSoon, HV.State.ExpiresAt and (HV.State.ExpiresAt - os.clock()) or nil, true)
 
-	trackConn(redeemBtn.MouseButton1Click:Connect(function()
-		if State.IsVip == true or State.RedeemLocked == true or isBusy then return end
+	HV.trackConn(redeemBtn.MouseButton1Click:Connect(function()
+		if HV.State.IsVip == true or HV.State.RedeemLocked == true or isBusy then return end
 		isBusy = true
 		local raw = keyInput.Text or ""
 		redeemBtn.Text = trHome("Verifying...")
 		statusSub.Text = trHome("Checking ID bind, EXP & usage...")
-		statusSub.TextColor3 = WHITE
+		statusSub.TextColor3 = HV.WHITE
 		task.spawn(function()
-			local ok, msg = verifyKeyAgainstWeb(raw)
+			local ok, msg = HV.verifyKeyAgainstWeb(raw)
 			isBusy = false
 			if not redeemBtn or not redeemBtn.Parent then return end
-			State.StatusMsg = msg
+			HV.State.StatusMsg = msg
 			if not ok then
 				statusSub.Text = trHome(msg)
-				statusSub.TextColor3 = WHITE
+				statusSub.TextColor3 = HV.WHITE
 				redeemBtn.Text = trHome("Redeem VIP Key")
-				tween(redeemBtn, { BackgroundColor3 = Theme.Accent }, 0.2)
-				redeemBtn.TextColor3 = WHITE
+				HV.tween(redeemBtn, { BackgroundColor3 = HV.Theme.Accent }, 0.2)
+				redeemBtn.TextColor3 = HV.WHITE
 			else
-				tickVipState()
+				HV.tickVipState()
 			end
-			invokeCallback("Home / RedeemKey", { key = State.Key, valid = ok, message = msg })
+			invokeCallback("Home / RedeemKey", { key = HV.State.Key, valid = ok, message = msg })
 		end)
 	end))
 
 	-- ===== LINKS =====
-	local linkYt = addLinkCard(GUIRefs.RightColumn, "YOUTUBE", "play-circle", HANX_ENDPOINTS.youtube, "Home / CopyYoutube", Color3.fromRGB(160, 44, 62))
-	local linkDiscord = addLinkCard(GUIRefs.RightColumn, "DISCORD", "message-square", HANX_ENDPOINTS.discord, "Home / CopyDiscord", Color3.fromRGB(64, 78, 170))
-	local linkWebsite = addLinkCard(GUIRefs.RightColumn, "WEBSITE", "globe", HANX_ENDPOINTS.website, "Home / CopyWebsite", Color3.fromRGB(44, 102, 150))
+	local linkYt = HV.addLinkCard(HV.GUIRefs.RightColumn, "YOUTUBE", "play-circle", HV.HANX_ENDPOINTS.youtube, "Home / CopyYoutube", Color3.fromRGB(160, 44, 62))
+	local linkDiscord = HV.addLinkCard(HV.GUIRefs.RightColumn, "DISCORD", "message-square", HV.HANX_ENDPOINTS.discord, "Home / CopyDiscord", Color3.fromRGB(64, 78, 170))
+	local linkWebsite = HV.addLinkCard(HV.GUIRefs.RightColumn, "WEBSITE", "globe", HV.HANX_ENDPOINTS.website, "Home / CopyWebsite", Color3.fromRGB(44, 102, 150))
 
 	-- Home: dua kolom tersusun rapat tanpa baris kosong dan tanpa scroll.
-	local homeLayout = ActiveLayout
+	local homeLayout = HV.ActiveLayout
 	if homeLayout and homeLayout.mode == "home" then
 		for i, obj in ipairs({ heroCard, quickCard }) do
 			obj.Parent = homeLayout.left
@@ -12055,9 +12056,9 @@ end
 -- ======= HANX HUB: FULL VISUALS (ACCURATE GEN + SPECTRUM COLOR + MERGED) =====
 -- ============================================================================
 --=====FULL VISUALS & ESP FREE======----
-local Workspace = workspace
+HV.Workspace = workspace
 
-local HanxFullVisuals = {
+HV.HanxFullVisuals = {
 	SurvivorEsp     = false,
 	KillerEsp       = false,
 	ShowNameDist    = true,
@@ -12111,45 +12112,45 @@ local HanxFullVisuals = {
 	PlayerElapsed = 0,
 	KeepUntil     = {},
 }
-SharedEnv.HanxFullVisuals = HanxFullVisuals
+HV.SharedEnv.HanxFullVisuals = HV.HanxFullVisuals
 
-local _VisualConnections = {}
-local function trackVisualConn(conn)
+HV._VisualConnections = {}
+function HV.trackVisualConn(conn)
 	if conn then
-		table.insert(_VisualConnections, conn)
+		table.insert(HV._VisualConnections, conn)
 	end
 	return conn
 end
 
-local function isVisualStale()
-	return unloaded or not isTokenValid()
+function HV.isVisualStale()
+	return HV.unloaded or not HV.isTokenValid()
 end
 
-local function destroySafe(inst)
+function HV.destroySafe(inst)
 	if inst and inst.Parent then
 		pcall(function() inst:Destroy() end)
 	end
 end
 
-local function isValidObj(obj)
+function HV.isValidObj(obj)
 	return typeof(obj) == "Instance" and obj.Parent ~= nil
 end
 
-local function isInsideMap(inst)
-	if not isValidObj(inst) then return false end
-	local map = Workspace:FindFirstChild("Map")
-	if not map then return inst:IsDescendantOf(Workspace) end
+function HV.isInsideMap(inst)
+	if not HV.isValidObj(inst) then return false end
+	local map = HV.Workspace:FindFirstChild("Map")
+	if not map then return inst:IsDescendantOf(HV.Workspace) end
 	return inst:IsDescendantOf(map)
 end
 
-local function isBearTrapObj(obj)
-	if not isValidObj(obj) then return false end
-	local name = string.lower(safeToString(obj.Name, ""))
+function HV.isBearTrapObj(obj)
+	if not HV.isValidObj(obj) then return false end
+	local name = string.lower(HV.safeToString(obj.Name, ""))
 	name = string.gsub(name, "[%s_%-]", "")
 	return name == "beartrap" or name == "beartrapmodel" or string.find(name, "beartrap", 1, true) ~= nil
 end
 
-local function getCharacterRoot(char)
+function HV.getCharacterRoot(char)
 	if not char or not char.Parent then return nil end
 	return char:FindFirstChild("HumanoidRootPart")
 		or char:FindFirstChild("UpperTorso")
@@ -12157,8 +12158,8 @@ local function getCharacterRoot(char)
 		or char.PrimaryPart
 end
 
-local function getGeneratorCorePart(obj)
-	if not isValidObj(obj) or not isInsideMap(obj) then return nil end
+function HV.getGeneratorCorePart(obj)
+	if not HV.isValidObj(obj) or not HV.isInsideMap(obj) then return nil end
 
 	if obj:IsA("BasePart") then
 		if obj.Name == "Generator" then
@@ -12223,36 +12224,36 @@ local function getGeneratorCorePart(obj)
 	return nil
 end
 
-local function cacheObject(obj)
+function HV.cacheObject(obj)
 	if not obj then return end
-	local ln = string.lower(safeToString(obj.Name, ""))
+	local ln = string.lower(HV.safeToString(obj.Name, ""))
 	if string.find(ln, "scp", 1, true) then
-		HanxFullVisuals.CachedSCP[obj] = true
+		HV.HanxFullVisuals.CachedSCP[obj] = true
 	end
 	if obj.Name == "Pallet" or obj.Name == "Palletwrong" then
-		HanxFullVisuals.CachedPallet[obj] = true
+		HV.HanxFullVisuals.CachedPallet[obj] = true
 	end
-	if isBearTrapObj(obj) then
-		HanxFullVisuals.CachedTrap[obj] = true
+	if HV.isBearTrapObj(obj) then
+		HV.HanxFullVisuals.CachedTrap[obj] = true
 	end
 end
 
-local function removeESP(obj)
+function HV.removeESP(obj)
 	if not obj then return end
-	local h = HanxFullVisuals.ESPObjects[obj]
+	local h = HV.HanxFullVisuals.ESPObjects[obj]
 	if h then
-		destroySafe(h)
-		HanxFullVisuals.ESPObjects[obj] = nil
+		HV.destroySafe(h)
+		HV.HanxFullVisuals.ESPObjects[obj] = nil
 	end
 end
 
-local function createESP(obj, color)
-	if not isValidObj(obj) then return end
-	local h = HanxFullVisuals.ESPObjects[obj]
+function HV.createESP(obj, color)
+	if not HV.isValidObj(obj) then return end
+	local h = HV.HanxFullVisuals.ESPObjects[obj]
 	if h and h.Parent then
 		h.FillColor = color
 		h.OutlineColor = color
-		h.FillTransparency = HanxFullVisuals.Transparency
+		h.FillTransparency = HV.HanxFullVisuals.Transparency
 		return
 	end
 
@@ -12260,23 +12261,23 @@ local function createESP(obj, color)
 	hl.Name = "__HanxObjectESP__"
 	hl.FillColor = color
 	hl.OutlineColor = color
-	hl.FillTransparency = HanxFullVisuals.Transparency
+	hl.FillTransparency = HV.HanxFullVisuals.Transparency
 	hl.OutlineTransparency = 0.3
 	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	hl.Parent = obj
-	HanxFullVisuals.ESPObjects[obj] = hl
+	HV.HanxFullVisuals.ESPObjects[obj] = hl
 
-	trackVisualConn(obj.AncestryChanged:Connect(function(_, parent)
+	HV.trackVisualConn(obj.AncestryChanged:Connect(function(_, parent)
 		if not parent then
-			removeESP(obj)
+			HV.removeESP(obj)
 		end
 	end))
 end
 
-local function getObjectPosition(obj)
-	if not isValidObj(obj) then return nil end
+function HV.getObjectPosition(obj)
+	if not HV.isValidObj(obj) then return nil end
 	if obj.Name == "Generator" then
-		local core = getGeneratorCorePart(obj)
+		local core = HV.getGeneratorCorePart(obj)
 		if core then return core.Position end
 		return nil
 	end
@@ -12293,12 +12294,12 @@ local function getObjectPosition(obj)
 	return part and part.Position or nil
 end
 
-local function removeWindowESP(model)
+function HV.removeWindowESP(model)
 	if not model then return end
-	local data = HanxFullVisuals.WindowObjects[model]
+	local data = HV.HanxFullVisuals.WindowObjects[model]
 	if data then
-		destroySafe(data.highlight)
-		destroySafe(data.box)
+		HV.destroySafe(data.highlight)
+		HV.destroySafe(data.box)
 		if data.bottomPart and data.bottomPart.Parent then
 			pcall(function()
 				local original = data.bottomPart:GetAttribute("ESP_OrigTrans")
@@ -12308,14 +12309,14 @@ local function removeWindowESP(model)
 				end
 			end)
 		end
-		HanxFullVisuals.WindowObjects[model] = nil
+		HV.HanxFullVisuals.WindowObjects[model] = nil
 	end
 end
 
-local function handleWindowObject(child)
-	if not HanxFullVisuals.Vault or not child or child.Name ~= "VaultTrigger" then return end
+function HV.handleWindowObject(child)
+	if not HV.HanxFullVisuals.Vault or not child or child.Name ~= "VaultTrigger" then return end
 	local model = child.Parent
-	if not model or not model:IsA("Model") or HanxFullVisuals.WindowObjects[model] then return end
+	if not model or not model:IsA("Model") or HV.HanxFullVisuals.WindowObjects[model] then return end
 
 	local bottomPart = model:FindFirstChild("Bottom")
 	if not bottomPart or not bottomPart:IsA("BasePart") then
@@ -12340,7 +12341,7 @@ local function handleWindowObject(child)
 	box.Name = "HanxWindowBox"
 	box.Adornee = bottomPart
 	box.Size = bottomPart.Size
-	box.Color3 = HanxFullVisuals.Colors.Window
+	box.Color3 = HV.HanxFullVisuals.Colors.Window
 	box.Transparency = 0.3
 	box.AlwaysOnTop = true
 	box.ZIndex = 5
@@ -12349,88 +12350,88 @@ local function handleWindowObject(child)
 	local hl = Instance.new("Highlight")
 	hl.Name = "HanxWindowHighlight"
 	hl.Adornee = model
-	hl.FillColor = HanxFullVisuals.Colors.Window
-	hl.FillTransparency = HanxFullVisuals.Transparency
-	hl.OutlineColor = HanxFullVisuals.Colors.Window
+	hl.FillColor = HV.HanxFullVisuals.Colors.Window
+	hl.FillTransparency = HV.HanxFullVisuals.Transparency
+	hl.OutlineColor = HV.HanxFullVisuals.Colors.Window
 	hl.OutlineTransparency = 0.1
 	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	hl.Parent = model
 
-	HanxFullVisuals.WindowObjects[model] = {
+	HV.HanxFullVisuals.WindowObjects[model] = {
 		highlight = hl,
 		box = box,
 		bottomPart = bottomPart,
 	}
 end
 
-local function scanAllWindows()
-	if not HanxFullVisuals.Vault then return end
-	local map = Workspace:FindFirstChild("Map")
+function HV.scanAllWindows()
+	if not HV.HanxFullVisuals.Vault then return end
+	local map = HV.Workspace:FindFirstChild("Map")
 	if not map then return end
 	for _, obj in ipairs(map:GetDescendants()) do
 		if obj.Name == "VaultTrigger" then
-			handleWindowObject(obj)
+			HV.handleWindowObject(obj)
 		end
 	end
 end
 
-local function clearAllBearTrapESP()
-	for obj, h in pairs(HanxFullVisuals.TrapHighlights) do
-		destroySafe(h)
+function HV.clearAllBearTrapESP()
+	for obj, h in pairs(HV.HanxFullVisuals.TrapHighlights) do
+		HV.destroySafe(h)
 		if obj then
-			destroySafe(obj:FindFirstChild("__HanxBearTrapLabel"))
+			HV.destroySafe(obj:FindFirstChild("__HanxBearTrapLabel"))
 		end
-		HanxFullVisuals.TrapHighlights[obj] = nil
+		HV.HanxFullVisuals.TrapHighlights[obj] = nil
 	end
 end
 
-local function applyBearTrapESP(obj, root)
-	if not isBearTrapObj(obj) then return end
+function HV.applyBearTrapESP(obj, root)
+	if not HV.isBearTrapObj(obj) then return end
 	local adornee = obj:IsA("BasePart") and obj
 		or (obj:IsA("Model") and (obj.PrimaryPart or obj:FindFirstChildWhichIsA("BasePart", true)))
 		or obj:FindFirstChildWhichIsA("BasePart", true)
 	if not adornee or not root then return end
-	if (adornee.Position - root.Position).Magnitude > HanxFullVisuals.Distance then
-		local existing = HanxFullVisuals.TrapHighlights[obj]
+	if (adornee.Position - root.Position).Magnitude > HV.HanxFullVisuals.Distance then
+		local existing = HV.HanxFullVisuals.TrapHighlights[obj]
 		if existing then
-			destroySafe(existing)
-			HanxFullVisuals.TrapHighlights[obj] = nil
+			HV.destroySafe(existing)
+			HV.HanxFullVisuals.TrapHighlights[obj] = nil
 		end
 		return
 	end
 
-	local h = HanxFullVisuals.TrapHighlights[obj]
+	local h = HV.HanxFullVisuals.TrapHighlights[obj]
 	if not h or not h.Parent then
 		h = Instance.new("Highlight")
 		h.Name = "Hanx_BearTrap_ESP"
 		h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 		h.OutlineTransparency = 0
 		h.Parent = obj
-		HanxFullVisuals.TrapHighlights[obj] = h
+		HV.HanxFullVisuals.TrapHighlights[obj] = h
 	end
 	h.Adornee = obj
-	h.FillColor = HanxFullVisuals.Colors.BearTrap
-	h.OutlineColor = HanxFullVisuals.Colors.BearTrap
-	h.FillTransparency = HanxFullVisuals.Transparency
+	h.FillColor = HV.HanxFullVisuals.Colors.BearTrap
+	h.OutlineColor = HV.HanxFullVisuals.Colors.BearTrap
+	h.FillTransparency = HV.HanxFullVisuals.Transparency
 	h.Enabled = true
 end
 
-local function normalizeGenPercent(raw)
+function HV.normalizeGenPercent(raw)
 	local num = tonumber(raw)
 	if not num then return nil end
 	if num >= 0 and num <= 1 then
-		return math.floor(safeClamp(num * 100, 0, 100) + 0.5)
+		return math.floor(HV.safeClamp(num * 100, 0, 100) + 0.5)
 	end
-	return math.floor(safeClamp(num, 0, 100) + 0.5)
+	return math.floor(HV.safeClamp(num, 0, 100) + 0.5)
 end
 
-local GEN_DONE_NAMES = {
+HV.GEN_DONE_NAMES = {
 	Completed = true, Complete = true, Repaired = true, RepairDone = true,
 	Done = true, Finished = true, IsCompleted = true, IsRepaired = true, IsDone = true,
 }
-local GEN_PROGRESS_KEYS = { "RepairProgress", "ProgressRepair", "Progress", "Repair", "CurrentProgress", "Percent", "GeneratorProgress" }
+HV.GEN_PROGRESS_KEYS = { "RepairProgress", "ProgressRepair", "Progress", "Repair", "CurrentProgress", "Percent", "GeneratorProgress" }
 
-local function isGenFlagTrue(v)
+function HV.isGenFlagTrue(v)
 	if v == true then return true end
 	if typeof(v) == "number" then return v == 1 end
 	if typeof(v) == "string" then
@@ -12440,7 +12441,7 @@ local function isGenFlagTrue(v)
 	return false
 end
 
-local function isGenProgressFullValue(v)
+function HV.isGenProgressFullValue(v)
 	local num = tonumber(v)
 	if not num then return false end
 	if num >= 99.5 and num <= 100 then return true end
@@ -12448,38 +12449,38 @@ local function isGenProgressFullValue(v)
 	return false
 end
 
-local function isGeneratorProgressFull(model)
-	if not isValidObj(model) then return false end
-	for _, k in ipairs(GEN_PROGRESS_KEYS) do
+function HV.isGeneratorProgressFull(model)
+	if not HV.isValidObj(model) then return false end
+	for _, k in ipairs(HV.GEN_PROGRESS_KEYS) do
 		local a = model:GetAttribute(k)
-		if (typeof(a) == "number" or typeof(a) == "string") and isGenProgressFullValue(a) then return true end
+		if (typeof(a) == "number" or typeof(a) == "string") and HV.isGenProgressFullValue(a) then return true end
 	end
 	for _, desc in ipairs(model:GetDescendants()) do
 		if desc:IsA("NumberValue") or desc:IsA("IntValue") or desc:IsA("StringValue") then
-			for _, k in ipairs(GEN_PROGRESS_KEYS) do
-				if desc.Name == k and isGenProgressFullValue(desc.Value) then return true end
+			for _, k in ipairs(HV.GEN_PROGRESS_KEYS) do
+				if desc.Name == k and HV.isGenProgressFullValue(desc.Value) then return true end
 			end
-		elseif desc:IsA("BoolValue") and GEN_DONE_NAMES[desc.Name] and desc.Value == true then
+		elseif desc:IsA("BoolValue") and HV.GEN_DONE_NAMES[desc.Name] and desc.Value == true then
 			return true
 		end
 	end
 	return false
 end
 
-local function computeGeneratorProgress(model)
-	if not isValidObj(model) then return 0 end
+function HV.computeGeneratorProgress(model)
+	if not HV.isValidObj(model) then return 0 end
 	for _, k in ipairs({ "Completed", "Repaired", "Done", "Finished", "Complete" }) do
-		if isGenFlagTrue(model:GetAttribute(k)) then return 100 end
+		if HV.isGenFlagTrue(model:GetAttribute(k)) then return 100 end
 	end
-	if isGeneratorProgressFull(model) then return 100 end
+	if HV.isGeneratorProgressFull(model) then return 100 end
 
-	local keys = GEN_PROGRESS_KEYS
+	local keys = HV.GEN_PROGRESS_KEYS
 	for _, k in ipairs(keys) do
 		local attr = model:GetAttribute(k)
 		if typeof(attr) == "number" then
-			return normalizeGenPercent(attr) or 0
+			return HV.normalizeGenPercent(attr) or 0
 		elseif typeof(attr) == "string" then
-			local p = normalizeGenPercent(string.match(attr, "[%d%.]+"))
+			local p = HV.normalizeGenPercent(string.match(attr, "[%d%.]+"))
 			if p then return p end
 		end
 	end
@@ -12491,13 +12492,13 @@ local function computeGeneratorProgress(model)
 		if desc:IsA("NumberValue") or desc:IsA("IntValue") then
 			for _, k in ipairs(keys) do
 				if desc.Name == k then
-					return normalizeGenPercent(desc.Value) or 0
+					return HV.normalizeGenPercent(desc.Value) or 0
 				end
 			end
 		elseif desc:IsA("StringValue") then
 			for _, k in ipairs(keys) do
 				if desc.Name == k then
-					local p = normalizeGenPercent(string.match(safeToString(desc.Value, ""), "[%d%.]+"))
+					local p = HV.normalizeGenPercent(string.match(HV.safeToString(desc.Value, ""), "[%d%.]+"))
 					if p then return p end
 				end
 			end
@@ -12522,42 +12523,42 @@ local function computeGeneratorProgress(model)
 end
 
 -- ===== [GEN PROGRESS] Label bar neon di atas tiap generator (world ESP) =====
-local GEN_LBL_GREEN = Color3.fromRGB(85, 255, 190)
-local GEN_LBL_GLOW = Color3.fromRGB(40, 245, 175)
-local GEN_LBL_FAIL = Color3.fromRGB(255, 90, 105)
-local GEN_LBL_FILL = ColorSequence.new({
+HV.GEN_LBL_GREEN = Color3.fromRGB(85, 255, 190)
+HV.GEN_LBL_GLOW = Color3.fromRGB(40, 245, 175)
+HV.GEN_LBL_FAIL = Color3.fromRGB(255, 90, 105)
+HV.GEN_LBL_FILL = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(0, 150, 112)),
 	ColorSequenceKeypoint.new(0.45, Color3.fromRGB(22, 250, 150)),
 	ColorSequenceKeypoint.new(0.8, Color3.fromRGB(75, 255, 200)),
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(95, 238, 255)),
 })
-local GEN_LBL_FILL_DONE = ColorSequence.new({
+HV.GEN_LBL_FILL_DONE = ColorSequence.new({
 	ColorSequenceKeypoint.new(0, Color3.fromRGB(10, 215, 150)),
 	ColorSequenceKeypoint.new(0.48, Color3.fromRGB(80, 255, 195)),
 	ColorSequenceKeypoint.new(1, Color3.fromRGB(120, 245, 255)),
 })
-local GEN_LBL_FAIL_FILL = ColorSequence.new(GEN_LBL_FAIL)
+HV.GEN_LBL_FAIL_FILL = ColorSequence.new(HV.GEN_LBL_FAIL)
 
-local function isGeneratorDoneStrict(model)
-	if not isValidObj(model) then return false end
+function HV.isGeneratorDoneStrict(model)
+	if not HV.isValidObj(model) then return false end
 	for _, k in ipairs({ "Completed", "Repaired", "Done", "Finished", "Complete" }) do
-		if isGenFlagTrue(model:GetAttribute(k)) then return true end
+		if HV.isGenFlagTrue(model:GetAttribute(k)) then return true end
 	end
-	if isGeneratorProgressFull(model) then return true end
+	if HV.isGeneratorProgressFull(model) then return true end
 	local totalPts, donePts = 0, 0
 	for _, desc in ipairs(model:GetDescendants()) do
-		if desc:IsA("BoolValue") and GEN_DONE_NAMES[desc.Name] and desc.Value == true then
+		if desc:IsA("BoolValue") and HV.GEN_DONE_NAMES[desc.Name] and desc.Value == true then
 			return true
 		end
 		if desc:IsA("BasePart") and string.find(desc.Name, "GeneratorPoint", 1, true) then
 			totalPts += 1
 			local done = false
 			for _, k in ipairs({ "Completed", "Repaired", "Done", "Finished" }) do
-				if isGenFlagTrue(desc:GetAttribute(k)) then done = true break end
+				if HV.isGenFlagTrue(desc:GetAttribute(k)) then done = true break end
 			end
 			if not done then
 				for _, flag in ipairs(desc:GetChildren()) do
-					if flag:IsA("BoolValue") and GEN_DONE_NAMES[flag.Name] and flag.Value then done = true break end
+					if flag:IsA("BoolValue") and HV.GEN_DONE_NAMES[flag.Name] and flag.Value then done = true break end
 				end
 			end
 			if done then donePts += 1 end
@@ -12566,8 +12567,8 @@ local function isGeneratorDoneStrict(model)
 	return totalPts > 0 and donePts >= totalPts
 end
 
-local function isGeneratorFailedStrict(model)
-	if not isValidObj(model) then return true end
+function HV.isGeneratorFailedStrict(model)
+	if not HV.isValidObj(model) then return true end
 	local failAttrs = { "Failed", "Fail", "Error", "Broken" }
 	for _, k in ipairs(failAttrs) do
 		local a = model:GetAttribute(k)
@@ -12585,7 +12586,7 @@ local function isGeneratorFailedStrict(model)
 	return false
 end
 
-local function createGenProgressLabel(corePart)
+function HV.createGenProgressLabel(corePart)
 	local gui = Instance.new("BillboardGui")
 	gui.Name = "Hanx_GenProgress"
 	gui.Adornee = corePart
@@ -12607,7 +12608,7 @@ local function createGenProgressLabel(corePart)
 	bc.CornerRadius = UDim.new(1, 0)
 	bc.Parent = bar
 	local barStroke = Instance.new("UIStroke")
-	barStroke.Color = GEN_LBL_GREEN
+	barStroke.Color = HV.GEN_LBL_GREEN
 	barStroke.Thickness = 1.1
 	barStroke.Transparency = 0.35
 	barStroke.Parent = bar
@@ -12623,7 +12624,7 @@ local function createGenProgressLabel(corePart)
 	fc.CornerRadius = UDim.new(1, 0)
 	fc.Parent = fill
 	local grad = Instance.new("UIGradient")
-	grad.Color = GEN_LBL_FILL
+	grad.Color = HV.GEN_LBL_FILL
 	grad.Parent = fill
 	local fillStroke = Instance.new("UIStroke")
 	fillStroke.Color = Color3.fromRGB(200, 255, 240)
@@ -12688,16 +12689,16 @@ local function createGenProgressLabel(corePart)
 	}
 end
 
-local function updateGeneratorLabels(dt)
-	local data = HanxFullVisuals.GenLabelData
+function HV.updateGeneratorLabels(dt)
+	local data = HV.HanxFullVisuals.GenLabelData
 	if not data or next(data) == nil then return end
 	dt = math.clamp(tonumber(dt) or 0.016, 0.001, 0.1)
 	for genObj, st in pairs(data) do
 		local gui = st.gui
-		if not isValidObj(genObj) or not gui or not gui.Parent then
-			destroySafe(gui)
+		if not HV.isValidObj(genObj) or not gui or not gui.Parent then
+			HV.destroySafe(gui)
 			data[genObj] = nil
-			if HanxFullVisuals.GenLabels[genObj] == gui then HanxFullVisuals.GenLabels[genObj] = nil end
+			if HV.HanxFullVisuals.GenLabels[genObj] == gui then HV.HanxFullVisuals.GenLabels[genObj] = nil end
 		else
 			-- Skala ikut jarak: makin jauh makin kecil supaya layar tidak penuh.
 			local part = st.corePart or gui.Adornee
@@ -12725,17 +12726,17 @@ local function updateGeneratorLabels(dt)
 			st.pulse += dt
 			local done = (not st.failed) and st.completed and st.target >= 100 and st.shown >= 99.5
 			local pulse = 0.5 + 0.5 * math.sin(st.pulse * (done and 2.2 or 3.2))
-			st.fill.Size = UDim2.fromScale(safeClamp(st.shown / 100, 0, 1), 1)
+			st.fill.Size = UDim2.fromScale(HV.safeClamp(st.shown / 100, 0, 1), 1)
 			if st.failed then
-				st.grad.Color = GEN_LBL_FAIL_FILL
-				st.barStroke.Color = GEN_LBL_FAIL
+				st.grad.Color = HV.GEN_LBL_FAIL_FILL
+				st.barStroke.Color = HV.GEN_LBL_FAIL
 				st.barStroke.Transparency = 0.12 + pulse * 0.14
-				st.fillStroke.Color = GEN_LBL_FAIL
+				st.fillStroke.Color = HV.GEN_LBL_FAIL
 				st.fillStroke.Transparency = 0.4
 				st.streak.Visible = false
 			else
-				st.grad.Color = done and GEN_LBL_FILL_DONE or GEN_LBL_FILL
-				st.barStroke.Color = done and Color3.fromRGB(150, 255, 220) or GEN_LBL_GREEN
+				st.grad.Color = done and HV.GEN_LBL_FILL_DONE or HV.GEN_LBL_FILL
+				st.barStroke.Color = done and Color3.fromRGB(150, 255, 220) or HV.GEN_LBL_GREEN
 				st.barStroke.Transparency = done and (0.06 + pulse * 0.18) or (0.3 + pulse * 0.16)
 				st.barStroke.Thickness = done and (1.2 + pulse * 0.5) or 1.1
 				st.fillStroke.Color = done and Color3.fromRGB(225, 255, 248) or Color3.fromRGB(200, 255, 240)
@@ -12770,40 +12771,40 @@ local function updateGeneratorLabels(dt)
 	end
 end
 
-local function clearGeneratorESP()
-	for obj, h in pairs(HanxFullVisuals.GenHighlights) do
-		destroySafe(h)
-		HanxFullVisuals.GenHighlights[obj] = nil
+function HV.clearGeneratorESP()
+	for obj, h in pairs(HV.HanxFullVisuals.GenHighlights) do
+		HV.destroySafe(h)
+		HV.HanxFullVisuals.GenHighlights[obj] = nil
 	end
-	for obj, gui in pairs(HanxFullVisuals.GenLabels) do
-		destroySafe(gui)
-		HanxFullVisuals.GenLabels[obj] = nil
+	for obj, gui in pairs(HV.HanxFullVisuals.GenLabels) do
+		HV.destroySafe(gui)
+		HV.HanxFullVisuals.GenLabels[obj] = nil
 	end
-	if HanxFullVisuals.GenLabelData then
-		table.clear(HanxFullVisuals.GenLabelData)
+	if HV.HanxFullVisuals.GenLabelData then
+		table.clear(HV.HanxFullVisuals.GenLabelData)
 	end
 end
 
-local function updateGeneratorESP(root, now)
-	if not HanxFullVisuals.GeneratorEsp then
-		clearGeneratorESP()
+function HV.updateGeneratorESP(root, now)
+	if not HV.HanxFullVisuals.GeneratorEsp then
+		HV.clearGeneratorESP()
 		return
 	end
 
-	if #HanxFullVisuals.CachedGenerators == 0 or (now - HanxFullVisuals.GenLastScan) >= (FeatureState.SlowMode and 40 or 20) then
-		HanxFullVisuals.GenLastScan = now
-		table.clear(HanxFullVisuals.CachedGenerators)
-		local scanRoot = Workspace:FindFirstChild("Map") or Workspace
+	if #HV.HanxFullVisuals.CachedGenerators == 0 or (now - HV.HanxFullVisuals.GenLastScan) >= (HV.FeatureState.SlowMode and 40 or 20) then
+		HV.HanxFullVisuals.GenLastScan = now
+		table.clear(HV.HanxFullVisuals.CachedGenerators)
+		local scanRoot = HV.Workspace:FindFirstChild("Map") or HV.Workspace
 		for _, obj in ipairs(scanRoot:GetDescendants()) do
 			if obj.Name == "Generator" and (obj:IsA("Model") or obj:IsA("Folder") or obj:IsA("BasePart")) then
-				if getGeneratorCorePart(obj) ~= nil then
-					table.insert(HanxFullVisuals.CachedGenerators, obj)
+				if HV.getGeneratorCorePart(obj) ~= nil then
+					table.insert(HV.HanxFullVisuals.CachedGenerators, obj)
 				end
 			end
 		end
-		table.sort(HanxFullVisuals.CachedGenerators, function(a, b)
-			local pa = getObjectPosition(a) or Vector3.zero
-			local pb = getObjectPosition(b) or Vector3.zero
+		table.sort(HV.HanxFullVisuals.CachedGenerators, function(a, b)
+			local pa = HV.getObjectPosition(a) or Vector3.zero
+			local pb = HV.getObjectPosition(b) or Vector3.zero
 			if math.abs(pa.X - pb.X) > 2 then return pa.X < pb.X end
 			return pa.Z < pb.Z
 		end)
@@ -12811,41 +12812,41 @@ local function updateGeneratorESP(root, now)
 
 	local activeGens = {}
 	local idx = 0
-	for _, genObj in ipairs(HanxFullVisuals.CachedGenerators) do
-		local corePart = getGeneratorCorePart(genObj)
-		if isValidObj(genObj) and corePart and corePart.Parent then
+	for _, genObj in ipairs(HV.HanxFullVisuals.CachedGenerators) do
+		local corePart = HV.getGeneratorCorePart(genObj)
+		if HV.isValidObj(genObj) and corePart and corePart.Parent then
 			local pos = corePart.Position
-			if (pos - root.Position).Magnitude <= HanxFullVisuals.Distance then
+			if (pos - root.Position).Magnitude <= HV.HanxFullVisuals.Distance then
 				idx += 1
 				activeGens[genObj] = true
 
-				local pct = computeGeneratorProgress(genObj)
-				local col = (pct >= 100) and Color3.fromRGB(0, 255, 0) or HanxFullVisuals.GenColor
+				local pct = HV.computeGeneratorProgress(genObj)
+				local col = (pct >= 100) and Color3.fromRGB(0, 255, 0) or HV.HanxFullVisuals.GenColor
 
-				local h = HanxFullVisuals.GenHighlights[genObj]
+				local h = HV.HanxFullVisuals.GenHighlights[genObj]
 				if not h or not h.Parent then
 					h = Instance.new("Highlight")
 					h.Name = "Hanx_Gen_ESP"
 					h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 					h.OutlineTransparency = 0.2
 					h.Parent = genObj
-					HanxFullVisuals.GenHighlights[genObj] = h
+					HV.HanxFullVisuals.GenHighlights[genObj] = h
 				end
 				h.Adornee = genObj
 				h.FillColor = col
 				h.OutlineColor = col
-				h.FillTransparency = HanxFullVisuals.Transparency
+				h.FillTransparency = HV.HanxFullVisuals.Transparency
 				h.Enabled = true
 
-				if HanxFullVisuals.ShowGenProgress then
-					local gui = HanxFullVisuals.GenLabels[genObj]
-					local st = HanxFullVisuals.GenLabelData[genObj]
+				if HV.HanxFullVisuals.ShowGenProgress then
+					local gui = HV.HanxFullVisuals.GenLabels[genObj]
+					local st = HV.HanxFullVisuals.GenLabelData[genObj]
 					if not gui or not gui.Parent or not st or st.gui ~= gui or gui.Adornee ~= corePart then
-						if gui then destroySafe(gui) end
-						st = createGenProgressLabel(corePart)
+						if gui then HV.destroySafe(gui) end
+						st = HV.createGenProgressLabel(corePart)
 						gui = st.gui
-						HanxFullVisuals.GenLabelData[genObj] = st
-						HanxFullVisuals.GenLabels[genObj] = gui
+						HV.HanxFullVisuals.GenLabelData[genObj] = st
+						HV.HanxFullVisuals.GenLabels[genObj] = gui
 					end
 					st.corePart = corePart
 					local offY = 1.9
@@ -12924,10 +12925,10 @@ pcall(function()
 						st.lastOffY, st.lastOffX, st.lastOffZ = offY, offX, offZ
 						gui.StudsOffsetWorldSpace = Vector3.new(offX, offY, offZ)
 					end
-					gui.MaxDistance = math.max(80, HanxFullVisuals.Distance)
-					local failed = isGeneratorFailedStrict(genObj)
-					local done = isGeneratorDoneStrict(genObj)
-					local p = safeClamp(tonumber(pct) or 0, 0, 100)
+					gui.MaxDistance = math.max(80, HV.HanxFullVisuals.Distance)
+					local failed = HV.isGeneratorFailedStrict(genObj)
+					local done = HV.isGeneratorDoneStrict(genObj)
+					local p = HV.safeClamp(tonumber(pct) or 0, 0, 100)
 					if p >= 100 and not done then p = 99 end
 					if done then p = 100 end
 					local nt = math.floor(p + 0.5)
@@ -12946,25 +12947,25 @@ pcall(function()
 		end
 	end
 
-	for obj, h in pairs(HanxFullVisuals.GenHighlights) do
+	for obj, h in pairs(HV.HanxFullVisuals.GenHighlights) do
 		if not activeGens[obj] then
-			destroySafe(h)
-			HanxFullVisuals.GenHighlights[obj] = nil
+			HV.destroySafe(h)
+			HV.HanxFullVisuals.GenHighlights[obj] = nil
 		end
 	end
-	for obj, gui in pairs(HanxFullVisuals.GenLabels) do
-		if not activeGens[obj] or not HanxFullVisuals.ShowGenProgress then
-			destroySafe(gui)
-			HanxFullVisuals.GenLabels[obj] = nil
-			HanxFullVisuals.GenLabelData[obj] = nil
+	for obj, gui in pairs(HV.HanxFullVisuals.GenLabels) do
+		if not activeGens[obj] or not HV.HanxFullVisuals.ShowGenProgress then
+			HV.destroySafe(gui)
+			HV.HanxFullVisuals.GenLabels[obj] = nil
+			HV.HanxFullVisuals.GenLabelData[obj] = nil
 		end
 	end
 end
 
-local function isKillerPlayerVisual(plr)
+function HV.isKillerPlayerVisual(plr)
 	if not plr or plr == LocalPlayer then return false end
 	local okTeam, tName = pcall(function()
-		return plr.Team and string.lower(safeToString(plr.Team.Name, "")) or ""
+		return plr.Team and string.lower(HV.safeToString(plr.Team.Name, "")) or ""
 	end)
 	if okTeam and string.find(tName, "killer", 1, true) then
 		return true
@@ -12977,7 +12978,7 @@ local function isKillerPlayerVisual(plr)
 	return false
 end
 
-local function getSurvivorStatus(char)
+function HV.getSurvivorStatus(char)
 	if not char then return nil end
 	if char:GetAttribute("IsHooked") == true then return "HOOKED" end
 	if char:GetAttribute("Knocked") == true then return "DOWN" end
@@ -12988,24 +12989,24 @@ local function getSurvivorStatus(char)
 	return nil
 end
 
-local function clearPlayerESP()
-	for plr, h in pairs(HanxFullVisuals.PlayerHighlights) do
-		destroySafe(h)
-		HanxFullVisuals.PlayerHighlights[plr] = nil
+function HV.clearPlayerESP()
+	for plr, h in pairs(HV.HanxFullVisuals.PlayerHighlights) do
+		HV.destroySafe(h)
+		HV.HanxFullVisuals.PlayerHighlights[plr] = nil
 	end
-	for plr, tag in pairs(HanxFullVisuals.PlayerTags) do
-		destroySafe(tag)
-		HanxFullVisuals.PlayerTags[plr] = nil
+	for plr, tag in pairs(HV.HanxFullVisuals.PlayerTags) do
+		HV.destroySafe(tag)
+		HV.HanxFullVisuals.PlayerTags[plr] = nil
 	end
-	table.clear(HanxFullVisuals.KeepUntil)
+	table.clear(HV.HanxFullVisuals.KeepUntil)
 end
 
-local function isBotCharacter(char)
+function HV.isBotCharacter(char)
 	if not char or not char.Parent or not char:IsA("Model") then return false end
 	if Players:GetPlayerFromCharacter(char) then return false end
 
 	local hum = char:FindFirstChildOfClass("Humanoid")
-	local root = getCharacterRoot(char)
+	local root = HV.getCharacterRoot(char)
 	if not hum or not root or not root:IsA("BasePart") or hum.Health <= 0 then
 		return false
 	end
@@ -13014,7 +13015,7 @@ local function isBotCharacter(char)
 		return false
 	end
 
-	local n = string.lower(safeToString(char.Name, ""))
+	local n = string.lower(HV.safeToString(char.Name, ""))
 	if string.find(n, "bot", 1, true)
 		or string.find(n, "npc", 1, true)
 		or string.find(n, "dummy", 1, true)
@@ -13037,7 +13038,7 @@ local function isBotCharacter(char)
 		end
 	end
 
-	local parentName = char.Parent and string.lower(safeToString(char.Parent.Name, "")) or ""
+	local parentName = char.Parent and string.lower(HV.safeToString(char.Parent.Name, "")) or ""
 	if string.find(parentName, "bot", 1, true)
 		or string.find(parentName, "npc", 1, true)
 		or string.find(parentName, "survivor", 1, true)
@@ -13053,11 +13054,11 @@ local function isBotCharacter(char)
 	return false
 end
 
-local function isKillerCharacter(char)
+function HV.isKillerCharacter(char)
 	if not char then return false end
 	local plr = Players:GetPlayerFromCharacter(char)
 	if plr then
-		local ok, res = pcall(isKillerPlayerVisual, plr)
+		local ok, res = pcall(HV.isKillerPlayerVisual, plr)
 		if ok and res == true then return true end
 	end
 
@@ -13072,7 +13073,7 @@ local function isKillerCharacter(char)
 		return true
 	end
 
-	local n = string.lower(safeToString(char.Name, ""))
+	local n = string.lower(HV.safeToString(char.Name, ""))
 	if string.find(n, "killer", 1, true) then
 		return true
 	end
@@ -13083,9 +13084,9 @@ end
 -- [FIX CARRY] Atribut yang dipakai game saat killer mengangkat/menggendong survivor.
 -- Dipakai hanya untuk menjaga klasifikasi killer dan memberi masa tenggang (grace)
 -- supaya Highlight tidak dihapus saat status karakter berubah sesaat.
-local CARRYING_ATTRS = { "IsCarrying", "Carrying", "IsGrabbing", "Grabbing", "Carry", "Dragging", "IsDragging" }
-local CARRIED_ATTRS = { "IsCarried", "Carried", "BeingCarried" }
-local function hasTrueAttr(inst, names)
+HV.CARRYING_ATTRS = { "IsCarrying", "Carrying", "IsGrabbing", "Grabbing", "Carry", "Dragging", "IsDragging" }
+HV.CARRIED_ATTRS = { "IsCarried", "Carried", "BeingCarried" }
+function HV.hasTrueAttr(inst, names)
 	if not inst then return false end
 	for _, n in ipairs(names) do
 		local ok, v = pcall(function() return inst:GetAttribute(n) end)
@@ -13093,16 +13094,16 @@ local function hasTrueAttr(inst, names)
 	end
 	return false
 end
-local function isCarryingState(char, plrRef)
-	return hasTrueAttr(char, CARRYING_ATTRS) or hasTrueAttr(plrRef, CARRYING_ATTRS)
+function HV.isCarryingState(char, plrRef)
+	return HV.hasTrueAttr(char, HV.CARRYING_ATTRS) or HV.hasTrueAttr(plrRef, HV.CARRYING_ATTRS)
 end
-local function isCarriedState(char, plrRef)
-	return hasTrueAttr(char, CARRIED_ATTRS) or hasTrueAttr(plrRef, CARRIED_ATTRS)
+function HV.isCarriedState(char, plrRef)
+	return HV.hasTrueAttr(char, HV.CARRIED_ATTRS) or HV.hasTrueAttr(plrRef, HV.CARRIED_ATTRS)
 end
 
-local function updatePlayerESP(camPos)
-	if not HanxFullVisuals.SurvivorEsp and not HanxFullVisuals.KillerEsp then
-		clearPlayerESP()
+function HV.updatePlayerESP(camPos)
+	if not HV.HanxFullVisuals.SurvivorEsp and not HV.HanxFullVisuals.KillerEsp then
+		HV.clearPlayerESP()
 		return
 	end
 
@@ -13110,45 +13111,45 @@ local function updatePlayerESP(camPos)
 
 	local function applyEsp(key, char, killer, displayName, plrRef)
 		if not char or not char.Parent then return end
-		local root = getCharacterRoot(char)
+		local root = HV.getCharacterRoot(char)
 		local hum = char:FindFirstChildOfClass("Humanoid")
-		local carryGrace = isCarryingState(char, plrRef) or isCarriedState(char, plrRef)
+		local carryGrace = HV.isCarryingState(char, plrRef) or HV.isCarriedState(char, plrRef)
 		if not root or not root:IsA("BasePart") or not hum or hum.Health <= 0 then
 			-- Saat angkat/gendong, struktur karakter bisa berubah sesaat.
 			-- Jangan langsung hapus ESP; beri tenggang supaya muncul lagi di tick berikutnya.
 			if carryGrace then
-				HanxFullVisuals.KeepUntil[key] = os.clock() + 2.5
+				HV.HanxFullVisuals.KeepUntil[key] = os.clock() + 2.5
 			end
 			return
 		end
 
-		local allowed = (killer and HanxFullVisuals.KillerEsp)
-			or ((not killer) and HanxFullVisuals.SurvivorEsp)
+		local allowed = (killer and HV.HanxFullVisuals.KillerEsp)
+			or ((not killer) and HV.HanxFullVisuals.SurvivorEsp)
 		if not allowed then return end
 
 		local dist = (camPos - root.Position).Magnitude
-		if dist > (HanxFullVisuals.PlayerMaxDist or 500) then return end
+		if dist > (HV.HanxFullVisuals.PlayerMaxDist or 500) then return end
 
 		active[key] = true
-		HanxFullVisuals.KeepUntil[key] = nil
-		local col = killer and HanxFullVisuals.KillerColor or HanxFullVisuals.SurvivorColor
+		HV.HanxFullVisuals.KeepUntil[key] = nil
+		local col = killer and HV.HanxFullVisuals.KillerColor or HV.HanxFullVisuals.SurvivorColor
 
-		local h = HanxFullVisuals.PlayerHighlights[key]
+		local h = HV.HanxFullVisuals.PlayerHighlights[key]
 		if not h or not h.Parent then
 			h = Instance.new("Highlight")
 			h.Name = "Hanx_Player_ESP"
 			h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 			h.Parent = char
-			HanxFullVisuals.PlayerHighlights[key] = h
+			HV.HanxFullVisuals.PlayerHighlights[key] = h
 		end
 		h.Adornee = char
 		h.FillColor = col
 		h.OutlineColor = col
-		h.FillTransparency = HanxFullVisuals.OutlineOnly and 1 or (HanxFullVisuals.Transparency or 0.5)
+		h.FillTransparency = HV.HanxFullVisuals.OutlineOnly and 1 or (HV.HanxFullVisuals.Transparency or 0.5)
 		h.OutlineTransparency = 0
 		h.Enabled = true
 
-		local tag = HanxFullVisuals.PlayerTags[key]
+		local tag = HV.HanxFullVisuals.PlayerTags[key]
 		if not tag or not tag.Parent then
 			tag = Instance.new("BillboardGui")
 			tag.Name = "Hanx_Player_Tag"
@@ -13162,13 +13163,13 @@ local function updatePlayerESP(camPos)
 			lbl.Size = UDim2.fromScale(1, 1)
 			lbl.BackgroundTransparency = 1
 			lbl.Font = Enum.Font.GothamBold
-			lbl.TextSize = fsz(9.5)
+			lbl.TextSize = HV.fsz(9.5)
 			lbl.TextStrokeColor3 = Color3.new(0, 0, 0)
 			lbl.TextStrokeTransparency = 0.25
 			lbl.RichText = true
 			lbl.Parent = tag
 
-			HanxFullVisuals.PlayerTags[key] = tag
+			HV.HanxFullVisuals.PlayerTags[key] = tag
 		end
 
 		local headOrRoot = char:FindFirstChild("Head") or root
@@ -13179,11 +13180,11 @@ local function updatePlayerESP(camPos)
 		local lbl = tag:FindFirstChild("TagLbl")
 		if lbl and lbl:IsA("TextLabel") then
 			local parts = {}
-			if HanxFullVisuals.ShowStatusHooks and not killer then
-				if type(getSurvivorStatus) == "function" then
-					local okS, st = pcall(getSurvivorStatus, char)
+			if HV.HanxFullVisuals.ShowStatusHooks and not killer then
+				if type(HV.getSurvivorStatus) == "function" then
+					local okS, st = pcall(HV.getSurvivorStatus, char)
 					if okS and st then
-						table.insert(parts, string.format('<font color="#FFD166">[%s]</font>', safeToString(st, "")))
+						table.insert(parts, string.format('<font color="#FFD166">[%s]</font>', HV.safeToString(st, "")))
 					end
 				end
 				local hc = tonumber(char:GetAttribute("HookCount"))
@@ -13198,8 +13199,8 @@ local function updatePlayerESP(camPos)
 					table.insert(parts, '<font color="#FF5555">[HOOKED]</font>')
 				end
 			end
-			if HanxFullVisuals.ShowNameDist then
-				table.insert(parts, safeToString(displayName or char.Name, "Player"))
+			if HV.HanxFullVisuals.ShowNameDist then
+				table.insert(parts, HV.safeToString(displayName or char.Name, "Player"))
 				table.insert(parts, string.format('<font color="#80FFB0">[%dm]</font>', math.floor(dist + 0.5)))
 			end
 			if not plrRef then
@@ -13213,70 +13214,70 @@ local function updatePlayerESP(camPos)
 	for _, plr in ipairs(Players:GetPlayers()) do
 		if plr ~= LocalPlayer and plr.Parent and plr.Character then
 			local killer = false
-			local okK, resK = pcall(isKillerPlayerVisual, plr)
+			local okK, resK = pcall(HV.isKillerPlayerVisual, plr)
 			killer = okK and resK == true
-			if not killer and isCarryingState(plr.Character, plr) then killer = true end
+			if not killer and HV.isCarryingState(plr.Character, plr) then killer = true end
 			applyEsp(plr, plr.Character, killer, plr.Name, plr)
 		end
 	end
 
-	if HanxFullVisuals.SurvivorEsp or HanxFullVisuals.KillerEsp then
+	if HV.HanxFullVisuals.SurvivorEsp or HV.HanxFullVisuals.KillerEsp then
 		-- [FIX LAG2] Workspace:GetDescendants() + cek Humanoid itu berat dan dulu jalan
 		-- tiap 0.75 dtk. Sekarang daftar model bot di-cache dan di-scan ulang berkala.
 		local nowB = os.clock()
-		local botScanEvery = FeatureState.SlowMode and 20 or 10
-		if not HanxFullVisuals.BotCache or (nowB - (HanxFullVisuals.BotScanAt or 0)) >= botScanEvery then
-			HanxFullVisuals.BotScanAt = nowB
+		local botScanEvery = HV.FeatureState.SlowMode and 20 or 10
+		if not HV.HanxFullVisuals.BotCache or (nowB - (HV.HanxFullVisuals.BotScanAt or 0)) >= botScanEvery then
+			HV.HanxFullVisuals.BotScanAt = nowB
 			local bots = {}
 			local scanned = 0
-			for _, inst in ipairs(Workspace:GetDescendants()) do
+			for _, inst in ipairs(HV.Workspace:GetDescendants()) do
 				scanned += 1
 				if scanned > 6000 then break end
 				if inst:IsA("Model") and inst:FindFirstChildOfClass("Humanoid") then
-					if not Players:GetPlayerFromCharacter(inst) and isBotCharacter(inst) then
+					if not Players:GetPlayerFromCharacter(inst) and HV.isBotCharacter(inst) then
 						bots[#bots + 1] = inst
 					end
 				end
 			end
-			HanxFullVisuals.BotCache = bots
+			HV.HanxFullVisuals.BotCache = bots
 		end
-		for _, inst in ipairs(HanxFullVisuals.BotCache) do
+		for _, inst in ipairs(HV.HanxFullVisuals.BotCache) do
 			if inst.Parent then
-				local botKiller = isKillerCharacter(inst) or isCarryingState(inst, nil)
+				local botKiller = HV.isKillerCharacter(inst) or HV.isCarryingState(inst, nil)
 				applyEsp(inst, inst, botKiller, inst.Name, nil)
 			end
 		end
 	end
 
 	local keepNow = os.clock()
-	for key, h in pairs(HanxFullVisuals.PlayerHighlights) do
+	for key, h in pairs(HV.HanxFullVisuals.PlayerHighlights) do
 		if active[key] then
-			HanxFullVisuals.KeepUntil[key] = nil
-		elseif (HanxFullVisuals.KeepUntil[key] or 0) <= keepNow then
-			destroySafe(h)
-			HanxFullVisuals.PlayerHighlights[key] = nil
-			destroySafe(HanxFullVisuals.PlayerTags[key])
-			HanxFullVisuals.PlayerTags[key] = nil
-			HanxFullVisuals.KeepUntil[key] = nil
+			HV.HanxFullVisuals.KeepUntil[key] = nil
+		elseif (HV.HanxFullVisuals.KeepUntil[key] or 0) <= keepNow then
+			HV.destroySafe(h)
+			HV.HanxFullVisuals.PlayerHighlights[key] = nil
+			HV.destroySafe(HV.HanxFullVisuals.PlayerTags[key])
+			HV.HanxFullVisuals.PlayerTags[key] = nil
+			HV.HanxFullVisuals.KeepUntil[key] = nil
 		end
 	end
 end
 
-local function ensureObjectCache()
-	if HanxFullVisuals.CacheReady then return end
-	HanxFullVisuals.CacheReady = true
-	local descendants = Workspace:GetDescendants()
+function HV.ensureObjectCache()
+	if HV.HanxFullVisuals.CacheReady then return end
+	HV.HanxFullVisuals.CacheReady = true
+	local descendants = HV.Workspace:GetDescendants()
 	for i = 1, #descendants do
-		cacheObject(descendants[i])
+		HV.cacheObject(descendants[i])
 	end
 end
 
 -- OPSIONAL, default mati. Hipotesis: pallet asli punya PalletPoint / PalletPointSlide di induknya
 -- (sama seperti definisi pallet di Auto Pallet), hiasan rak tidak. Belum dibuktikan di game.
 -- Nyalakan dengan getgenv().HanxPalletNeedPoint = true sebelum menjalankan hub.
-local palletPointCache = setmetatable({}, { __mode = "k" })
-local function hasPalletPoint(obj)
-	local c = palletPointCache[obj]
+HV.palletPointCache = setmetatable({}, { __mode = "k" })
+function HV.hasPalletPoint(obj)
+	local c = HV.palletPointCache[obj]
 	local now = os.clock()
 	if c and (c.ok or now - c.t < 2) then return c.ok end
 	local ok = false
@@ -13289,67 +13290,67 @@ local function hasPalletPoint(obj)
 		end
 		a = a.Parent
 	end
-	palletPointCache[obj] = { ok = ok, t = now }
+	HV.palletPointCache[obj] = { ok = ok, t = now }
 	return ok
 end
 
-local function updatePalletAndSCP(root)
-	if HanxFullVisuals.Pallet then
+function HV.updatePalletAndSCP(root)
+	if HV.HanxFullVisuals.Pallet then
 		local needPoint = false
 		pcall(function() needPoint = getgenv().HanxPalletNeedPoint == true end)
-		for obj in pairs(HanxFullVisuals.CachedPallet) do
+		for obj in pairs(HV.HanxFullVisuals.CachedPallet) do
 			if obj and obj.Parent then
-				local pos = getObjectPosition(obj)
-				if pos and (pos - root.Position).Magnitude <= HanxFullVisuals.Distance
-					and (not needPoint or hasPalletPoint(obj)) then
-					createESP(obj, HanxFullVisuals.Colors.Pallet)
+				local pos = HV.getObjectPosition(obj)
+				if pos and (pos - root.Position).Magnitude <= HV.HanxFullVisuals.Distance
+					and (not needPoint or HV.hasPalletPoint(obj)) then
+					HV.createESP(obj, HV.HanxFullVisuals.Colors.Pallet)
 				else
-					removeESP(obj)
+					HV.removeESP(obj)
 				end
 			else
-				HanxFullVisuals.CachedPallet[obj] = nil
-				removeESP(obj)
+				HV.HanxFullVisuals.CachedPallet[obj] = nil
+				HV.removeESP(obj)
 			end
 		end
 	end
 
-	if HanxFullVisuals.SCP then
-		for obj in pairs(HanxFullVisuals.CachedSCP) do
+	if HV.HanxFullVisuals.SCP then
+		for obj in pairs(HV.HanxFullVisuals.CachedSCP) do
 			if obj and obj.Parent then
-				local pos = getObjectPosition(obj)
-				if pos and (pos - root.Position).Magnitude <= HanxFullVisuals.Distance then
-					createESP(obj, HanxFullVisuals.Colors.SCP)
+				local pos = HV.getObjectPosition(obj)
+				if pos and (pos - root.Position).Magnitude <= HV.HanxFullVisuals.Distance then
+					HV.createESP(obj, HV.HanxFullVisuals.Colors.SCP)
 				else
-					removeESP(obj)
+					HV.removeESP(obj)
 				end
 			else
-				HanxFullVisuals.CachedSCP[obj] = nil
-				removeESP(obj)
+				HV.HanxFullVisuals.CachedSCP[obj] = nil
+				HV.removeESP(obj)
 			end
 		end
 	end
 end
 
-local function updateBearTrapPass(root, now)
-	if not HanxFullVisuals.BearTrap then return end
-	if (now - HanxFullVisuals.TrapLastScan) >= (FeatureState.SlowMode and 60 or 30) then
-		HanxFullVisuals.TrapLastScan = now
-		for _, obj in ipairs(Workspace:GetDescendants()) do
-			if isBearTrapObj(obj) then
-				HanxFullVisuals.CachedTrap[obj] = true
+function HV.updateBearTrapPass(root, now)
+	if not HV.HanxFullVisuals.BearTrap then return end
+	if (now - HV.HanxFullVisuals.TrapLastScan) >= (HV.FeatureState.SlowMode and 60 or 30) then
+		HV.HanxFullVisuals.TrapLastScan = now
+		for _, obj in ipairs(HV.Workspace:GetDescendants()) do
+			if HV.isBearTrapObj(obj) then
+				HV.HanxFullVisuals.CachedTrap[obj] = true
 			end
 		end
 	end
 
-	for obj in pairs(HanxFullVisuals.CachedTrap) do
+	for obj in pairs(HV.HanxFullVisuals.CachedTrap) do
 		if obj and obj.Parent then
-			pcall(applyBearTrapESP, obj, root)
+			pcall(HV.applyBearTrapESP, obj, root)
 		else
-			HanxFullVisuals.CachedTrap[obj] = nil
-			local h = HanxFullVisuals.TrapHighlights[obj]
+			HV.HanxFullVisuals.CachedTrap[obj] = nil
+			local h = HV.HanxFullVisuals.TrapHighlights[obj]
 			if h then
-				destroySafe(h)
-				HanxFullVisuals.TrapHighlights[obj] = nil
+				HV.destroySafe(h)
+				HV.HanxFullVisuals.TrapHighlights[obj] = nil
 			end
 		end
 	end
@@ -13357,40 +13358,40 @@ end
 
 -- ===== ESP KADO (event) =====
 -- "Gift" = nama objek yang terbaca di build yang sedang dimainkan (26 Des 2026)
-HanxFullVisuals.IsGift = function(obj)
+HV.HanxFullVisuals.IsGift = function(obj)
 	if obj.Name ~= "Gift" or not (obj:IsA("Model") or obj:IsA("BasePart")) then return false end
 	local node = obj.Parent
-	while node and node ~= Workspace do
+	while node and node ~= HV.Workspace do
 		if node.Name == "Gift" or node:IsA("Tool") or node:FindFirstChildOfClass("Humanoid") then
 			return false
 		end
 		node = node.Parent
 	end
-	return node == Workspace
+	return node == HV.Workspace
 end
 
-HanxFullVisuals.ScanGift = function()
-	for _, d in ipairs(Workspace:GetDescendants()) do
-		if HanxFullVisuals.IsGift(d) then HanxFullVisuals.CachedGift[d] = true end
+HV.HanxFullVisuals.ScanGift = function()
+	for _, d in ipairs(HV.Workspace:GetDescendants()) do
+		if HV.HanxFullVisuals.IsGift(d) then HV.HanxFullVisuals.CachedGift[d] = true end
 	end
 end
 
-HanxFullVisuals.ClearGift = function()
-	for obj in pairs(HanxFullVisuals.CachedGift) do removeESP(obj) end
+HV.HanxFullVisuals.ClearGift = function()
+	for obj in pairs(HV.HanxFullVisuals.CachedGift) do HV.removeESP(obj) end
 end
 
 -- Roblox membatasi jumlah Highlight, jadi hanya kado terdekat yang ditandai
-HanxFullVisuals.UpdateGift = function(root)
-	if not HanxFullVisuals.GiftEsp or not root then return end
-	if (os.clock() - HanxFullVisuals.GiftLastScan) >= (FeatureState.SlowMode and 15 or 6) then
-		HanxFullVisuals.GiftLastScan = os.clock()
-		HanxFullVisuals.ScanGift()
+HV.HanxFullVisuals.UpdateGift = function(root)
+	if not HV.HanxFullVisuals.GiftEsp or not root then return end
+	if (os.clock() - HV.HanxFullVisuals.GiftLastScan) >= (HV.FeatureState.SlowMode and 15 or 6) then
+		HV.HanxFullVisuals.GiftLastScan = os.clock()
+		HV.HanxFullVisuals.ScanGift()
 	end
 	local list = {}
-	for obj in pairs(HanxFullVisuals.CachedGift) do
-		if not obj.Parent or not HanxFullVisuals.IsGift(obj) then
-			removeESP(obj)
-			HanxFullVisuals.CachedGift[obj] = nil
+	for obj in pairs(HV.HanxFullVisuals.CachedGift) do
+		if not obj.Parent or not HV.HanxFullVisuals.IsGift(obj) then
+			HV.removeESP(obj)
+			HV.HanxFullVisuals.CachedGift[obj] = nil
 		else
 			local pos
 			if obj:IsA("BasePart") then
@@ -13400,111 +13401,111 @@ HanxFullVisuals.UpdateGift = function(root)
 				pos = part and part.Position
 			end
 			local dist = pos and (pos - root.Position).Magnitude
-			if dist and dist <= HanxFullVisuals.Distance then
+			if dist and dist <= HV.HanxFullVisuals.Distance then
 				list[#list + 1] = { obj = obj, dist = dist }
 			else
-				removeESP(obj)
+				HV.removeESP(obj)
 			end
 		end
 	end
 	table.sort(list, function(a, b) return a.dist < b.dist end)
 	for i, e in ipairs(list) do
 		if i <= 15 then
-			createESP(e.obj, HanxFullVisuals.GiftColor)
+			HV.createESP(e.obj, HV.HanxFullVisuals.GiftColor)
 		else
-			removeESP(e.obj)
+			HV.removeESP(e.obj)
 		end
 	end
 end
 
-local function ensureVisualRuntime()
-	if HanxFullVisuals.Initialized then return end
-	HanxFullVisuals.Initialized = true
+function HV.ensureVisualRuntime()
+	if HV.HanxFullVisuals.Initialized then return end
+	HV.HanxFullVisuals.Initialized = true
 
-	trackVisualConn(Workspace.DescendantAdded:Connect(function(obj)
-		if isVisualStale() then return end
-		if HanxFullVisuals.CacheReady or HanxFullVisuals.Pallet or HanxFullVisuals.SCP or HanxFullVisuals.BearTrap then
-			cacheObject(obj)
+	HV.trackVisualConn(HV.Workspace.DescendantAdded:Connect(function(obj)
+		if HV.isVisualStale() then return end
+		if HV.HanxFullVisuals.CacheReady or HV.HanxFullVisuals.Pallet or HV.HanxFullVisuals.SCP or HV.HanxFullVisuals.BearTrap then
+			HV.cacheObject(obj)
 		end
-		if HanxFullVisuals.GiftEsp and obj.Name == "Gift" and HanxFullVisuals.IsGift(obj) then
-			HanxFullVisuals.CachedGift[obj] = true
+		if HV.HanxFullVisuals.GiftEsp and obj.Name == "Gift" and HV.HanxFullVisuals.IsGift(obj) then
+			HV.HanxFullVisuals.CachedGift[obj] = true
 		end
-		if obj.Name == "VaultTrigger" and HanxFullVisuals.Vault then
+		if obj.Name == "VaultTrigger" and HV.HanxFullVisuals.Vault then
 			task.defer(function()
-				if not isVisualStale() then
-					handleWindowObject(obj)
+				if not HV.isVisualStale() then
+					HV.handleWindowObject(obj)
 				end
 			end)
 		end
 	end))
 
-	trackVisualConn(Workspace.DescendantRemoving:Connect(function(obj)
-		HanxFullVisuals.CachedSCP[obj] = nil
-		HanxFullVisuals.CachedPallet[obj] = nil
-		HanxFullVisuals.CachedTrap[obj] = nil
-		HanxFullVisuals.CachedGift[obj] = nil
-		removeESP(obj)
-		if HanxFullVisuals.TrapHighlights[obj] then
-			destroySafe(HanxFullVisuals.TrapHighlights[obj])
-			HanxFullVisuals.TrapHighlights[obj] = nil
+	HV.trackVisualConn(HV.Workspace.DescendantRemoving:Connect(function(obj)
+		HV.HanxFullVisuals.CachedSCP[obj] = nil
+		HV.HanxFullVisuals.CachedPallet[obj] = nil
+		HV.HanxFullVisuals.CachedTrap[obj] = nil
+		HV.HanxFullVisuals.CachedGift[obj] = nil
+		HV.removeESP(obj)
+		if HV.HanxFullVisuals.TrapHighlights[obj] then
+			HV.destroySafe(HV.HanxFullVisuals.TrapHighlights[obj])
+			HV.HanxFullVisuals.TrapHighlights[obj] = nil
 		end
-		if HanxFullVisuals.WindowObjects[obj] then
-			removeWindowESP(obj)
+		if HV.HanxFullVisuals.WindowObjects[obj] then
+			HV.removeWindowESP(obj)
 		end
 	end))
 
-	trackVisualConn(RunService.RenderStepped:Connect(function(dt)
-		if isVisualStale() then return end
-		updateGeneratorLabels(dt)
+	HV.trackVisualConn(RunService.RenderStepped:Connect(function(dt)
+		if HV.isVisualStale() then return end
+		HV.updateGeneratorLabels(dt)
 	end))
 
-	trackVisualConn(RunService.Heartbeat:Connect(function(dt)
-		if isVisualStale() then return end
-		HanxFullVisuals.Elapsed += dt
-		HanxFullVisuals.PlayerElapsed = (HanxFullVisuals.PlayerElapsed or 0) + dt
+	HV.trackVisualConn(RunService.Heartbeat:Connect(function(dt)
+		if HV.isVisualStale() then return end
+		HV.HanxFullVisuals.Elapsed += dt
+		HV.HanxFullVisuals.PlayerElapsed = (HV.HanxFullVisuals.PlayerElapsed or 0) + dt
 
-		local cam = Workspace.CurrentCamera
+		local cam = HV.Workspace.CurrentCamera
 		local root = LocalPlayer.Character and LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
 
 		-- [FIX VISIBILITAS] ESP pemain (killer/survivor) diperbarui lebih cepat
 		-- supaya posisi jauh tetap terlihat konsisten; objek tetap memakai interval lama.
-		if HanxFullVisuals.PlayerElapsed >= (FeatureState.SlowMode and 0.45 or 0.25) then
-			HanxFullVisuals.PlayerElapsed = 0
+		if HV.HanxFullVisuals.PlayerElapsed >= (HV.FeatureState.SlowMode and 0.45 or 0.25) then
+			HV.HanxFullVisuals.PlayerElapsed = 0
 			local camPos = cam and cam.CFrame.Position or (root and root.Position or Vector3.zero)
-			pcall(updatePlayerESP, camPos)
+			pcall(HV.updatePlayerESP, camPos)
 		end
 
-		if HanxFullVisuals.Elapsed < (FeatureState.SlowMode and 1.3 or 0.75) then return end
-		HanxFullVisuals.Elapsed = 0
+		if HV.HanxFullVisuals.Elapsed < (HV.FeatureState.SlowMode and 1.3 or 0.75) then return end
+		HV.HanxFullVisuals.Elapsed = 0
 
 		local now = os.clock()
 		if not root then return end
-		pcall(HanxFullVisuals.UpdateGift, root)
+		pcall(HV.HanxFullVisuals.UpdateGift, root)
 
-		local anyObj = HanxFullVisuals.Pallet or HanxFullVisuals.Vault or HanxFullVisuals.SCP or HanxFullVisuals.BearTrap or HanxFullVisuals.GeneratorEsp
+		local anyObj = HV.HanxFullVisuals.Pallet or HV.HanxFullVisuals.Vault or HV.HanxFullVisuals.SCP or HV.HanxFullVisuals.BearTrap or HV.HanxFullVisuals.GeneratorEsp
 		if not anyObj then return end
 
-		ensureObjectCache()
-		if (now - HanxFullVisuals.LastScan) >= (FeatureState.SlowMode and 45 or 25) then
-			HanxFullVisuals.LastScan = now
-			if HanxFullVisuals.Vault then
-				scanAllWindows()
+		HV.ensureObjectCache()
+		if (now - HV.HanxFullVisuals.LastScan) >= (HV.FeatureState.SlowMode and 45 or 25) then
+			HV.HanxFullVisuals.LastScan = now
+			if HV.HanxFullVisuals.Vault then
+				HV.scanAllWindows()
 			end
 		end
 
-		updatePalletAndSCP(root)
-		updateBearTrapPass(root, now)
-		updateGeneratorESP(root, now)
+		HV.updatePalletAndSCP(root)
+		HV.updateBearTrapPass(root, now)
+		HV.updateGeneratorESP(root, now)
 	end))
 end
 
-local function addSpectrumBoxColorControl(parentContainer, opts)
+function HV.addSpectrumBoxColorControl(parentContainer, opts)
 	if not parentContainer then return end
 	local initCol = opts.Default or Color3.fromRGB(255, 255, 255)
 	local hInit, sInit, vInit = Color3.toHSV(initCol)
 	local hue = hInit or 0
 	local sat = sInit or 1
-	local val = safeClamp(vInit or 1, 0.08, 1)
+	local val = HV.safeClamp(vInit or 1, 0.08, 1)
 
 	local expanded = false
 	local collapsedHeight = 34
@@ -13515,18 +13516,18 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 	end
 
 	local function formatHex(col)
-		local r = math.floor(safeClamp(col.R * 255, 0, 255) + 0.5)
-		local g = math.floor(safeClamp(col.G * 255, 0, 255) + 0.5)
-		local b = math.floor(safeClamp(col.B * 255, 0, 255) + 0.5)
+		local r = math.floor(HV.safeClamp(col.R * 255, 0, 255) + 0.5)
+		local g = math.floor(HV.safeClamp(col.G * 255, 0, 255) + 0.5)
+		local b = math.floor(HV.safeClamp(col.B * 255, 0, 255) + 0.5)
 		return string.format("#%02X%02X%02X", r, g, b)
 	end
 
-	local ctrlBg = Theme.Control
-	local strokeCol = Theme.Stroke
-	local textCol = Theme.Text
-	local mutedCol = Theme.Muted
+	local ctrlBg = HV.Theme.Control
+	local strokeCol = HV.Theme.Stroke
+	local textCol = HV.Theme.Text
+	local mutedCol = HV.Theme.Muted
 
-	local card = make("Frame", {
+	local card = HV.make("Frame", {
 		Size = UDim2.new(1, 0, 0, collapsedHeight),
 		BackgroundColor3 = ctrlBg,
 		BackgroundTransparency = 0.56,
@@ -13535,9 +13536,9 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		ZIndex = 10,
 	}, parentContainer)
 	corner(card, 11)
-	stroke(card, strokeCol, 1, 0.42)
+	HV.stroke(card, strokeCol, 1, 0.42)
 
-	local headerBtn = make("TextButton", {
+	local headerBtn = HV.make("TextButton", {
 		Size = UDim2.new(1, 0, 0, collapsedHeight),
 		Position = UDim2.fromOffset(0, 0),
 		BackgroundTransparency = 1,
@@ -13546,7 +13547,7 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		ZIndex = 12,
 	}, card)
 
-	local swatch = make("Frame", {
+	local swatch = HV.make("Frame", {
 		Size = UDim2.fromOffset(16, 16),
 		Position = UDim2.fromOffset(9, 9),
 		BackgroundColor3 = buildColor(),
@@ -13554,22 +13555,22 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		ZIndex = 13,
 	}, headerBtn)
 	corner(swatch, 5)
-	stroke(swatch, Color3.new(1, 1, 1), 1, 0.25)
+	HV.stroke(swatch, Color3.new(1, 1, 1), 1, 0.25)
 
-	make("TextLabel", {
+	HV.make("TextLabel", {
 		Size = UDim2.new(1, -96, 0, 18),
 		Position = UDim2.fromOffset(31, 8),
 		BackgroundTransparency = 1,
-		Text = safeToString(opts.Title, "Box Color"),
+		Text = HV.safeToString(opts.Title, "Box Color"),
 		TextColor3 = textCol,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(9.5),
+		TextSize = HV.fsz(9.5),
 		ZIndex = 13,
 	}, headerBtn)
 
-	local hexLbl = make("TextLabel", {
+	local hexLbl = HV.make("TextLabel", {
 		Size = UDim2.fromOffset(56, 18),
 		Position = UDim2.new(1, -78, 0, 8),
 		BackgroundTransparency = 1,
@@ -13577,11 +13578,11 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		TextColor3 = mutedCol,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(8.8),
+		TextSize = HV.fsz(8.8),
 		ZIndex = 13,
 	}, headerBtn)
 
-	local arrowLbl = make("TextLabel", {
+	local arrowLbl = HV.make("TextLabel", {
 		Size = UDim2.fromOffset(16, 18),
 		Position = UDim2.new(1, -21, 0, 8),
 		BackgroundTransparency = 1,
@@ -13589,11 +13590,11 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		TextColor3 = textCol,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(11),
+		TextSize = HV.fsz(11),
 		ZIndex = 13,
 	}, headerBtn)
 
-	local pickerPanel = make("Frame", {
+	local pickerPanel = HV.make("Frame", {
 		Size = UDim2.new(1, 0, 0, expandedHeight - collapsedHeight),
 		Position = UDim2.fromOffset(0, collapsedHeight),
 		BackgroundTransparency = 1,
@@ -13601,7 +13602,7 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		ZIndex = 11,
 	}, card)
 
-	local specBtn = make("TextButton", {
+	local specBtn = HV.make("TextButton", {
 		Size = UDim2.new(1, -34, 0, 96),
 		Position = UDim2.fromOffset(8, 6),
 		BackgroundColor3 = Color3.new(1, 1, 1),
@@ -13611,9 +13612,9 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		ZIndex = 12,
 	}, pickerPanel)
 	corner(specBtn, 4)
-	stroke(specBtn, Color3.fromRGB(48, 48, 60), 1, 0.15)
+	HV.stroke(specBtn, Color3.fromRGB(48, 48, 60), 1, 0.15)
 
-	make("UIGradient", {
+	HV.make("UIGradient", {
 		Rotation = 0,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0.00, Color3.fromRGB(255, 0, 0)),
@@ -13626,7 +13627,7 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		}),
 	}, specBtn)
 
-	local satOverlay = make("Frame", {
+	local satOverlay = HV.make("Frame", {
 		Size = UDim2.fromScale(1, 1),
 		BackgroundColor3 = Color3.fromRGB(165, 165, 175),
 		BackgroundTransparency = 0.65,
@@ -13635,15 +13636,15 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 	}, specBtn)
 	corner(satOverlay, 4)
 
-	local crossHolder = make("Frame", {
+	local crossHolder = HV.make("Frame", {
 		Size = UDim2.fromOffset(14, 14),
-		Position = UDim2.fromScale(hue, safeClamp(1 - sat, 0.04, 0.96)),
+		Position = UDim2.fromScale(hue, HV.safeClamp(1 - sat, 0.04, 0.96)),
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		BackgroundTransparency = 1,
 		ZIndex = 15,
 	}, specBtn)
 
-	make("Frame", {
+	HV.make("Frame", {
 		Size = UDim2.fromOffset(14, 2),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -13651,7 +13652,7 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		BorderSizePixel = 0,
 		ZIndex = 15,
 	}, crossHolder)
-	make("Frame", {
+	HV.make("Frame", {
 		Size = UDim2.fromOffset(2, 14),
 		Position = UDim2.fromScale(0.5, 0.5),
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -13660,7 +13661,7 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		ZIndex = 15,
 	}, crossHolder)
 
-	local valBar = make("TextButton", {
+	local valBar = HV.make("TextButton", {
 		Size = UDim2.fromOffset(10, 96),
 		Position = UDim2.new(1, -20, 0, 6),
 		BackgroundColor3 = Color3.new(1, 1, 1),
@@ -13670,9 +13671,9 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		ZIndex = 12,
 	}, pickerPanel)
 	corner(valBar, 3)
-	stroke(valBar, Color3.fromRGB(48, 48, 60), 1, 0.15)
+	HV.stroke(valBar, Color3.fromRGB(48, 48, 60), 1, 0.15)
 
-	local valGrad = make("UIGradient", {
+	local valGrad = HV.make("UIGradient", {
 		Rotation = 90,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0.00, Color3.new(1, 1, 1)),
@@ -13681,9 +13682,9 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		}),
 	}, valBar)
 
-	local valArrow = make("Frame", {
+	local valArrow = HV.make("Frame", {
 		Size = UDim2.fromOffset(6, 6),
-		Position = UDim2.new(1, 3, safeClamp(1 - val, 0.04, 0.96), 0),
+		Position = UDim2.new(1, 3, HV.safeClamp(1 - val, 0.04, 0.96), 0),
 		AnchorPoint = Vector2.new(0, 0.5),
 		Rotation = 45,
 		BackgroundColor3 = Color3.new(1, 1, 1),
@@ -13695,8 +13696,8 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		local colNow = buildColor()
 		swatch.BackgroundColor3 = colNow
 		hexLbl.Text = formatHex(colNow)
-		crossHolder.Position = UDim2.fromScale(hue, safeClamp(1 - sat, 0.04, 0.96))
-		valArrow.Position = UDim2.new(1, 3, safeClamp(1 - val, 0.04, 0.96), 0)
+		crossHolder.Position = UDim2.fromScale(hue, HV.safeClamp(1 - sat, 0.04, 0.96))
+		valArrow.Position = UDim2.new(1, 3, HV.safeClamp(1 - val, 0.04, 0.96), 0)
 		valGrad.Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0.00, Color3.new(1, 1, 1)),
 			ColorSequenceKeypoint.new(0.50, Color3.fromHSV(hue, sat, 1)),
@@ -13711,17 +13712,17 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 	local pickingVal = false
 
 	if type(opts.Get) == "function" then
-		table.insert(PageSyncHooks, function()
+		table.insert(HV.PageSyncHooks, function()
 			local gc = opts.Get()
 			if typeof(gc) ~= "Color3" then return end
 			local gh, gs, gv = Color3.toHSV(gc)
-			gh, gs, gv = gh or 0, gs or 1, safeClamp(gv or 1, 0.08, 1)
+			gh, gs, gv = gh or 0, gs or 1, HV.safeClamp(gv or 1, 0.08, 1)
 			if gh == hue and gs == sat and gv == val then return end
 			hue, sat, val = gh, gs, gv
 			swatch.BackgroundColor3 = gc
 			hexLbl.Text = formatHex(gc)
-			crossHolder.Position = UDim2.fromScale(hue, safeClamp(1 - sat, 0.04, 0.96))
-			valArrow.Position = UDim2.new(1, 3, safeClamp(1 - val, 0.04, 0.96), 0)
+			crossHolder.Position = UDim2.fromScale(hue, HV.safeClamp(1 - sat, 0.04, 0.96))
+			valArrow.Position = UDim2.new(1, 3, HV.safeClamp(1 - val, 0.04, 0.96), 0)
 			valGrad.Color = ColorSequence.new({
 				ColorSequenceKeypoint.new(0.00, Color3.new(1, 1, 1)),
 				ColorSequenceKeypoint.new(0.50, Color3.fromHSV(hue, sat, 1)),
@@ -13741,21 +13742,21 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		end
 	end
 
-	trackVisualConn(headerBtn.MouseButton1Click:Connect(function()
+	HV.trackVisualConn(headerBtn.MouseButton1Click:Connect(function()
 		setExpanded(not expanded)
 	end))
 
 	local function updateSpecAt(px, py)
 		local w = math.max(specBtn.AbsoluteSize.X, 1)
 		local h = math.max(specBtn.AbsoluteSize.Y, 1)
-		local rx = safeClamp((px - specBtn.AbsolutePosition.X) / w, 0, 1)
-		local ry = safeClamp((py - specBtn.AbsolutePosition.Y) / h, 0, 1)
+		local rx = HV.safeClamp((px - specBtn.AbsolutePosition.X) / w, 0, 1)
+		local ry = HV.safeClamp((py - specBtn.AbsolutePosition.Y) / h, 0, 1)
 		hue = rx
-		sat = safeClamp(1 - (ry * 0.72), 0.15, 1)
+		sat = HV.safeClamp(1 - (ry * 0.72), 0.15, 1)
 		pushColor(true)
 	end
 
-	trackVisualConn(specBtn.InputBegan:Connect(function(inp)
+	HV.trackVisualConn(specBtn.InputBegan:Connect(function(inp)
 		if not expanded then return end
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 			pickingSpec = true
@@ -13765,12 +13766,12 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 
 	local function updateValAt(py)
 		local h = math.max(valBar.AbsoluteSize.Y, 1)
-		local ry = safeClamp((py - valBar.AbsolutePosition.Y) / h, 0, 1)
-		val = safeClamp(1 - ry, 0.08, 1)
+		local ry = HV.safeClamp((py - valBar.AbsolutePosition.Y) / h, 0, 1)
+		val = HV.safeClamp(1 - ry, 0.08, 1)
 		pushColor(true)
 	end
 
-	trackVisualConn(valBar.InputBegan:Connect(function(inp)
+	HV.trackVisualConn(valBar.InputBegan:Connect(function(inp)
 		if not expanded then return end
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 			pickingVal = true
@@ -13778,7 +13779,7 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		end
 	end))
 
-	trackVisualConn(UserInputService.InputChanged:Connect(function(inp)
+	HV.trackVisualConn(HV.UserInputService.InputChanged:Connect(function(inp)
 		if not expanded then return end
 		if inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch then
 			if pickingSpec then
@@ -13789,7 +13790,7 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 		end
 	end))
 
-	trackVisualConn(UserInputService.InputEnded:Connect(function(inp)
+	HV.trackVisualConn(HV.UserInputService.InputEnded:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 			pickingSpec = false
 			pickingVal = false
@@ -13799,19 +13800,19 @@ local function addSpectrumBoxColorControl(parentContainer, opts)
 	return card
 end
 
-local function addVisualSliderControl(parentContainer, opts)
+function HV.addVisualSliderControl(parentContainer, opts)
 	if not parentContainer then return end
 	local minVal = tonumber(opts.Min) or 0
 	local maxVal = tonumber(opts.Max) or 100
 	if minVal > maxVal then minVal, maxVal = maxVal, minVal end
 	if maxVal <= minVal then maxVal = minVal + 1 end
 	local step = math.max(0.01, tonumber(opts.Step) or 1)
-	local curVal = safeClamp(tonumber(opts.Default) or minVal, minVal, maxVal)
-	local suffix = safeToString(opts.Suffix, "")
+	local curVal = HV.safeClamp(tonumber(opts.Default) or minVal, minVal, maxVal)
+	local suffix = HV.safeToString(opts.Suffix, "")
 
 	local function snapVal(v)
 		local snapped = minVal + math.floor(((v - minVal) / step) + 0.5) * step
-		return safeClamp(math.floor(snapped * 100 + 0.5) / 100, minVal, maxVal)
+		return HV.safeClamp(math.floor(snapped * 100 + 0.5) / 100, minVal, maxVal)
 	end
 
 	local function formatVal(v)
@@ -13821,12 +13822,12 @@ local function addVisualSliderControl(parentContainer, opts)
 		return tostring(v) .. suffix
 	end
 
-	local ctrlBg = Theme.Control
-	local strokeCol = Theme.Stroke
-	local textCol = Theme.Text
-	local accentCol = Theme.Accent
+	local ctrlBg = HV.Theme.Control
+	local strokeCol = HV.Theme.Stroke
+	local textCol = HV.Theme.Text
+	local accentCol = HV.Theme.Accent
 
-	local card = make("Frame", {
+	local card = HV.make("Frame", {
 		Size = UDim2.new(1, 0, 0, 44),
 		BackgroundColor3 = ctrlBg,
 		BackgroundTransparency = 0.56,
@@ -13834,22 +13835,22 @@ local function addVisualSliderControl(parentContainer, opts)
 		ZIndex = 10,
 	}, parentContainer)
 	corner(card, 10)
-	stroke(card, strokeCol, 1, 0.42)
+	HV.stroke(card, strokeCol, 1, 0.42)
 
-	make("TextLabel", {
+	HV.make("TextLabel", {
 		Size = UDim2.new(0.65, -8, 0, 16),
 		Position = UDim2.fromOffset(10, 5),
 		BackgroundTransparency = 1,
-		Text = safeToString(opts.Title, "Slider"),
+		Text = HV.safeToString(opts.Title, "Slider"),
 		TextColor3 = textCol,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(9.5),
+		TextSize = HV.fsz(9.5),
 		ZIndex = 11,
 	}, card)
 
-	local valLbl = make("TextLabel", {
+	local valLbl = HV.make("TextLabel", {
 		Size = UDim2.new(0.35, -10, 0, 16),
 		Position = UDim2.new(0.65, 0, 0, 5),
 		BackgroundTransparency = 1,
@@ -13857,11 +13858,11 @@ local function addVisualSliderControl(parentContainer, opts)
 		TextColor3 = accentCol,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		Font = Enum.Font.GothamBold,
-		TextSize = fsz(9.5),
+		TextSize = HV.fsz(9.5),
 		ZIndex = 11,
 	}, card)
 
-	local track = make("TextButton", {
+	local track = HV.make("TextButton", {
 		Size = UDim2.new(1, -20, 0, 8),
 		Position = UDim2.fromOffset(10, 27),
 		BackgroundColor3 = Color3.fromRGB(20, 18, 30),
@@ -13872,8 +13873,8 @@ local function addVisualSliderControl(parentContainer, opts)
 	}, card)
 	corner(track, 4)
 
-	local fill = make("Frame", {
-		Size = UDim2.fromScale(safeClamp((curVal - minVal) / (maxVal - minVal), 0, 1), 1),
+	local fill = HV.make("Frame", {
+		Size = UDim2.fromScale(HV.safeClamp((curVal - minVal) / (maxVal - minVal), 0, 1), 1),
 		BackgroundColor3 = accentCol,
 		BorderSizePixel = 0,
 		ZIndex = 12,
@@ -13883,9 +13884,9 @@ local function addVisualSliderControl(parentContainer, opts)
 	local dragging = false
 	local function setFromPos(px)
 		local w = math.max(track.AbsoluteSize.X, 1)
-		local ratio = safeClamp((px - track.AbsolutePosition.X) / w, 0, 1)
+		local ratio = HV.safeClamp((px - track.AbsolutePosition.X) / w, 0, 1)
 		curVal = snapVal(minVal + ratio * (maxVal - minVal))
-		local fillRatio = safeClamp((curVal - minVal) / (maxVal - minVal), 0, 1)
+		local fillRatio = HV.safeClamp((curVal - minVal) / (maxVal - minVal), 0, 1)
 		fill.Size = UDim2.fromScale(fillRatio, 1)
 		valLbl.Text = formatVal(curVal)
 		if type(opts.Callback) == "function" then
@@ -13894,29 +13895,29 @@ local function addVisualSliderControl(parentContainer, opts)
 	end
 
 	if type(opts.Get) == "function" then
-		table.insert(PageSyncHooks, function()
+		table.insert(HV.PageSyncHooks, function()
 			local nv = snapVal(tonumber(opts.Get()) or curVal)
 			if nv == curVal then return end
 			curVal = nv
-			fill.Size = UDim2.fromScale(safeClamp((curVal - minVal) / (maxVal - minVal), 0, 1), 1)
+			fill.Size = UDim2.fromScale(HV.safeClamp((curVal - minVal) / (maxVal - minVal), 0, 1), 1)
 			valLbl.Text = formatVal(curVal)
 		end)
 	end
 
-	trackVisualConn(track.InputBegan:Connect(function(inp)
+	HV.trackVisualConn(track.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 			dragging = true
 			setFromPos(inp.Position.X)
 		end
 	end))
 
-	trackVisualConn(UserInputService.InputChanged:Connect(function(inp)
+	HV.trackVisualConn(HV.UserInputService.InputChanged:Connect(function(inp)
 		if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
 			setFromPos(inp.Position.X)
 		end
 	end))
 
-	trackVisualConn(UserInputService.InputEnded:Connect(function(inp)
+	HV.trackVisualConn(HV.UserInputService.InputEnded:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 			dragging = false
 		end
@@ -13926,123 +13927,123 @@ local function addVisualSliderControl(parentContainer, opts)
 end
 
 -- Bridge Save/Load untuk halaman Visuals (toggle, slider, warna).
-Callbacks["Visuals / SurvivorESP"] = function(v)
-	ensureVisualRuntime()
-	HanxFullVisuals.SurvivorEsp = (v == true)
-	FeatureState.PlayerESP = HanxFullVisuals.SurvivorEsp or HanxFullVisuals.KillerEsp
-	if not HanxFullVisuals.SurvivorEsp and not HanxFullVisuals.KillerEsp then clearPlayerESP() end
+HV.Callbacks["Visuals / SurvivorESP"] = function(v)
+	HV.ensureVisualRuntime()
+	HV.HanxFullVisuals.SurvivorEsp = (v == true)
+	HV.FeatureState.PlayerESP = HV.HanxFullVisuals.SurvivorEsp or HV.HanxFullVisuals.KillerEsp
+	if not HV.HanxFullVisuals.SurvivorEsp and not HV.HanxFullVisuals.KillerEsp then HV.clearPlayerESP() end
 end
-Callbacks["Visuals / KillerESP"] = function(v)
-	ensureVisualRuntime()
-	HanxFullVisuals.KillerEsp = (v == true)
-	FeatureState.PlayerESP = HanxFullVisuals.SurvivorEsp or HanxFullVisuals.KillerEsp
-	FeatureState.KillerOutline = HanxFullVisuals.KillerEsp
-	if not HanxFullVisuals.SurvivorEsp and not HanxFullVisuals.KillerEsp then clearPlayerESP() end
+HV.Callbacks["Visuals / KillerESP"] = function(v)
+	HV.ensureVisualRuntime()
+	HV.HanxFullVisuals.KillerEsp = (v == true)
+	HV.FeatureState.PlayerESP = HV.HanxFullVisuals.SurvivorEsp or HV.HanxFullVisuals.KillerEsp
+	HV.FeatureState.KillerOutline = HV.HanxFullVisuals.KillerEsp
+	if not HV.HanxFullVisuals.SurvivorEsp and not HV.HanxFullVisuals.KillerEsp then HV.clearPlayerESP() end
 end
-Callbacks["Visuals / NameDist"] = function(v) HanxFullVisuals.ShowNameDist = (v == true) end
-Callbacks["Visuals / StatusHooks"] = function(v) HanxFullVisuals.ShowStatusHooks = (v == true) end
-Callbacks["Visuals / OutlineOnly"] = function(v) HanxFullVisuals.OutlineOnly = (v == true) end
-Callbacks["Visuals / ShowGenProgress"] = function(v)
-	HanxFullVisuals.ShowGenProgress = (v == true)
-	if not HanxFullVisuals.ShowGenProgress then
-		for _, gui in pairs(HanxFullVisuals.GenLabels) do destroySafe(gui) end
-		table.clear(HanxFullVisuals.GenLabels)
-		if HanxFullVisuals.GenLabelData then table.clear(HanxFullVisuals.GenLabelData) end
+HV.Callbacks["Visuals / NameDist"] = function(v) HV.HanxFullVisuals.ShowNameDist = (v == true) end
+HV.Callbacks["Visuals / StatusHooks"] = function(v) HV.HanxFullVisuals.ShowStatusHooks = (v == true) end
+HV.Callbacks["Visuals / OutlineOnly"] = function(v) HV.HanxFullVisuals.OutlineOnly = (v == true) end
+HV.Callbacks["Visuals / ShowGenProgress"] = function(v)
+	HV.HanxFullVisuals.ShowGenProgress = (v == true)
+	if not HV.HanxFullVisuals.ShowGenProgress then
+		for _, gui in pairs(HV.HanxFullVisuals.GenLabels) do HV.destroySafe(gui) end
+		table.clear(HV.HanxFullVisuals.GenLabels)
+		if HV.HanxFullVisuals.GenLabelData then table.clear(HV.HanxFullVisuals.GenLabelData) end
 	end
 end
-Callbacks["Visuals / GeneratorESP"] = function(v)
-	ensureVisualRuntime()
-	HanxFullVisuals.GeneratorEsp = (v == true)
-	if HanxFullVisuals.GeneratorEsp then
-		ensureObjectCache()
-		HanxFullVisuals.GenLastScan = 0
+HV.Callbacks["Visuals / GeneratorESP"] = function(v)
+	HV.ensureVisualRuntime()
+	HV.HanxFullVisuals.GeneratorEsp = (v == true)
+	if HV.HanxFullVisuals.GeneratorEsp then
+		HV.ensureObjectCache()
+		HV.HanxFullVisuals.GenLastScan = 0
 	else
-		clearGeneratorESP()
+		HV.clearGeneratorESP()
 	end
 end
-Callbacks["Visuals / PalletESP"] = function(v)
-	ensureVisualRuntime()
-	HanxFullVisuals.Pallet = (v == true)
-	if HanxFullVisuals.Pallet then
-		ensureObjectCache()
+HV.Callbacks["Visuals / PalletESP"] = function(v)
+	HV.ensureVisualRuntime()
+	HV.HanxFullVisuals.Pallet = (v == true)
+	if HV.HanxFullVisuals.Pallet then
+		HV.ensureObjectCache()
 	else
-		for obj in pairs(HanxFullVisuals.CachedPallet) do removeESP(obj) end
+		for obj in pairs(HV.HanxFullVisuals.CachedPallet) do HV.removeESP(obj) end
 	end
 end
-Callbacks["Visuals / VaultESP"] = function(v)
-	ensureVisualRuntime()
-	HanxFullVisuals.Vault = (v == true)
-	if HanxFullVisuals.Vault then
-		ensureObjectCache()
-		scanAllWindows()
+HV.Callbacks["Visuals / VaultESP"] = function(v)
+	HV.ensureVisualRuntime()
+	HV.HanxFullVisuals.Vault = (v == true)
+	if HV.HanxFullVisuals.Vault then
+		HV.ensureObjectCache()
+		HV.scanAllWindows()
 	else
-		for model in pairs(HanxFullVisuals.WindowObjects) do removeWindowESP(model) end
+		for model in pairs(HV.HanxFullVisuals.WindowObjects) do HV.removeWindowESP(model) end
 	end
 end
-Callbacks["Visuals / SCPESP"] = function(v)
-	ensureVisualRuntime()
-	HanxFullVisuals.SCP = (v == true)
-	if HanxFullVisuals.SCP then
-		ensureObjectCache()
+HV.Callbacks["Visuals / SCPESP"] = function(v)
+	HV.ensureVisualRuntime()
+	HV.HanxFullVisuals.SCP = (v == true)
+	if HV.HanxFullVisuals.SCP then
+		HV.ensureObjectCache()
 	else
-		for obj in pairs(HanxFullVisuals.CachedSCP) do removeESP(obj) end
+		for obj in pairs(HV.HanxFullVisuals.CachedSCP) do HV.removeESP(obj) end
 	end
 end
-Callbacks["Visuals / BearTrapESP"] = function(v)
-	ensureVisualRuntime()
-	HanxFullVisuals.BearTrap = (v == true)
-	if HanxFullVisuals.BearTrap then
-		ensureObjectCache()
-		HanxFullVisuals.TrapLastScan = 0
+HV.Callbacks["Visuals / BearTrapESP"] = function(v)
+	HV.ensureVisualRuntime()
+	HV.HanxFullVisuals.BearTrap = (v == true)
+	if HV.HanxFullVisuals.BearTrap then
+		HV.ensureObjectCache()
+		HV.HanxFullVisuals.TrapLastScan = 0
 	else
-		clearAllBearTrapESP()
+		HV.clearAllBearTrapESP()
 	end
 end
-Callbacks["Visuals / GiftESP"] = function(v)
-	ensureVisualRuntime()
-	HanxFullVisuals.GiftEsp = (v == true)
-	if HanxFullVisuals.GiftEsp then
-		HanxFullVisuals.GiftLastScan = 0
+HV.Callbacks["Visuals / GiftESP"] = function(v)
+	HV.ensureVisualRuntime()
+	HV.HanxFullVisuals.GiftEsp = (v == true)
+	if HV.HanxFullVisuals.GiftEsp then
+		HV.HanxFullVisuals.GiftLastScan = 0
 	else
-		HanxFullVisuals.ClearGift()
+		HV.HanxFullVisuals.ClearGift()
 	end
 end
-Callbacks["Visuals / C_Gift"] = function(c) if typeof(c) == "Color3" then HanxFullVisuals.GiftColor = c end end
-Callbacks["Visuals / PlayerMaxDist"] = function(v) HanxFullVisuals.PlayerMaxDist = safeClamp(tonumber(v) or 500, 50, 2000) end
-Callbacks["Visuals / ObjectDistance"] = function(v) HanxFullVisuals.Distance = safeClamp(tonumber(v) or 500, 50, 1000) end
-Callbacks["Visuals / FillTransparency"] = function(v) HanxFullVisuals.Transparency = safeClamp(tonumber(v) or 0.7, 0.1, 0.95) end
-Callbacks["Visuals / C_Survivor"] = function(c) if typeof(c) == "Color3" then HanxFullVisuals.SurvivorColor = c end end
-Callbacks["Visuals / C_Killer"] = function(c) if typeof(c) == "Color3" then HanxFullVisuals.KillerColor = c end end
-Callbacks["Visuals / C_Gen"] = function(c) if typeof(c) == "Color3" then HanxFullVisuals.GenColor = c end end
-Callbacks["Visuals / C_Pallet"] = function(c) if typeof(c) == "Color3" then HanxFullVisuals.Colors.Pallet = c end end
-Callbacks["Visuals / C_Vault"] = function(c)
+HV.Callbacks["Visuals / C_Gift"] = function(c) if typeof(c) == "Color3" then HV.HanxFullVisuals.GiftColor = c end end
+HV.Callbacks["Visuals / PlayerMaxDist"] = function(v) HV.HanxFullVisuals.PlayerMaxDist = HV.safeClamp(tonumber(v) or 500, 50, 2000) end
+HV.Callbacks["Visuals / ObjectDistance"] = function(v) HV.HanxFullVisuals.Distance = HV.safeClamp(tonumber(v) or 500, 50, 1000) end
+HV.Callbacks["Visuals / FillTransparency"] = function(v) HV.HanxFullVisuals.Transparency = HV.safeClamp(tonumber(v) or 0.7, 0.1, 0.95) end
+HV.Callbacks["Visuals / C_Survivor"] = function(c) if typeof(c) == "Color3" then HV.HanxFullVisuals.SurvivorColor = c end end
+HV.Callbacks["Visuals / C_Killer"] = function(c) if typeof(c) == "Color3" then HV.HanxFullVisuals.KillerColor = c end end
+HV.Callbacks["Visuals / C_Gen"] = function(c) if typeof(c) == "Color3" then HV.HanxFullVisuals.GenColor = c end end
+HV.Callbacks["Visuals / C_Pallet"] = function(c) if typeof(c) == "Color3" then HV.HanxFullVisuals.Colors.Pallet = c end end
+HV.Callbacks["Visuals / C_Vault"] = function(c)
 	if typeof(c) == "Color3" then
-		HanxFullVisuals.Colors.Window = c
-		for _, data in pairs(HanxFullVisuals.WindowObjects) do
+		HV.HanxFullVisuals.Colors.Window = c
+		for _, data in pairs(HV.HanxFullVisuals.WindowObjects) do
 			if data.highlight then data.highlight.FillColor = c; data.highlight.OutlineColor = c end
 			if data.box then data.box.Color3 = c end
 		end
 	end
 end
-Callbacks["Visuals / C_SCP"] = function(c) if typeof(c) == "Color3" then HanxFullVisuals.Colors.SCP = c end end
-Callbacks["Visuals / C_BearTrap"] = function(c) if typeof(c) == "Color3" then HanxFullVisuals.Colors.BearTrap = c end end
+HV.Callbacks["Visuals / C_SCP"] = function(c) if typeof(c) == "Color3" then HV.HanxFullVisuals.Colors.SCP = c end end
+HV.Callbacks["Visuals / C_BearTrap"] = function(c) if typeof(c) == "Color3" then HV.HanxFullVisuals.Colors.BearTrap = c end end
 
-local function buildVisuals()
-	ensureVisualRuntime()
+function HV.buildVisuals()
+	HV.ensureVisualRuntime()
 
 	-- satu fitur ESP per kartu, dipasangkan kiri-kanan supaya sejajar
-	local vSurv = sectionCard(GUIRefs.LeftColumn, "SURVIVOR")
-	local vKiller = sectionCard(GUIRefs.RightColumn, "KILLER")
-	local vGen = sectionCard(GUIRefs.LeftColumn, "GENERATOR")
-	local vGift = sectionCard(GUIRefs.RightColumn, "KADO EVENT")
-	local vPallet = sectionCard(GUIRefs.LeftColumn, "PALLET")
-	local vVault = sectionCard(GUIRefs.RightColumn, "VAULT")
-	local vSCP = sectionCard(GUIRefs.LeftColumn, "SCP")
-	local vTrap = sectionCard(GUIRefs.RightColumn, "BEAR TRAP")
-	local vPlayer = sectionCard(GUIRefs.LeftColumn, "PLAYER & TAG")
-	local vSet = sectionCard(GUIRefs.RightColumn, "PENGATURAN ESP")
+	local vSurv = HV.sectionCard(HV.GUIRefs.LeftColumn, "SURVIVOR")
+	local vKiller = HV.sectionCard(HV.GUIRefs.RightColumn, "KILLER")
+	local vGen = HV.sectionCard(HV.GUIRefs.LeftColumn, "GENERATOR")
+	local vGift = HV.sectionCard(HV.GUIRefs.RightColumn, "KADO EVENT")
+	local vPallet = HV.sectionCard(HV.GUIRefs.LeftColumn, "PALLET")
+	local vVault = HV.sectionCard(HV.GUIRefs.RightColumn, "VAULT")
+	local vSCP = HV.sectionCard(HV.GUIRefs.LeftColumn, "SCP")
+	local vTrap = HV.sectionCard(HV.GUIRefs.RightColumn, "BEAR TRAP")
+	local vPlayer = HV.sectionCard(HV.GUIRefs.LeftColumn, "PLAYER & TAG")
+	local vSet = HV.sectionCard(HV.GUIRefs.RightColumn, "PENGATURAN ESP")
 
-	addFeatureRow(vSurv, {
+	HV.addFeatureRow(vSurv, {
 		Title = "Survivor ESP",
 		Subtitle = "Highlight survivor",
 		Icon = "eye",
@@ -14050,26 +14051,26 @@ local function buildVisuals()
 		Vip = false,
 		SyncKey = "PlayerESP",
 		GetState = function()
-			return HanxFullVisuals.SurvivorEsp or (FeatureState and FeatureState.PlayerESP == true)
+			return HV.HanxFullVisuals.SurvivorEsp or (HV.FeatureState and HV.FeatureState.PlayerESP == true)
 		end,
 		OnToggle = function(v)
-			HanxFullVisuals.SurvivorEsp = (v == true)
-			if typeof(FeatureState) == "table" then
-				FeatureState.PlayerESP = HanxFullVisuals.SurvivorEsp or HanxFullVisuals.KillerEsp
+			HV.HanxFullVisuals.SurvivorEsp = (v == true)
+			if typeof(HV.FeatureState) == "table" then
+				HV.FeatureState.PlayerESP = HV.HanxFullVisuals.SurvivorEsp or HV.HanxFullVisuals.KillerEsp
 			end
-			if not HanxFullVisuals.SurvivorEsp and not HanxFullVisuals.KillerEsp then
-				clearPlayerESP()
+			if not HV.HanxFullVisuals.SurvivorEsp and not HV.HanxFullVisuals.KillerEsp then
+				HV.clearPlayerESP()
 			end
 		end,
 	})
-	addSpectrumBoxColorControl(vSurv, {
+	HV.addSpectrumBoxColorControl(vSurv, {
 		Title = "Survivor Color",
-		Default = HanxFullVisuals.SurvivorColor,
-		Get = function() return HanxFullVisuals.SurvivorColor end,
-		Callback = function(col) HanxFullVisuals.SurvivorColor = col end,
+		Default = HV.HanxFullVisuals.SurvivorColor,
+		Get = function() return HV.HanxFullVisuals.SurvivorColor end,
+		Callback = function(col) HV.HanxFullVisuals.SurvivorColor = col end,
 	})
 
-	addFeatureRow(vKiller, {
+	HV.addFeatureRow(vKiller, {
 		Title = "Killer ESP",
 		Subtitle = "Killer + real-time distance",
 		Icon = "flame",
@@ -14077,236 +14078,236 @@ local function buildVisuals()
 		Vip = false,
 		SyncKey = "KillerOutline",
 		GetState = function()
-			return HanxFullVisuals.KillerEsp or (FeatureState and FeatureState.KillerOutline == true)
+			return HV.HanxFullVisuals.KillerEsp or (HV.FeatureState and HV.FeatureState.KillerOutline == true)
 		end,
 		OnToggle = function(v)
-			HanxFullVisuals.KillerEsp = (v == true)
-			if typeof(FeatureState) == "table" then
-				FeatureState.KillerOutline = HanxFullVisuals.KillerEsp
+			HV.HanxFullVisuals.KillerEsp = (v == true)
+			if typeof(HV.FeatureState) == "table" then
+				HV.FeatureState.KillerOutline = HV.HanxFullVisuals.KillerEsp
 			end
-			if not HanxFullVisuals.SurvivorEsp and not HanxFullVisuals.KillerEsp then
-				clearPlayerESP()
+			if not HV.HanxFullVisuals.SurvivorEsp and not HV.HanxFullVisuals.KillerEsp then
+				HV.clearPlayerESP()
 			end
 		end,
 	})
-	addSpectrumBoxColorControl(vKiller, {
+	HV.addSpectrumBoxColorControl(vKiller, {
 		Title = "Killer Color",
-		Default = HanxFullVisuals.KillerColor,
-		Get = function() return HanxFullVisuals.KillerColor end,
-		Callback = function(col) HanxFullVisuals.KillerColor = col end,
+		Default = HV.HanxFullVisuals.KillerColor,
+		Get = function() return HV.HanxFullVisuals.KillerColor end,
+		Callback = function(col) HV.HanxFullVisuals.KillerColor = col end,
 	})
 
-	addFeatureRow(vPlayer, {
+	HV.addFeatureRow(vPlayer, {
 		Title = "Name & Distance",
 		Subtitle = "Show name & distance tag",
 		Icon = "eye",
 		Key = "Visuals / NameDist",
 		Vip = false,
-		GetState = function() return HanxFullVisuals.ShowNameDist end,
-		OnToggle = function(v) HanxFullVisuals.ShowNameDist = (v == true) end,
+		GetState = function() return HV.HanxFullVisuals.ShowNameDist end,
+		OnToggle = function(v) HV.HanxFullVisuals.ShowNameDist = (v == true) end,
 	})
-	addFeatureRow(vPlayer, {
+	HV.addFeatureRow(vPlayer, {
 		Title = "Status & Hooks",
 		Subtitle = "Status + hook count",
 		Icon = "flame",
 		Key = "Visuals / StatusHooks",
 		Vip = false,
-		GetState = function() return HanxFullVisuals.ShowStatusHooks end,
-		OnToggle = function(v) HanxFullVisuals.ShowStatusHooks = (v == true) end,
+		GetState = function() return HV.HanxFullVisuals.ShowStatusHooks end,
+		OnToggle = function(v) HV.HanxFullVisuals.ShowStatusHooks = (v == true) end,
 	})
-	addFeatureRow(vPlayer, {
+	HV.addFeatureRow(vPlayer, {
 		Title = "Outline Only",
 		Subtitle = "Isi transparan, outline",
 		Icon = "eye",
 		Key = "Visuals / OutlineOnly",
 		Vip = false,
-		GetState = function() return HanxFullVisuals.OutlineOnly end,
-		OnToggle = function(v) HanxFullVisuals.OutlineOnly = (v == true) end,
+		GetState = function() return HV.HanxFullVisuals.OutlineOnly end,
+		OnToggle = function(v) HV.HanxFullVisuals.OutlineOnly = (v == true) end,
 	})
-	addVisualSliderControl(vSet, {
+	HV.addVisualSliderControl(vSet, {
 		Title = "Player Max Distance",
 		Min = 50,
 		Max = 2000,
 		Step = 25,
-		Default = HanxFullVisuals.PlayerMaxDist,
+		Default = HV.HanxFullVisuals.PlayerMaxDist,
 		Suffix = "m",
-		Get = function() return HanxFullVisuals.PlayerMaxDist end,
-		Callback = function(v) HanxFullVisuals.PlayerMaxDist = tonumber(v) or 500 end,
+		Get = function() return HV.HanxFullVisuals.PlayerMaxDist end,
+		Callback = function(v) HV.HanxFullVisuals.PlayerMaxDist = tonumber(v) or 500 end,
 	})
 
-	addFeatureRow(vGen, {
+	HV.addFeatureRow(vGen, {
 		Title = "ESP Generator",
 		Subtitle = "Highlight generator",
 		Icon = "flame",
 		Key = "Visuals / GeneratorESP",
 		Vip = false,
-		GetState = function() return HanxFullVisuals.GeneratorEsp end,
+		GetState = function() return HV.HanxFullVisuals.GeneratorEsp end,
 		OnToggle = function(v)
-			HanxFullVisuals.GeneratorEsp = (v == true)
-			if HanxFullVisuals.GeneratorEsp then
-				ensureObjectCache()
-				HanxFullVisuals.GenLastScan = 0
+			HV.HanxFullVisuals.GeneratorEsp = (v == true)
+			if HV.HanxFullVisuals.GeneratorEsp then
+				HV.ensureObjectCache()
+				HV.HanxFullVisuals.GenLastScan = 0
 			else
-				clearGeneratorESP()
+				HV.clearGeneratorESP()
 			end
 		end,
 	})
-	addSpectrumBoxColorControl(vGen, {
+	HV.addSpectrumBoxColorControl(vGen, {
 		Title = "Generator Color",
-		Default = HanxFullVisuals.GenColor,
-		Get = function() return HanxFullVisuals.GenColor end,
-		Callback = function(col) HanxFullVisuals.GenColor = col end,
+		Default = HV.HanxFullVisuals.GenColor,
+		Get = function() return HV.HanxFullVisuals.GenColor end,
+		Callback = function(col) HV.HanxFullVisuals.GenColor = col end,
 	})
 
-	addFeatureRow(vPallet, {
+	HV.addFeatureRow(vPallet, {
 		Title = "ESP Pallet",
 		Subtitle = "Highlight pallet",
 		Icon = "eye",
 		Key = "Visuals / PalletESP",
 		Vip = false,
-		GetState = function() return HanxFullVisuals.Pallet end,
+		GetState = function() return HV.HanxFullVisuals.Pallet end,
 		OnToggle = function(v)
-			HanxFullVisuals.Pallet = (v == true)
-			if HanxFullVisuals.Pallet then
-				ensureObjectCache()
+			HV.HanxFullVisuals.Pallet = (v == true)
+			if HV.HanxFullVisuals.Pallet then
+				HV.ensureObjectCache()
 			else
-				for obj in pairs(HanxFullVisuals.CachedPallet) do removeESP(obj) end
+				for obj in pairs(HV.HanxFullVisuals.CachedPallet) do HV.removeESP(obj) end
 			end
 		end,
 	})
-	addSpectrumBoxColorControl(vPallet, {
+	HV.addSpectrumBoxColorControl(vPallet, {
 		Title = "Pallet Color",
-		Default = HanxFullVisuals.Colors.Pallet,
-		Get = function() return HanxFullVisuals.Colors.Pallet end,
-		Callback = function(col) HanxFullVisuals.Colors.Pallet = col end,
+		Default = HV.HanxFullVisuals.Colors.Pallet,
+		Get = function() return HV.HanxFullVisuals.Colors.Pallet end,
+		Callback = function(col) HV.HanxFullVisuals.Colors.Pallet = col end,
 	})
 
-	addFeatureRow(vVault, {
+	HV.addFeatureRow(vVault, {
 		Title = "ESP Vault",
 		Subtitle = "Highlight vault",
 		Icon = "eye",
 		Key = "Visuals / VaultESP",
 		Vip = false,
-		GetState = function() return HanxFullVisuals.Vault end,
+		GetState = function() return HV.HanxFullVisuals.Vault end,
 		OnToggle = function(v)
-			HanxFullVisuals.Vault = (v == true)
-			if HanxFullVisuals.Vault then
-				ensureObjectCache()
-				scanAllWindows()
+			HV.HanxFullVisuals.Vault = (v == true)
+			if HV.HanxFullVisuals.Vault then
+				HV.ensureObjectCache()
+				HV.scanAllWindows()
 			else
-				for model in pairs(HanxFullVisuals.WindowObjects) do removeWindowESP(model) end
+				for model in pairs(HV.HanxFullVisuals.WindowObjects) do HV.removeWindowESP(model) end
 			end
 		end,
 	})
-	addSpectrumBoxColorControl(vVault, {
+	HV.addSpectrumBoxColorControl(vVault, {
 		Title = "Vault Color",
-		Default = HanxFullVisuals.Colors.Window,
-		Get = function() return HanxFullVisuals.Colors.Window end,
+		Default = HV.HanxFullVisuals.Colors.Window,
+		Get = function() return HV.HanxFullVisuals.Colors.Window end,
 		Callback = function(col)
-			HanxFullVisuals.Colors.Window = col
-			for _, data in pairs(HanxFullVisuals.WindowObjects) do
+			HV.HanxFullVisuals.Colors.Window = col
+			for _, data in pairs(HV.HanxFullVisuals.WindowObjects) do
 				if data.highlight then data.highlight.FillColor = col; data.highlight.OutlineColor = col end
 				if data.box then data.box.Color3 = col end
 			end
 		end,
 	})
 
-	addFeatureRow(vSCP, {
+	HV.addFeatureRow(vSCP, {
 		Title = "ESP SCP",
 		Subtitle = "Highlight SCP objects",
 		Icon = "flame",
 		Key = "Visuals / SCPESP",
 		Vip = false,
-		GetState = function() return HanxFullVisuals.SCP end,
+		GetState = function() return HV.HanxFullVisuals.SCP end,
 		OnToggle = function(v)
-			HanxFullVisuals.SCP = (v == true)
-			if HanxFullVisuals.SCP then
-				ensureObjectCache()
+			HV.HanxFullVisuals.SCP = (v == true)
+			if HV.HanxFullVisuals.SCP then
+				HV.ensureObjectCache()
 			else
-				for obj in pairs(HanxFullVisuals.CachedSCP) do removeESP(obj) end
+				for obj in pairs(HV.HanxFullVisuals.CachedSCP) do HV.removeESP(obj) end
 			end
 		end,
 	})
-	addSpectrumBoxColorControl(vSCP, {
+	HV.addSpectrumBoxColorControl(vSCP, {
 		Title = "SCP Color",
-		Default = HanxFullVisuals.Colors.SCP,
-		Get = function() return HanxFullVisuals.Colors.SCP end,
-		Callback = function(col) HanxFullVisuals.Colors.SCP = col end,
+		Default = HV.HanxFullVisuals.Colors.SCP,
+		Get = function() return HV.HanxFullVisuals.Colors.SCP end,
+		Callback = function(col) HV.HanxFullVisuals.Colors.SCP = col end,
 	})
 
-	addFeatureRow(vTrap, {
+	HV.addFeatureRow(vTrap, {
 		Title = "ESP Bear Trap",
 		Subtitle = "Highlight bear trap",
 		Icon = "flame",
 		Key = "Visuals / BearTrapESP",
 		Vip = false,
-		GetState = function() return HanxFullVisuals.BearTrap end,
+		GetState = function() return HV.HanxFullVisuals.BearTrap end,
 		OnToggle = function(v)
-			HanxFullVisuals.BearTrap = (v == true)
-			if HanxFullVisuals.BearTrap then
-				ensureObjectCache()
-				HanxFullVisuals.TrapLastScan = 0
+			HV.HanxFullVisuals.BearTrap = (v == true)
+			if HV.HanxFullVisuals.BearTrap then
+				HV.ensureObjectCache()
+				HV.HanxFullVisuals.TrapLastScan = 0
 			else
-				clearAllBearTrapESP()
+				HV.clearAllBearTrapESP()
 			end
 		end,
 	})
-	addSpectrumBoxColorControl(vTrap, {
+	HV.addSpectrumBoxColorControl(vTrap, {
 		Title = "Bear Trap Color",
-		Default = HanxFullVisuals.Colors.BearTrap,
-		Get = function() return HanxFullVisuals.Colors.BearTrap end,
-		Callback = function(col) HanxFullVisuals.Colors.BearTrap = col end,
+		Default = HV.HanxFullVisuals.Colors.BearTrap,
+		Get = function() return HV.HanxFullVisuals.Colors.BearTrap end,
+		Callback = function(col) HV.HanxFullVisuals.Colors.BearTrap = col end,
 	})
 
-	addVisualSliderControl(vSet, {
+	HV.addVisualSliderControl(vSet, {
 		Title = "Object Distance",
 		Min = 50,
 		Max = 1000,
 		Step = 25,
-		Default = HanxFullVisuals.Distance,
+		Default = HV.HanxFullVisuals.Distance,
 		Suffix = "m",
-		Get = function() return HanxFullVisuals.Distance end,
-		Callback = function(v) HanxFullVisuals.Distance = tonumber(v) or 500 end,
+		Get = function() return HV.HanxFullVisuals.Distance end,
+		Callback = function(v) HV.HanxFullVisuals.Distance = tonumber(v) or 500 end,
 	})
-	addVisualSliderControl(vSet, {
+	HV.addVisualSliderControl(vSet, {
 		Title = "Fill Transparency",
 		Min = 0.1,
 		Max = 0.95,
 		Step = 0.05,
-		Default = HanxFullVisuals.Transparency,
+		Default = HV.HanxFullVisuals.Transparency,
 		Suffix = "",
-		Get = function() return HanxFullVisuals.Transparency end,
-		Callback = function(v) HanxFullVisuals.Transparency = tonumber(v) or 0.7 end,
+		Get = function() return HV.HanxFullVisuals.Transparency end,
+		Callback = function(v) HV.HanxFullVisuals.Transparency = tonumber(v) or 0.7 end,
 	})
 
-	addFeatureRow(vGift, {
+	HV.addFeatureRow(vGift, {
 		Title = "ESP Kado",
 		Subtitle = "Highlight kado event",
 		Icon = "eye",
 		Key = "Visuals / GiftESP",
 		Vip = false,
-		GetState = function() return HanxFullVisuals.GiftEsp end,
-		OnToggle = function(v) Callbacks["Visuals / GiftESP"](v == true) end,
+		GetState = function() return HV.HanxFullVisuals.GiftEsp end,
+		OnToggle = function(v) HV.Callbacks["Visuals / GiftESP"](v == true) end,
 	})
-	addSpectrumBoxColorControl(vGift, {
+	HV.addSpectrumBoxColorControl(vGift, {
 		Title = "Kado Color",
-		Default = HanxFullVisuals.GiftColor,
-		Get = function() return HanxFullVisuals.GiftColor end,
-		Callback = function(col) HanxFullVisuals.GiftColor = col end,
+		Default = HV.HanxFullVisuals.GiftColor,
+		Get = function() return HV.HanxFullVisuals.GiftColor end,
+		Callback = function(col) HV.HanxFullVisuals.GiftColor = col end,
 	})
 
-	addModuleRow({ vSurv }, { vKiller })
-	addModuleRow({ vGen }, { vGift })
-	addModuleRow({ vPallet }, { vVault })
-	addModuleRow({ vSCP }, { vTrap })
-	addModuleRow({ vPlayer }, { vSet })
+	HV.addModuleRow({ vSurv }, { vKiller })
+	HV.addModuleRow({ vGen }, { vGift })
+	HV.addModuleRow({ vPallet }, { vVault })
+	HV.addModuleRow({ vSCP }, { vTrap })
+	HV.addModuleRow({ vPlayer }, { vSet })
 end
 
 
 -- ============================================================================
 -- -- MOONWALK (Hanx) -- floating button = kotak panjang rounded --
 -- ============================================================================
-HanxMoonwalk = (function()
+HV.HanxMoonwalk = (function()
 	local MW1 = { On = false, Spam = 35, Intensity = 30, Float = nil, MoveConn = nil }
 	local MW2 = { On = false, Float = nil, MoveConn = nil, CharConn = nil }
 	local HANX_SIDE_SPEED, HANX_BACK_SPEED = 1.3, 1.5
@@ -14408,23 +14409,23 @@ HanxMoonwalk = (function()
 
 	-- floating button: kotak panjang rounded (bukan lancip)
 	local function makeFloatButton(text, onClick)
-		local btn = make("TextButton", {
+		local btn = HV.make("TextButton", {
 			Name = "HanxMoonwalkFloat",
 			AutoButtonColor = false,
 			AnchorPoint = Vector2.new(0, 0),
 			Position = UDim2.fromOffset(18, 140),
 			Size = UDim2.fromOffset(150, 40),
-			BackgroundColor3 = Theme.Sidebar,
+			BackgroundColor3 = HV.Theme.Sidebar,
 			BackgroundTransparency = 0.12,
 			BorderSizePixel = 0,
 			Text = text or "MOON",
-			TextColor3 = WHITE,
-			TextSize = fsz(11),
+			TextColor3 = HV.WHITE,
+			TextSize = HV.fsz(11),
 			Font = Enum.Font.GothamBold,
 			ZIndex = 60,
-		}, GUIRefs.ScreenGui)
+		}, HV.GUIRefs.ScreenGui)
 		corner(btn, 12)
-		stroke(btn, WHITE, 1.2, 0.25)
+		HV.stroke(btn, HV.WHITE, 1.2, 0.25)
 		local dragging, dragStart, startPos = false, nil, nil
 		btn.InputBegan:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
@@ -14438,7 +14439,7 @@ HanxMoonwalk = (function()
 				dragging = false
 			end
 		end)
-		UserInputService.InputChanged:Connect(function(input)
+		HV.UserInputService.InputChanged:Connect(function(input)
 			if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
 				local delta = input.Position - dragStart
 				btn.Position = UDim2.fromOffset(startPos.X.Offset + delta.X, startPos.Y.Offset + delta.Y)
@@ -14478,9 +14479,9 @@ HanxMoonwalk = (function()
 	local charConnV2 = LocalPlayer.CharacterAdded:Connect(function()
 		if MW2.On then task.wait(0.5); if MW2.On then startV2() end end
 	end)
-	trackConn(charConnV1); trackConn(charConnV2)
+	HV.trackConn(charConnV1); HV.trackConn(charConnV2)
 
-	trackConn(UserInputService.InputBegan:Connect(function(input, gp)
+	HV.trackConn(HV.UserInputService.InputBegan:Connect(function(input, gp)
 		if gp then return end
 		if input.KeyCode == Enum.KeyCode.B then
 			setV1(not MW1.On)
@@ -14506,380 +14507,380 @@ end)()
 -- -- KILLER --
 -- ============================================================================
 --=====KILLER COMBAT & TRACKER VIP======----
-local function buildKiller()
-	local kButcherFree = sectionCard(GUIRefs.LeftColumn, "SILENT AIM BUTCHER (FREE)")
-	local kVeilFree = sectionCard(GUIRefs.LeftColumn, "SILENT VEIL (FREE)")
+function HV.buildKiller()
+	local kButcherFree = HV.sectionCard(HV.GUIRefs.LeftColumn, "SILENT AIM BUTCHER (FREE)")
+	local kVeilFree = HV.sectionCard(HV.GUIRefs.LeftColumn, "SILENT VEIL (FREE)")
 
-	addFeatureRow(kButcherFree, {
+	HV.addFeatureRow(kButcherFree, {
 		Title = "Silent Aim Butcher (Free)",
 		Subtitle = "Chain Throw auto aim • aim dasar",
 		Icon = "target",
 		Key = "Killer / ButcherFree",
 		Vip = false,
 		SyncKey = "ButcherFreeEnabled",
-		GetState = function() return FeatureState.ButcherFreeEnabled == true end,
+		GetState = function() return HV.FeatureState.ButcherFreeEnabled == true end,
 	})
 
-	addFeatureRow(kVeilFree, {
+	HV.addFeatureRow(kVeilFree, {
 		Title = "Silent Veil (Free)",
 		Subtitle = "Auto aim spear throw • only inside FOV circle • anti zigzag",
 		Icon = "target",
 		Key = "Killer / VeilFree",
 		Vip = false,
 		SyncKey = "VeilFreeEnabled",
-		GetState = function() return FeatureState.VeilFreeEnabled == true end,
+		GetState = function() return HV.FeatureState.VeilFreeEnabled == true end,
 		Controls = {
 			{ Type = "slider", Label = "FOV Circle", Key = "Killer / VeilFov", Min = 100, Max = 420, Default = 230, Suffix = "px",
-			  GetState = function() return FeatureState.VeilVipFov or 230 end },
+			  GetState = function() return HV.FeatureState.VeilVipFov or 230 end },
 		},
 	})
 
 
-	local kButcherVip = sectionCard(GUIRefs.RightColumn, "SILENT AIM BUTCHER (VIP)")
-	local kVeilVip = sectionCard(GUIRefs.RightColumn, "SILENT VEIL (VIP)")
-	local kAim = sectionCard(GUIRefs.RightColumn, "KILLER AIM & TRACKING")
-	addFeatureRow(kAim, {
+	local kButcherVip = HV.sectionCard(HV.GUIRefs.RightColumn, "SILENT AIM BUTCHER (VIP)")
+	local kVeilVip = HV.sectionCard(HV.GUIRefs.RightColumn, "SILENT VEIL (VIP)")
+	local kAim = HV.sectionCard(HV.GUIRefs.RightColumn, "KILLER AIM & TRACKING")
+	HV.addFeatureRow(kAim, {
 		Title = "Survivor Tracker",
 		Subtitle = "Track survivors on the map",
 		Icon = "radar",
 		Key = "Killer / Tracker",
 		Vip = true,
 		SyncKey = "Tracker",
-		GetState = function() return FeatureState.Tracker end,
+		GetState = function() return HV.FeatureState.Tracker end,
 	})
 
-	addFeatureRow(kButcherVip, {
+	HV.addFeatureRow(kButcherVip, {
 		Title = "Silent Aim Butcher (VIP)",
 		Subtitle = "Full: prediction • range • speed • aim height",
 		Icon = "crown",
 		Key = "Killer / ButcherVip",
 		Vip = true,
 		SyncKey = "ButcherVipEnabled",
-		GetState = function() return isVipUnlocked() and FeatureState.ButcherVipEnabled == true end,
+		GetState = function() return HV.isVipUnlocked() and HV.FeatureState.ButcherVipEnabled == true end,
 		Controls = {
 			{ Type = "toggle", Label = "Prediction", Key = "Killer / ButcherPredict", Default = true,
-			  GetState = function() return FeatureState.ButcherPrediction ~= false end },
+			  GetState = function() return HV.FeatureState.ButcherPrediction ~= false end },
 			{ Type = "slider", Label = "Pred Multiplier", Key = "Killer / ButcherPredMult", Min = 0, Max = 30, Default = 10, Suffix = "x",
-			  GetState = function() return math.floor((tonumber(FeatureState.ButcherPredMult) or 1) * 10 + 0.5) end },
+			  GetState = function() return math.floor((tonumber(HV.FeatureState.ButcherPredMult) or 1) * 10 + 0.5) end },
 			{ Type = "slider", Label = "Range", Key = "Killer / ButcherRange", Min = 10, Max = 200, Default = 50, Suffix = "m",
-			  GetState = function() return FeatureState.ButcherRange or 50 end },
+			  GetState = function() return HV.FeatureState.ButcherRange or 50 end },
 			{ Type = "slider", Label = "Speed", Key = "Killer / ButcherSpeed", Min = 50, Max = 300, Default = 140, Suffix = "",
-			  GetState = function() return FeatureState.ButcherSpeed or 140 end },
+			  GetState = function() return HV.FeatureState.ButcherSpeed or 140 end },
 			{ Type = "slider", Label = "Aim Height Offset", Key = "Killer / ButcherAimH", Min = -4, Max = 6, Default = 1, Suffix = "",
-			  GetState = function() return math.floor((tonumber(FeatureState.ButcherAimHeight) or 0.5) * 2 + 0.5) end },
+			  GetState = function() return math.floor((tonumber(HV.FeatureState.ButcherAimHeight) or 0.5) * 2 + 0.5) end },
 			{ Type = "toggle", Label = "Low HP Priority", Key = "Killer / ButcherLowHp", Default = false,
-			  GetState = function() return FeatureState.ButcherLowHp == true end },
+			  GetState = function() return HV.FeatureState.ButcherLowHp == true end },
 			{ Type = "toggle", Label = "Aim to Head", Key = "Killer / ButcherAimHead", Default = false,
-			  GetState = function() return FeatureState.ButcherAimHead == true end },
+			  GetState = function() return HV.FeatureState.ButcherAimHead == true end },
 		},
 	})
 
-	addFeatureRow(kVeilVip, {
+	HV.addFeatureRow(kVeilVip, {
 		Title = "Silent Veil (VIP)",
 		Subtitle = "Floating target lock • long range any direction • anti zigzag",
 		Icon = "crown",
 		Key = "Killer / VeilVip",
 		Vip = true,
 		SyncKey = "VeilVipEnabled",
-		GetState = function() return isVipUnlocked() and FeatureState.VeilVipEnabled == true end,
+		GetState = function() return HV.isVipUnlocked() and HV.FeatureState.VeilVipEnabled == true end,
 		Controls = {
 			{ Type = "toggle", Label = "Prediction", Key = "Killer / VeilPredict", Default = true,
-			  GetState = function() return FeatureState.VeilVipPredict ~= false end },
+			  GetState = function() return HV.FeatureState.VeilVipPredict ~= false end },
 			{ Type = "toggle", Label = "Zigzag Brutal", Key = "Killer / VeilZig", Default = true,
-			  GetState = function() return FeatureState.VeilVipZig ~= false end },
+			  GetState = function() return HV.FeatureState.VeilVipZig ~= false end },
 			{ Type = "slider", Label = "Range", Key = "Killer / VeilRange", Min = 30, Max = 800, Default = 500, Suffix = "m",
-			  GetState = function() return FeatureState.VeilVipRange or 500 end },
+			  GetState = function() return HV.FeatureState.VeilVipRange or 500 end },
 			{ Type = "slider", Label = "Speed", Key = "Killer / VeilSpeed", Min = 60, Max = 400, Default = 280, Suffix = "",
-			  GetState = function() return FeatureState.VeilVipSpeed or 280 end },
+			  GetState = function() return HV.FeatureState.VeilVipSpeed or 280 end },
 			{ Type = "slider", Label = "Drop", Key = "Killer / VeilDrop", Min = 0, Max = 10, Default = 5, Suffix = "x",
-			  GetState = function() return math.floor((tonumber(FeatureState.VeilVipDrop) or 0.5) * 10 + 0.5) end },
+			  GetState = function() return math.floor((tonumber(HV.FeatureState.VeilVipDrop) or 0.5) * 10 + 0.5) end },
 			{ Type = "toggle", Label = "Target Box", Key = "Killer / VeilMarker", Default = true,
-			  GetState = function() return FeatureState.VeilVipMarker ~= false end },
+			  GetState = function() return HV.FeatureState.VeilVipMarker ~= false end },
 		},
 	})
 
 	-- ===== KILLER TOOLS (Anti Blind, Anti Looping, Aimlock M1/M2, Killer Perks Info) =====
-	local kProtect = sectionCard(GUIRefs.LeftColumn, "KILLER PROTECT")
-	addFeatureRow(kProtect, {
+	local kProtect = HV.sectionCard(HV.GUIRefs.LeftColumn, "KILLER PROTECT")
+	HV.addFeatureRow(kProtect, {
 		Title = "Anti Blind",
 		Subtitle = "Block flashlight blind (Blinded) • FREE",
 		Icon = "eye",
 		Key = "Killer / AntiBlind",
 		Vip = false,
 		SyncKey = "KillerAntiBlind",
-		GetState = function() return FeatureState.KillerAntiBlind == true end,
+		GetState = function() return HV.FeatureState.KillerAntiBlind == true end,
 	})
-	addFeatureRow(kProtect, {
+	HV.addFeatureRow(kProtect, {
 		Title = "Anti Looping",
 		Subtitle = "Lock all map windows so looping is blocked • FREE",
 		Icon = "lock",
 		Key = "Killer / AntiLoop",
 		Vip = false,
 		SyncKey = "KillerAntiLoop",
-		GetState = function() return FeatureState.KillerAntiLoop == true end,
+		GetState = function() return HV.FeatureState.KillerAntiLoop == true end,
 	})
 
-	addFeatureRow(kProtect, {
+	HV.addFeatureRow(kProtect, {
 		Title = "Anti Stun",
 		Subtitle = "Detect stun animation & keep moving • FREE",
 		Icon = "shield",
 		Key = "Killer / AntiStun",
 		Vip = false,
 		SyncKey = "KillerAntiStun",
-		GetState = function() return FeatureState.KillerAntiStun == true end,
+		GetState = function() return HV.FeatureState.KillerAntiStun == true end,
 		Controls = {
 			{ Type = "toggle", Label = "Pallet", Default = true, Key = "Killer / AntiStunPallet",
-			  GetState = function() return FeatureState.KillerAntiStunPallet ~= false end },
+			  GetState = function() return HV.FeatureState.KillerAntiStunPallet ~= false end },
 			{ Type = "toggle", Label = "Auto Parry (Dagger)", Default = true, Key = "Killer / AntiStunParry",
-			  GetState = function() return FeatureState.KillerAntiStunParry ~= false end },
+			  GetState = function() return HV.FeatureState.KillerAntiStunParry ~= false end },
 			{ Type = "toggle", Label = "Twist of Fate", Default = true, Key = "Killer / AntiStunTof",
-			  GetState = function() return FeatureState.KillerAntiStunTof ~= false end },
+			  GetState = function() return HV.FeatureState.KillerAntiStunTof ~= false end },
 			{ Type = "toggle", Label = "Wall Hit (nabrak)", Default = true, Key = "Killer / AntiStunWall",
-			  GetState = function() return FeatureState.KillerAntiStunWall ~= false end },
+			  GetState = function() return HV.FeatureState.KillerAntiStunWall ~= false end },
 		},
 	})
 
-	addFeatureRow(kAim, {
+	HV.addFeatureRow(kAim, {
 		Title = "Aimlock M1 Killer",
 		Subtitle = "Lock camera to chosen target • tap target panel • FREE",
 		Icon = "crosshair",
 		Key = "Killer / AimM1",
 		Vip = false,
 		SyncKey = "KillerAimM1",
-		GetState = function() return FeatureState.KillerAimM1 == true end,
+		GetState = function() return HV.FeatureState.KillerAimM1 == true end,
 		Controls = {
 			{ Type = "slider", Label = "Max Distance", Min = 20, Max = 700, Decimals = 0, Default = 120, Suffix = "m", Key = "Killer / AimM1Distance",
-			  GetState = function() return FeatureState.KillerAimM1Distance or 120 end },
+			  GetState = function() return HV.FeatureState.KillerAimM1Distance or 120 end },
 			{ Type = "slider", Label = "Camera Smoothness", Min = 0.01, Max = 0.5, Decimals = 2, Default = 0.25, Suffix = "", Key = "Killer / AimM1Smooth",
-			  GetState = function() return FeatureState.KillerAimM1Smooth or 0.25 end },
+			  GetState = function() return HV.FeatureState.KillerAimM1Smooth or 0.25 end },
 			{ Type = "toggle", Label = "Aim Head", Default = false, Key = "Killer / AimM1Head",
-			  GetState = function() return FeatureState.KillerAimM1Head == true end },
+			  GetState = function() return HV.FeatureState.KillerAimM1Head == true end },
 			{ Type = "toggle", Label = "Hold to Lock", Default = false, Key = "Killer / AimM1Hold",
-			  GetState = function() return FeatureState.KillerAimM1Hold == true end },
+			  GetState = function() return HV.FeatureState.KillerAimM1Hold == true end },
 			{ Type = "toggle", Label = "Target Zombie/SCP", Default = false, Key = "Killer / AimM1Zombie",
-			  GetState = function() return FeatureState.KillerAimM1Zombie == true end },
+			  GetState = function() return HV.FeatureState.KillerAimM1Zombie == true end },
 		},
 	})
 
-	addFeatureRow(kAim, {
+	HV.addFeatureRow(kAim, {
 		Title = "Aimlock M2 Skill Hidden",
 		Subtitle = "Auto lock nearest survivor when preparing M2 Hidden • FREE",
 		Icon = "target",
 		Key = "Killer / AimM2",
 		Vip = false,
 		SyncKey = "KillerAimM2",
-		GetState = function() return FeatureState.KillerAimM2 == true end,
+		GetState = function() return HV.FeatureState.KillerAimM2 == true end,
 		Controls = {
 			{ Type = "slider", Label = "Smoothness", Min = 0.05, Max = 0.5, Decimals = 2, Default = 0.35, Suffix = "", Key = "Killer / AimM2Smooth",
-			  GetState = function() return FeatureState.KillerAimM2Smooth or 0.35 end },
+			  GetState = function() return HV.FeatureState.KillerAimM2Smooth or 0.35 end },
 		},
 	})
 
-	addFeatureRow(kAim, {
+	HV.addFeatureRow(kAim, {
 		Title = "Killer Perks Info",
 		Subtitle = "Show killer perks panel • FREE",
 		Icon = "info",
 		Key = "Killer / PerksInfo",
 		Vip = false,
 		SyncKey = "KillerPerksInfo",
-		GetState = function() return FeatureState.KillerPerksInfo == true end,
+		GetState = function() return HV.FeatureState.KillerPerksInfo == true end,
 	})
 
-	addModuleRow({ kButcherFree }, { kButcherVip })
-	addModuleRow({ kVeilFree }, { kVeilVip })
-	addModuleRow({ kProtect }, { kAim })
+	HV.addModuleRow({ kButcherFree }, { kButcherVip })
+	HV.addModuleRow({ kVeilFree }, { kVeilVip })
+	HV.addModuleRow({ kProtect }, { kAim })
 end
 
 -- ============================================================================
 -- -- MISC --
 -- ============================================================================
 --=====MISC FREE & REJOIN & VIP======----
-local function addActionRow(parentSection, titleText, subText, iconName, onClick)
-	local btn = make("TextButton", {
+function HV.addActionRow(parentSection, titleText, subText, iconName, onClick)
+	local btn = HV.make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = Theme.Control,
+		BackgroundColor3 = HV.Theme.Control,
 		BackgroundTransparency = 0.3,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 48),
 		Text = "",
-		LayoutOrder = nextOrder(parentSection),
+		LayoutOrder = HV.nextOrder(parentSection),
 	}, parentSection)
 	corner(btn, 14)
-	local bStroke = stroke(btn, Theme.Stroke, 1, 0.44)
+	local bStroke = HV.stroke(btn, HV.Theme.Stroke, 1, 0.44)
 
-	addIcon(btn, iconName, 14, WHITE, UDim2.fromOffset(12, 24), Vector2.new(0, 0.5))
-	make("TextLabel", {
+	HV.addIcon(btn, iconName, 14, HV.WHITE, UDim2.fromOffset(12, 24), Vector2.new(0, 0.5))
+	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(34, 7),
 		Size = UDim2.new(1, -92, 0, 17),
 		Text = titleText,
-		TextColor3 = WHITE,
-		TextSize = fsz(11.5),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(11.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, btn)
-	make("TextLabel", {
+	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(34, 26),
 		Size = UDim2.new(1, -92, 0, 15),
 		Text = subText,
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(9.5),
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(9.5),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, btn)
-	make("TextLabel", {
+	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -10, 0.5, 0),
 		Size = UDim2.fromOffset(52, 16),
 		Text = "CLICK",
-		TextColor3 = WHITE,
-		TextSize = fsz(9),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(9),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	}, btn)
 
-	addHover(btn, Theme.Control, Theme.Hover, bStroke, WHITE)
-	local rowScale = make("UIScale", { Scale = 1 }, btn)
-	trackConn(btn.InputBegan:Connect(function(inp)
+	HV.addHover(btn, HV.Theme.Control, HV.Theme.Hover, bStroke, HV.WHITE)
+	local rowScale = HV.make("UIScale", { Scale = 1 }, btn)
+	HV.trackConn(btn.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			pcall(function() tween(rowScale, { Scale = 0.985 }, 0.06) end)
+			pcall(function() HV.tween(rowScale, { Scale = 0.985 }, 0.06) end)
 		end
 	end))
-	trackConn(btn.InputEnded:Connect(function(inp)
+	HV.trackConn(btn.InputEnded:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			pcall(function() tween(rowScale, { Scale = 1 }, 0.16) end)
+			pcall(function() HV.tween(rowScale, { Scale = 1 }, 0.16) end)
 		end
 	end))
-	trackConn(btn.MouseButton1Click:Connect(function()
+	HV.trackConn(btn.MouseButton1Click:Connect(function()
 		pcall(onClick)
 	end))
 	return btn
 end
 
-local function buildMisc()
-	local mServer = sectionCard(GUIRefs.LeftColumn, "SERVER SETTING")
-	local mPerf = sectionCard(GUIRefs.RightColumn, "PERFORMANCE & COMFORT")
-	local mDisplay = sectionCard(GUIRefs.LeftColumn, "DISPLAY & CURSOR")
-	local mCamera = sectionCard(GUIRefs.RightColumn, "CAMERA DBD")
+function HV.buildMisc()
+	local mServer = HV.sectionCard(HV.GUIRefs.LeftColumn, "SERVER SETTING")
+	local mPerf = HV.sectionCard(HV.GUIRefs.RightColumn, "PERFORMANCE & COMFORT")
+	local mDisplay = HV.sectionCard(HV.GUIRefs.LeftColumn, "DISPLAY & CURSOR")
+	local mCamera = HV.sectionCard(HV.GUIRefs.RightColumn, "CAMERA DBD")
 
-	addActionRow(mServer, "Fast Rejoin", "Masuk lagi ke server ini • FREE", "refresh-cw", function()
-		Callbacks["Misc / Rejoin"](true)
+	HV.addActionRow(mServer, "Fast Rejoin", "Masuk lagi ke server ini • FREE", "refresh-cw", function()
+		HV.Callbacks["Misc / Rejoin"](true)
 	end)
-	addActionRow(mServer, "Server Hop", "Pindah ke server lain • FREE", "shuffle", function()
-		Callbacks["Misc / ServerHop"](true)
+	HV.addActionRow(mServer, "Server Hop", "Pindah ke server lain • FREE", "shuffle", function()
+		HV.Callbacks["Misc / ServerHop"](true)
 	end)
-	addActionRow(mServer, "Server Low", "Pindah ke server paling sepi • FREE", "users", function()
-		Callbacks["Misc / ServerLow"](true)
+	HV.addActionRow(mServer, "Server Low", "Pindah ke server paling sepi • FREE", "users", function()
+		HV.Callbacks["Misc / ServerLow"](true)
 	end)
 
-	addFeatureRow(mPerf, {
+	HV.addFeatureRow(mPerf, {
 		Title = "FPS Booster",
 		Subtitle = "Remove textures, leaves & colors • objects stay • FREE",
 		Icon = "gauge",
 		Key = "Misc / BoostFPS",
 		Vip = false,
 		SyncKey = "BoostFPS",
-		GetState = function() return FeatureState.BoostFPS == true end,
+		GetState = function() return HV.FeatureState.BoostFPS == true end,
 	})
-	addFeatureRow(mPerf, {
+	HV.addFeatureRow(mPerf, {
 		Title = "Ping Booster",
 		Subtitle = "Stabilize ping, less lag spike • FREE",
 		Icon = "activity",
 		Key = "Misc / PingBooster",
 		Vip = false,
 		SyncKey = "PingBooster",
-		GetState = function() return FeatureState.PingBooster == true end,
+		GetState = function() return HV.FeatureState.PingBooster == true end,
 	})
-	addFeatureRow(mPerf, {
+	HV.addFeatureRow(mPerf, {
 		Title = "Anti AFK",
 		Subtitle = "Anti kick idle • FREE",
 		Icon = "clock",
 		Key = "Misc / AntiAFK",
 		Vip = false,
 		SyncKey = "AntiAFK",
-		GetState = function() return FeatureState.AntiAFK == true end,
+		GetState = function() return HV.FeatureState.AntiAFK == true end,
 	})
 
-	addFeatureRow(mDisplay, {
+	HV.addFeatureRow(mDisplay, {
 		Title = "Fullbright",
 		Subtitle = "Full bright, no fog & shadows • FREE",
 		Icon = "sun",
 		Key = "Misc / Fullbright",
 		Vip = false,
 		SyncKey = "Fullbright",
-		GetState = function() return FeatureState.Fullbright == true end,
+		GetState = function() return HV.FeatureState.Fullbright == true end,
 	})
-	addFeatureRow(mDisplay, {
+	HV.addFeatureRow(mDisplay, {
 		Title = "Free Cursor",
 		Subtitle = "Free mouse cursor • Right Shift key • FREE",
 		Icon = "mouse-pointer",
 		Key = "Misc / CamDBDFreeCursor",
 		Vip = false,
 		SyncKey = "CamDBDFreeCursor",
-		GetState = function() return FeatureState.CamDBDFreeCursor == true end,
+		GetState = function() return HV.FeatureState.CamDBDFreeCursor == true end,
 	})
 
-	addFeatureRow(mCamera, {
+	HV.addFeatureRow(mCamera, {
 		Title = "Camera DBD",
 		Subtitle = "DBD style shoulder camera • FREE",
 		Icon = "camera",
 		Key = "Misc / CamDBD",
 		Vip = false,
 		SyncKey = "CamDBD",
-		GetState = function() return FeatureState.CamDBD == true end,
+		GetState = function() return HV.FeatureState.CamDBD == true end,
 		Controls = {
-			{ Type = "slider", Label = "Distance", Min = 4, Max = 20, Default = FeatureState.CamDBDZoom or 9, Suffix = "m", Key = "Misc / CamDBDZoom", GetState = function() return FeatureState.CamDBDZoom end },
-			{ Type = "slider", Label = "Side", Min = 0, Max = 6, Default = FeatureState.CamDBDSideOffset or 2.6, Suffix = "m", Key = "Misc / CamDBDSideOffset", GetState = function() return FeatureState.CamDBDSideOffset end },
-			{ Type = "slider", Label = "Height", Min = -2, Max = 4, Default = FeatureState.CamDBDHeight or 1.2, Suffix = "m", Key = "Misc / CamDBDHeight", GetState = function() return FeatureState.CamDBDHeight end },
-			{ Type = "toggle", Label = "Right Side", Default = true, Key = "Misc / CamDBDSide", GetState = function() return FeatureState.CamDBDSide == 1 end },
-			{ Type = "slider", Label = "Lean", Min = 0, Max = 1, Default = FeatureState.CamDBDLean or 0.35, Suffix = "", Key = "Misc / CamDBDLean", GetState = function() return FeatureState.CamDBDLean end },
-			{ Type = "slider", Label = "Camera Delay", Min = 5, Max = 60, Default = FeatureState.CamDBDDelay or 20, Suffix = "", Key = "Misc / CamDBDDelay", GetState = function() return FeatureState.CamDBDDelay or 20 end },
+			{ Type = "slider", Label = "Distance", Min = 4, Max = 20, Default = HV.FeatureState.CamDBDZoom or 9, Suffix = "m", Key = "Misc / CamDBDZoom", GetState = function() return HV.FeatureState.CamDBDZoom end },
+			{ Type = "slider", Label = "Side", Min = 0, Max = 6, Default = HV.FeatureState.CamDBDSideOffset or 2.6, Suffix = "m", Key = "Misc / CamDBDSideOffset", GetState = function() return HV.FeatureState.CamDBDSideOffset end },
+			{ Type = "slider", Label = "Height", Min = -2, Max = 4, Default = HV.FeatureState.CamDBDHeight or 1.2, Suffix = "m", Key = "Misc / CamDBDHeight", GetState = function() return HV.FeatureState.CamDBDHeight end },
+			{ Type = "toggle", Label = "Right Side", Default = true, Key = "Misc / CamDBDSide", GetState = function() return HV.FeatureState.CamDBDSide == 1 end },
+			{ Type = "slider", Label = "Lean", Min = 0, Max = 1, Default = HV.FeatureState.CamDBDLean or 0.35, Suffix = "", Key = "Misc / CamDBDLean", GetState = function() return HV.FeatureState.CamDBDLean end },
+			{ Type = "slider", Label = "Camera Delay", Min = 5, Max = 60, Default = HV.FeatureState.CamDBDDelay or 20, Suffix = "", Key = "Misc / CamDBDDelay", GetState = function() return HV.FeatureState.CamDBDDelay or 20 end },
 		},
 	})
-	addFeatureRow(mCamera, {
+	HV.addFeatureRow(mCamera, {
 		Title = "Camera DBD V2",
 		Subtitle = "Free 360° camera • dist, height, pitch, FOV • FREE",
 		Icon = "orbit",
 		Key = "Misc / CamDBDV2",
 		Vip = false,
 		SyncKey = "CamDBDV2",
-		GetState = function() return FeatureState.CamDBDV2 == true end,
+		GetState = function() return HV.FeatureState.CamDBDV2 == true end,
 		Controls = {
-			{ Type = "slider", Label = "Distance", Min = 6, Max = 20, Default = FeatureState.CamDBDV2Distance or 13, Suffix = "m", Decimals = 0, Key = "Misc / CamDBDV2Distance", GetState = function() return FeatureState.CamDBDV2Distance end },
-			{ Type = "slider", Label = "Height", Min = 0, Max = 8, Default = FeatureState.CamDBDV2Height or 4.2, Suffix = "m", Decimals = 1, Key = "Misc / CamDBDV2Height", GetState = function() return FeatureState.CamDBDV2Height end },
-			{ Type = "slider", Label = "Move Smooth", Min = 0.02, Max = 0.6, Default = FeatureState.CamDBDV2RunSmooth or 0.1, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2RunSmooth", GetState = function() return FeatureState.CamDBDV2RunSmooth end },
-			{ Type = "slider", Label = "Look Smooth", Min = 0.02, Max = 0.9, Default = FeatureState.CamDBDV2LookSmooth or 0.28, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2LookSmooth", GetState = function() return FeatureState.CamDBDV2LookSmooth end },
-			{ Type = "slider", Label = "Sensitivity", Min = 0.1, Max = 2, Default = FeatureState.CamDBDV2Sens or 0.55, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2Sens", GetState = function() return FeatureState.CamDBDV2Sens end },
-			{ Type = "slider", Label = "Min Pitch", Min = -1.2, Max = 0, Default = FeatureState.CamDBDV2PitchMin or -0.55, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2PitchMin", GetState = function() return FeatureState.CamDBDV2PitchMin end },
-			{ Type = "slider", Label = "Max Pitch", Min = 0, Max = 1.2, Default = FeatureState.CamDBDV2PitchMax or 0.45, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2PitchMax", GetState = function() return FeatureState.CamDBDV2PitchMax end },
-			{ Type = "slider", Label = "FOV", Min = 50, Max = 100, Default = FeatureState.CamDBDV2FOV or 70, Suffix = "", Decimals = 0, Key = "Misc / CamDBDV2FOV", GetState = function() return FeatureState.CamDBDV2FOV end },
+			{ Type = "slider", Label = "Distance", Min = 6, Max = 20, Default = HV.FeatureState.CamDBDV2Distance or 13, Suffix = "m", Decimals = 0, Key = "Misc / CamDBDV2Distance", GetState = function() return HV.FeatureState.CamDBDV2Distance end },
+			{ Type = "slider", Label = "Height", Min = 0, Max = 8, Default = HV.FeatureState.CamDBDV2Height or 4.2, Suffix = "m", Decimals = 1, Key = "Misc / CamDBDV2Height", GetState = function() return HV.FeatureState.CamDBDV2Height end },
+			{ Type = "slider", Label = "Move Smooth", Min = 0.02, Max = 0.6, Default = HV.FeatureState.CamDBDV2RunSmooth or 0.1, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2RunSmooth", GetState = function() return HV.FeatureState.CamDBDV2RunSmooth end },
+			{ Type = "slider", Label = "Look Smooth", Min = 0.02, Max = 0.9, Default = HV.FeatureState.CamDBDV2LookSmooth or 0.28, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2LookSmooth", GetState = function() return HV.FeatureState.CamDBDV2LookSmooth end },
+			{ Type = "slider", Label = "Sensitivity", Min = 0.1, Max = 2, Default = HV.FeatureState.CamDBDV2Sens or 0.55, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2Sens", GetState = function() return HV.FeatureState.CamDBDV2Sens end },
+			{ Type = "slider", Label = "Min Pitch", Min = -1.2, Max = 0, Default = HV.FeatureState.CamDBDV2PitchMin or -0.55, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2PitchMin", GetState = function() return HV.FeatureState.CamDBDV2PitchMin end },
+			{ Type = "slider", Label = "Max Pitch", Min = 0, Max = 1.2, Default = HV.FeatureState.CamDBDV2PitchMax or 0.45, Suffix = "", Decimals = 2, Key = "Misc / CamDBDV2PitchMax", GetState = function() return HV.FeatureState.CamDBDV2PitchMax end },
+			{ Type = "slider", Label = "FOV", Min = 50, Max = 100, Default = HV.FeatureState.CamDBDV2FOV or 70, Suffix = "", Decimals = 0, Key = "Misc / CamDBDV2FOV", GetState = function() return HV.FeatureState.CamDBDV2FOV end },
 		},
 	})
-	addFeatureRow(mCamera, {
+	HV.addFeatureRow(mCamera, {
 		Title = "Camera Distance",
 		Subtitle = "Only push camera away from player • FREE",
 		Icon = "orbit",
 		Key = "Misc / CamZoomOut",
 		Vip = false,
 		SyncKey = "CamZoomOut",
-		GetState = function() return FeatureState.CamZoomOut == true end,
+		GetState = function() return HV.FeatureState.CamZoomOut == true end,
 		Controls = {
-			{ Type = "slider", Label = "Distance", Min = 10, Max = 500, Default = FeatureState.CamZoomOutDistance or 80, Suffix = "m", Decimals = 0, Key = "Misc / CamZoomOutDistance", GetState = function() return FeatureState.CamZoomOutDistance end },
+			{ Type = "slider", Label = "Distance", Min = 10, Max = 500, Default = HV.FeatureState.CamZoomOutDistance or 80, Suffix = "m", Decimals = 0, Key = "Misc / CamZoomOutDistance", GetState = function() return HV.FeatureState.CamZoomOutDistance end },
 		},
 	})
 
-	addModuleRow({ mServer }, { mPerf })
-	addModuleRow({ mDisplay }, { mCamera })
+	HV.addModuleRow({ mServer }, { mPerf })
+	HV.addModuleRow({ mDisplay }, { mCamera })
 
 	-- Music Player dipindah ke tab Music (full page).
 end
 
-HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
-	local host = parentTarget or GUIRefs.LeftColumn
+HV.HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
+	local host = parentTarget or HV.GUIRefs.LeftColumn
 
 	local musicPal = {
 		Void = Color3.fromRGB(9, 5, 19),
@@ -14904,7 +14905,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	local function trText(base)
 		local out = base
 		pcall(function()
-			local fn = SharedEnv.HanxLangTranslate
+			local fn = HV.SharedEnv.HanxLangTranslate
 			if type(fn) == "function" then out = fn(base) end
 		end)
 		return out
@@ -14919,7 +14920,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	end
 
 	-- ===== ROOT =====
-	local app = make("ScrollingFrame", {
+	local app = HV.make("ScrollingFrame", {
 		Name = "HanxMusicApp",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -14936,7 +14937,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		LayoutOrder = orderIndex or 1,
 	}, host)
 
-	local canvas = make("Frame", {
+	local canvas = HV.make("Frame", {
 		Name = "Canvas",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -14944,7 +14945,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Size = UDim2.new(1, 0, 1, 0),
 	}, app)
 
-	local bgCard = make("Frame", {
+	local bgCard = HV.make("Frame", {
 		Name = "Backdrop",
 		BackgroundColor3 = musicPal.Deep,
 		BackgroundTransparency = 0,
@@ -14954,13 +14955,13 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		ClipsDescendants = true,
 	}, canvas)
 	corner(bgCard, 18)
-	local bgGrad = luxFill(bgCard, Color3.fromRGB(28, 15, 58), musicPal.Void, 128)
-	local bgStroke = stroke(bgCard, musicPal.Violet, 1, 0.6)
+	local bgGrad = HV.luxFill(bgCard, Color3.fromRGB(28, 15, 58), musicPal.Void, 128)
+	local bgStroke = HV.stroke(bgCard, musicPal.Violet, 1, 0.6)
 
 	-- ===== AURORA (animated ambient light, ringan tanpa blur) =====
 	local aurora = {}
 	local function mkAurora(col, sizePx, alpha, bx, by, ax, ay, sp)
-		local f = make("Frame", {
+		local f = HV.make("Frame", {
 			Name = "Aurora",
 			BackgroundColor3 = col,
 			BackgroundTransparency = alpha,
@@ -14970,7 +14971,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			ZIndex = 1,
 		}, bgCard)
 		corner(f, 999)
-		make("UIGradient", {
+		HV.make("UIGradient", {
 			Rotation = 40,
 			Transparency = NumberSequence.new({
 				NumberSequenceKeypoint.new(0, 0),
@@ -14985,7 +14986,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	mkAurora(Color3.fromRGB(70, 110, 255), 230, 0.87, 0.40, 0.10, 0.16, 0.10, { 0.19, 0.21, 0.9, 2.2, 4 })
 
 	-- ===== NOW PLAYING PANEL =====
-	local nowCard = make("Frame", {
+	local nowCard = HV.make("Frame", {
 		Name = "NowPlaying",
 		BackgroundColor3 = musicPal.Panel,
 		BackgroundTransparency = 0.06,
@@ -14994,10 +14995,10 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		ClipsDescendants = false,
 	}, bgCard)
 	corner(nowCard, 16)
-	luxFill(nowCard, musicPal.PanelHi, musicPal.Deep, 145)
-	local nowStroke = stroke(nowCard, musicPal.Violet, 1.2, 0.62)
+	HV.luxFill(nowCard, musicPal.PanelHi, musicPal.Deep, 145)
+	local nowStroke = HV.stroke(nowCard, musicPal.Violet, 1.2, 0.62)
 
-	local statusPill = make("Frame", {
+	local statusPill = HV.make("Frame", {
 		Name = "StatusPill",
 		BackgroundColor3 = musicPal.Deep,
 		BackgroundTransparency = 0.25,
@@ -15006,8 +15007,8 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Size = UDim2.fromOffset(100, 18),
 	}, nowCard)
 	corner(statusPill, 99)
-	stroke(statusPill, musicPal.Violet, 1, 0.6)
-	local statusDot = make("Frame", {
+	HV.stroke(statusPill, musicPal.Violet, 1, 0.6)
+	local statusDot = HV.make("Frame", {
 		BackgroundColor3 = musicPal.Violet,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -15015,19 +15016,19 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Size = UDim2.fromOffset(5, 5),
 	}, statusPill)
 	corner(statusDot, 99)
-	local statusLbl = make("TextLabel", {
+	local statusLbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(18, 0),
 		Size = UDim2.new(1, -22, 1, 0),
 		Text = "Off",
 		TextColor3 = musicPal.Lilac,
-		TextSize = fsz(7.6),
+		TextSize = HV.fsz(7.6),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, statusPill)
 
-	local idBadge = make("Frame", {
+	local idBadge = HV.make("Frame", {
 		Name = "AssetBadge",
 		BackgroundColor3 = musicPal.Gold,
 		BackgroundTransparency = 0.9,
@@ -15037,37 +15038,37 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Size = UDim2.fromOffset(66, 18),
 	}, nowCard)
 	corner(idBadge, 99)
-	stroke(idBadge, musicPal.Gold, 1, 0.55)
-	addIcon(idBadge, "sparkles", 9, musicPal.Gold, UDim2.fromOffset(6, 4))
-	make("TextLabel", {
+	HV.stroke(idBadge, musicPal.Gold, 1, 0.55)
+	HV.addIcon(idBadge, "sparkles", 9, musicPal.Gold, UDim2.fromOffset(6, 4))
+	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(17, 0),
 		Size = UDim2.new(1, -19, 1, 0),
 		Text = "ASSET ID",
 		TextColor3 = musicPal.Gold,
-		TextSize = fsz(7.2),
+		TextSize = HV.fsz(7.2),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, idBadge)
 
 	-- Artwork piringan hitam (berputar saat lagu diputar)
-	local artGlow = make("Frame", {
+	local artGlow = HV.make("Frame", {
 		BackgroundColor3 = musicPal.VioletDeep,
 		BackgroundTransparency = 0.8,
 		BorderSizePixel = 0,
 	}, nowCard)
 	corner(artGlow, 999)
-	local artSpin = make("Frame", {
+	local artSpin = HV.make("Frame", {
 		Name = "Artwork",
 		BackgroundColor3 = musicPal.Deep,
 		BorderSizePixel = 0,
 	}, nowCard)
 	corner(artSpin, 999)
-	luxFill(artSpin, Color3.fromRGB(44, 26, 86), Color3.fromRGB(12, 7, 26), 60)
-	stroke(artSpin, musicPal.Violet, 1.5, 0.35)
+	HV.luxFill(artSpin, Color3.fromRGB(44, 26, 86), Color3.fromRGB(12, 7, 26), 60)
+	HV.stroke(artSpin, musicPal.Violet, 1.5, 0.35)
 	for i = 1, 3 do
 		local inset = 0.10 + i * 0.09
-		local ring = make("Frame", {
+		local ring = HV.make("Frame", {
 			BackgroundTransparency = 1,
 			BorderSizePixel = 0,
 			AnchorPoint = Vector2.new(0.5, 0.5),
@@ -15075,9 +15076,9 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			Size = UDim2.fromScale(1 - inset * 2, 1 - inset * 2),
 		}, artSpin)
 		corner(ring, 999)
-		stroke(ring, Color3.fromRGB(196, 176, 255), 1, 0.82)
+		HV.stroke(ring, Color3.fromRGB(196, 176, 255), 1, 0.82)
 	end
-	local artLabel = make("Frame", {
+	local artLabel = HV.make("Frame", {
 		BackgroundColor3 = musicPal.Violet,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -15087,20 +15088,20 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		ClipsDescendants = true,
 	}, artSpin)
 	corner(artLabel, 999)
-	luxFill(artLabel, Color3.fromRGB(208, 178, 255), Color3.fromRGB(112, 74, 214), 40)
-	stroke(artLabel, musicPal.Lilac, 1, 0.45)
-	make("ImageLabel", {
+	HV.luxFill(artLabel, Color3.fromRGB(208, 178, 255), Color3.fromRGB(112, 74, 214), 40)
+	HV.stroke(artLabel, musicPal.Lilac, 1, 0.45)
+	HV.make("ImageLabel", {
 		Name = "HanxLogo",
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.fromScale(0.5, 0.5),
 		Size = UDim2.new(1, -4, 1, -4),
-		Image = HANX_ASSETS.logo_id,
+		Image = HV.HANX_ASSETS.logo_id,
 		ImageColor3 = Color3.new(1, 1, 1),
 		ScaleType = Enum.ScaleType.Fit,
 		ZIndex = 3,
 	}, artLabel)
-	local artDot = make("Frame", {
+	local artDot = HV.make("Frame", {
 		BackgroundColor3 = musicPal.Lilac,
 		BackgroundTransparency = 0.1,
 		BorderSizePixel = 0,
@@ -15110,25 +15111,25 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		ZIndex = 3,
 	}, artSpin)
 	corner(artDot, 99)
-	local artScale = make("UIScale", { Scale = 1 }, artSpin)
+	local artScale = HV.make("UIScale", { Scale = 1 }, artSpin)
 
 	-- Judul & artis
-	local titleLbl = make("TextLabel", {
+	local titleLbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Text = "Music",
 		TextColor3 = musicPal.Text,
-		TextSize = fsz(13.5),
+		TextSize = HV.fsz(13.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 		Position = UDim2.fromOffset(12, 150),
 		Size = UDim2.new(1, -24, 0, 20),
 	}, nowCard)
-	local artistLbl = make("TextLabel", {
+	local artistLbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Text = "HANX MUSIC",
 		TextColor3 = musicPal.Violet,
-		TextSize = fsz(8.2),
+		TextSize = HV.fsz(8.2),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
@@ -15138,14 +15139,14 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 
 	-- Waveform / equalizer
 	local WAVE_N = 30
-	local waveBox = make("Frame", {
+	local waveBox = HV.make("Frame", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(14, 188),
 		Size = UDim2.new(1, -28, 0, 24),
 	}, nowCard)
 	local waveBars = {}
 	for i = 1, WAVE_N do
-		local b = make("Frame", {
+		local b = HV.make("Frame", {
 			BackgroundColor3 = musicPal.BarOff,
 			BackgroundTransparency = 0.3,
 			BorderSizePixel = 0,
@@ -15158,14 +15159,14 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	end
 
 	-- Progress bar (bisa diklik / digeser)
-	local seekHit = make("TextButton", {
+	local seekHit = HV.make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundTransparency = 1,
 		Text = "",
 		Position = UDim2.fromOffset(14, 218),
 		Size = UDim2.new(1, -28, 0, 14),
 	}, nowCard)
-	local progressTrack = make("Frame", {
+	local progressTrack = HV.make("Frame", {
 		BackgroundColor3 = musicPal.Card,
 		BackgroundTransparency = 0.08,
 		BorderSizePixel = 0,
@@ -15174,14 +15175,14 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Size = UDim2.new(1, 0, 0, 3),
 	}, seekHit)
 	corner(progressTrack, 99)
-	local progressFill = make("Frame", {
+	local progressFill = HV.make("Frame", {
 		BackgroundColor3 = musicPal.Violet,
 		BorderSizePixel = 0,
 		Size = UDim2.new(0, 0, 1, 0),
 	}, progressTrack)
 	corner(progressFill, 99)
-	luxFill(progressFill, musicPal.Lilac, musicPal.Violet, 0)
-	local progressKnob = make("Frame", {
+	HV.luxFill(progressFill, musicPal.Lilac, musicPal.Violet, 0)
+	local progressKnob = HV.make("Frame", {
 		BackgroundColor3 = musicPal.Lilac,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -15190,32 +15191,32 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Visible = false,
 	}, progressTrack)
 	corner(progressKnob, 99)
-	stroke(progressKnob, musicPal.Violet, 1, 0.15)
-	local seekKnobScale = make("UIScale", { Scale = 1 }, progressKnob)
-	local curTimeLbl = make("TextLabel", {
+	HV.stroke(progressKnob, musicPal.Violet, 1, 0.15)
+	local seekKnobScale = HV.make("UIScale", { Scale = 1 }, progressKnob)
+	local curTimeLbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(14, 234),
 		Size = UDim2.fromOffset(64, 12),
 		Text = "0:00",
 		TextColor3 = musicPal.Soft,
-		TextSize = fsz(8),
+		TextSize = HV.fsz(8),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, nowCard)
-	local durTimeLbl = make("TextLabel", {
+	local durTimeLbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -14, 0, 234),
 		Size = UDim2.fromOffset(64, 12),
 		Text = "--:--",
 		TextColor3 = musicPal.Dim,
-		TextSize = fsz(8),
+		TextSize = HV.fsz(8),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	}, nowCard)
 
 	-- Kontrol utama
-	local playGlow = make("Frame", {
+	local playGlow = HV.make("Frame", {
 		BackgroundColor3 = musicPal.Violet,
 		BackgroundTransparency = 0.86,
 		BorderSizePixel = 0,
@@ -15223,7 +15224,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Size = UDim2.fromOffset(58, 58),
 	}, nowCard)
 	corner(playGlow, 99)
-	local loadingRing = make("Frame", {
+	local loadingRing = HV.make("Frame", {
 		Name = "MusicLoadingRing",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -15232,9 +15233,9 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Visible = false,
 	}, nowCard)
 	corner(loadingRing, 999)
-	local loadingStroke = stroke(loadingRing, musicPal.Lilac, 2, 0.35)
+	local loadingStroke = HV.stroke(loadingRing, musicPal.Lilac, 2, 0.35)
 	local function mkCtrl(iconName, sizePx, primary)
-		local b = make("TextButton", {
+		local b = HV.make("TextButton", {
 			AutoButtonColor = false,
 			BackgroundColor3 = primary and musicPal.Violet or musicPal.Card,
 			BackgroundTransparency = primary and 0 or 0.08,
@@ -15244,49 +15245,49 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			Text = "",
 		}, nowCard)
 		corner(b, 99)
-		local st = stroke(b, musicPal.Violet, primary and 1.4 or 1, primary and 0.1 or 0.55)
-		local ic = addIcon(b, iconName, math.floor(sizePx * 0.44), primary and musicPal.Deep or musicPal.Lilac, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-		local sc = make("UIScale", { Scale = 1 }, b)
+		local st = HV.stroke(b, musicPal.Violet, primary and 1.4 or 1, primary and 0.1 or 0.55)
+		local ic = HV.addIcon(b, iconName, math.floor(sizePx * 0.44), primary and musicPal.Deep or musicPal.Lilac, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		local sc = HV.make("UIScale", { Scale = 1 }, b)
 		return b, ic, st, sc
 	end
 	local prevBtn, prevIcon, prevStroke, prevScale = mkCtrl("skip-back", 32, false)
 	local playBtn, playIcon, playStroke, playScale = mkCtrl("play", 42, true)
 	local nextBtn, nextIcon, nextStroke, nextScale = mkCtrl("skip-forward", 32, false)
-	luxFill(playBtn, Color3.fromRGB(205, 184, 255), musicPal.VioletDeep, 35)
+	HV.luxFill(playBtn, Color3.fromRGB(205, 184, 255), musicPal.VioletDeep, 35)
 	local function ctrlFx(btn, scaleObj, st, isPrimary)
 		local baseBg = isPrimary and musicPal.Violet or musicPal.Card
-		trackConn(btn.MouseEnter:Connect(function()
-			tween(btn, { BackgroundColor3 = isPrimary and musicPal.Lilac or musicPal.CardHi }, 0.12)
-			tween(scaleObj, { Scale = 1.07 }, 0.12)
-			if st then tween(st, { Transparency = 0.15 }, 0.12) end
+		HV.trackConn(btn.MouseEnter:Connect(function()
+			HV.tween(btn, { BackgroundColor3 = isPrimary and musicPal.Lilac or musicPal.CardHi }, 0.12)
+			HV.tween(scaleObj, { Scale = 1.07 }, 0.12)
+			if st then HV.tween(st, { Transparency = 0.15 }, 0.12) end
 		end))
-		trackConn(btn.MouseLeave:Connect(function()
-			tween(btn, { BackgroundColor3 = baseBg }, 0.16)
-			tween(scaleObj, { Scale = 1 }, 0.18)
-			if st then tween(st, { Transparency = isPrimary and 0.1 or 0.55 }, 0.16) end
+		HV.trackConn(btn.MouseLeave:Connect(function()
+			HV.tween(btn, { BackgroundColor3 = baseBg }, 0.16)
+			HV.tween(scaleObj, { Scale = 1 }, 0.18)
+			if st then HV.tween(st, { Transparency = isPrimary and 0.1 or 0.55 }, 0.16) end
 		end))
-		trackConn(btn.MouseButton1Down:Connect(function() tween(scaleObj, { Scale = 0.9 }, 0.06) end))
-		trackConn(btn.MouseButton1Up:Connect(function() tween(scaleObj, { Scale = 1.05 }, 0.14) end))
+		HV.trackConn(btn.MouseButton1Down:Connect(function() HV.tween(scaleObj, { Scale = 0.9 }, 0.06) end))
+		HV.trackConn(btn.MouseButton1Up:Connect(function() HV.tween(scaleObj, { Scale = 1.05 }, 0.14) end))
 	end
 	ctrlFx(prevBtn, prevScale, prevStroke, false)
 	ctrlFx(playBtn, playScale, playStroke, true)
 	ctrlFx(nextBtn, nextScale, nextStroke, false)
-	trackConn(prevBtn.MouseButton1Click:Connect(function()
+	HV.trackConn(prevBtn.MouseButton1Click:Connect(function()
 		invokeCallback("Misc / MusicPrev", true)
-		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+		if type(HV.SharedEnv.HanxMusicRefresh) == "function" then pcall(HV.SharedEnv.HanxMusicRefresh) end
 	end))
-	trackConn(playBtn.MouseButton1Click:Connect(function()
+	HV.trackConn(playBtn.MouseButton1Click:Connect(function()
 		invokeCallback("Misc / MusicToggle", true)
-		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+		if type(HV.SharedEnv.HanxMusicRefresh) == "function" then pcall(HV.SharedEnv.HanxMusicRefresh) end
 	end))
-	trackConn(nextBtn.MouseButton1Click:Connect(function()
+	HV.trackConn(nextBtn.MouseButton1Click:Connect(function()
 		invokeCallback("Misc / MusicNext", true)
-		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+		if type(HV.SharedEnv.HanxMusicRefresh) == "function" then pcall(HV.SharedEnv.HanxMusicRefresh) end
 	end))
 
 	-- Volume
-	local volIcon = addIcon(nowCard, "volume-2", 13, musicPal.Dim, UDim2.new(0, 14, 0, 300), Vector2.new(0, 0.5))
-	local volBar = make("TextButton", {
+	local volIcon = HV.addIcon(nowCard, "volume-2", 13, musicPal.Dim, UDim2.new(0, 14, 0, 300), Vector2.new(0, 0.5))
+	local volBar = HV.make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundTransparency = 1,
 		Text = "",
@@ -15294,7 +15295,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Position = UDim2.new(0, 38, 0, 300),
 		Size = UDim2.new(1, -90, 0, 18),
 	}, nowCard)
-	local volTrack = make("Frame", {
+	local volTrack = HV.make("Frame", {
 		BackgroundColor3 = musicPal.Card,
 		BackgroundTransparency = 0.05,
 		BorderSizePixel = 0,
@@ -15303,14 +15304,14 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Size = UDim2.new(1, 0, 0, 5),
 	}, volBar)
 	corner(volTrack, 99)
-	local volFill = make("Frame", {
+	local volFill = HV.make("Frame", {
 		BackgroundColor3 = musicPal.Violet,
 		BorderSizePixel = 0,
 		Size = UDim2.new(0.6, 0, 1, 0),
 	}, volTrack)
 	corner(volFill, 99)
-	luxFill(volFill, musicPal.Lilac, musicPal.Violet, 0)
-	local volKnob = make("Frame", {
+	HV.luxFill(volFill, musicPal.Lilac, musicPal.Violet, 0)
+	local volKnob = HV.make("Frame", {
 		BackgroundColor3 = musicPal.Lilac,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
@@ -15318,16 +15319,16 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Size = UDim2.fromOffset(12, 12),
 	}, volTrack)
 	corner(volKnob, 99)
-	stroke(volKnob, musicPal.Violet, 1, 0.1)
-	local volKnobScale = make("UIScale", { Scale = 1 }, volKnob)
-	local volVal = make("TextLabel", {
+	HV.stroke(volKnob, musicPal.Violet, 1, 0.1)
+	local volKnobScale = HV.make("UIScale", { Scale = 1 }, volKnob)
+	local volVal = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, -12, 0, 300),
 		Size = UDim2.fromOffset(36, 16),
 		Text = "60%",
 		TextColor3 = musicPal.Soft,
-		TextSize = fsz(8.2),
+		TextSize = HV.fsz(8.2),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	}, nowCard)
@@ -15346,7 +15347,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	local artistBasePos = UDim2.fromOffset(12, 170)
 
 	-- ===== PLAYLIST PANEL =====
-	local playCard = make("Frame", {
+	local playCard = HV.make("Frame", {
 		Name = "PlaylistPanel",
 		BackgroundColor3 = musicPal.Panel,
 		BackgroundTransparency = 0.06,
@@ -15354,33 +15355,33 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		ZIndex = 2,
 	}, bgCard)
 	corner(playCard, 16)
-	luxFill(playCard, musicPal.PanelHi, musicPal.Deep, 145)
-	local playStroke = stroke(playCard, musicPal.Violet, 1.1, 0.66)
+	HV.luxFill(playCard, musicPal.PanelHi, musicPal.Deep, 145)
+	local playStroke = HV.stroke(playCard, musicPal.Violet, 1.1, 0.66)
 
-	local plTitle = make("TextLabel", {
+	local plTitle = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(14, 10),
 		Size = UDim2.new(1, -110, 0, 15),
 		Text = "PLAYLIST",
 		TextColor3 = musicPal.Lilac,
-		TextSize = fsz(11),
+		TextSize = HV.fsz(11),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, playCard)
-	local plCount = make("TextLabel", {
+	local plCount = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(1, 0),
 		Position = UDim2.new(1, -48, 0, 12),
 		Size = UDim2.fromOffset(150, 12),
 		Text = "",
 		TextColor3 = musicPal.Dim,
-		TextSize = fsz(7.8),
+		TextSize = HV.fsz(7.8),
 		Font = Enum.Font.GothamSemibold,
 		TextXAlignment = Enum.TextXAlignment.Right,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, playCard)
 
-	local addToggle = make("TextButton", {
+	local addToggle = HV.make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = musicPal.Card,
 		BorderSizePixel = 0,
@@ -15390,22 +15391,22 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Text = "",
 	}, playCard)
 	corner(addToggle, 8)
-	local addToggleStroke = stroke(addToggle, musicPal.Violet, 1, 0.45)
-	local addToggleIcon = addIcon(addToggle, "plus", 12, musicPal.Lilac, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	local addToggleScale = make("UIScale", { Scale = 1 }, addToggle)
-	trackConn(addToggle.MouseEnter:Connect(function()
-		tween(addToggle, { BackgroundColor3 = musicPal.CardHi }, 0.12)
-		tween(addToggleStroke, { Transparency = 0.15 }, 0.12)
+	local addToggleStroke = HV.stroke(addToggle, musicPal.Violet, 1, 0.45)
+	local addToggleIcon = HV.addIcon(addToggle, "plus", 12, musicPal.Lilac, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local addToggleScale = HV.make("UIScale", { Scale = 1 }, addToggle)
+	HV.trackConn(addToggle.MouseEnter:Connect(function()
+		HV.tween(addToggle, { BackgroundColor3 = musicPal.CardHi }, 0.12)
+		HV.tween(addToggleStroke, { Transparency = 0.15 }, 0.12)
 	end))
-	trackConn(addToggle.MouseLeave:Connect(function()
-		tween(addToggle, { BackgroundColor3 = musicPal.Card }, 0.16)
-		tween(addToggleStroke, { Transparency = 0.45 }, 0.16)
-		tween(addToggleScale, { Scale = 1 }, 0.14)
+	HV.trackConn(addToggle.MouseLeave:Connect(function()
+		HV.tween(addToggle, { BackgroundColor3 = musicPal.Card }, 0.16)
+		HV.tween(addToggleStroke, { Transparency = 0.45 }, 0.16)
+		HV.tween(addToggleScale, { Scale = 1 }, 0.14)
 	end))
-	trackConn(addToggle.MouseButton1Down:Connect(function() tween(addToggleScale, { Scale = 0.9 }, 0.06) end))
-	trackConn(addToggle.MouseButton1Up:Connect(function() tween(addToggleScale, { Scale = 1.05 }, 0.14) end))
+	HV.trackConn(addToggle.MouseButton1Down:Connect(function() HV.tween(addToggleScale, { Scale = 0.9 }, 0.06) end))
+	HV.trackConn(addToggle.MouseButton1Up:Connect(function() HV.tween(addToggleScale, { Scale = 1.05 }, 0.14) end))
 
-	local searchWrap = make("Frame", {
+	local searchWrap = HV.make("Frame", {
 		Name = "MusicSearch",
 		BackgroundColor3 = musicPal.Void,
 		BackgroundTransparency = 0.15,
@@ -15414,9 +15415,9 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Size = UDim2.new(1, -24, 0, 26),
 	}, playCard)
 	corner(searchWrap, 10)
-	local searchStroke = stroke(searchWrap, musicPal.CardHi, 1, 0.25)
-	addIcon(searchWrap, "search", 12, musicPal.Dim, UDim2.new(0, 9, 0.5, 0), Vector2.new(0, 0.5))
-	local searchBox = make("TextBox", {
+	local searchStroke = HV.stroke(searchWrap, musicPal.CardHi, 1, 0.25)
+	HV.addIcon(searchWrap, "search", 12, musicPal.Dim, UDim2.new(0, 9, 0.5, 0), Vector2.new(0, 0.5))
+	local searchBox = HV.make("TextBox", {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ClearTextOnFocus = false,
@@ -15424,13 +15425,13 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		PlaceholderColor3 = musicPal.Faint,
 		Text = "",
 		TextColor3 = musicPal.Soft,
-		TextSize = fsz(8.6),
+		TextSize = HV.fsz(8.6),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		Position = UDim2.new(0, 25, 0, 0),
 		Size = UDim2.new(1, -48, 1, 0),
 	}, searchWrap)
-	local searchClear = make("TextButton", {
+	local searchClear = HV.make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundTransparency = 1,
 		Text = "",
@@ -15439,9 +15440,9 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		Size = UDim2.fromOffset(18, 18),
 		Visible = false,
 	}, searchWrap)
-	local searchClearIcon = addIcon(searchClear, "x", 10, musicPal.Dim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local searchClearIcon = HV.addIcon(searchClear, "x", 10, musicPal.Dim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
-	local listFrame = make("ScrollingFrame", {
+	local listFrame = HV.make("ScrollingFrame", {
 		Name = "MusicTracks",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -15457,7 +15458,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		ClipsDescendants = true,
 	}, playCard)
 
-	local footer = make("Frame", {
+	local footer = HV.make("Frame", {
 		Name = "PlaylistFooter",
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, 0, 0, 300),
@@ -15465,7 +15466,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	}, playCard)
 
 	local function mkHeadBtn(iconName)
-		local b = make("TextButton", {
+		local b = HV.make("TextButton", {
 			AutoButtonColor = false,
 			BackgroundColor3 = musicPal.Card,
 			BackgroundTransparency = 0.05,
@@ -15475,32 +15476,32 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			Text = "",
 		}, footer)
 		corner(b, 8)
-		local st = stroke(b, musicPal.CardHi, 1, 0.45)
-		local ic = addIcon(b, iconName, 11, musicPal.Soft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-		local sc = make("UIScale", { Scale = 1 }, b)
+		local st = HV.stroke(b, musicPal.CardHi, 1, 0.45)
+		local ic = HV.addIcon(b, iconName, 11, musicPal.Soft, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		local sc = HV.make("UIScale", { Scale = 1 }, b)
 		b.MouseEnter:Connect(function()
-			tween(b, { BackgroundColor3 = musicPal.CardHi }, 0.12)
-			tween(st, { Transparency = 0.15 }, 0.12)
+			HV.tween(b, { BackgroundColor3 = musicPal.CardHi }, 0.12)
+			HV.tween(st, { Transparency = 0.15 }, 0.12)
 		end)
 		b.MouseLeave:Connect(function()
-			tween(b, { BackgroundColor3 = musicPal.Card }, 0.16)
-			tween(st, { Transparency = 0.45 }, 0.16)
-			tween(sc, { Scale = 1 }, 0.14)
+			HV.tween(b, { BackgroundColor3 = musicPal.Card }, 0.16)
+			HV.tween(st, { Transparency = 0.45 }, 0.16)
+			HV.tween(sc, { Scale = 1 }, 0.14)
 		end)
-		b.MouseButton1Down:Connect(function() tween(sc, { Scale = 0.9 }, 0.06) end)
-		b.MouseButton1Up:Connect(function() tween(sc, { Scale = 1.05 }, 0.14) end)
+		b.MouseButton1Down:Connect(function() HV.tween(sc, { Scale = 0.9 }, 0.06) end)
+		b.MouseButton1Up:Connect(function() HV.tween(sc, { Scale = 1.05 }, 0.14) end)
 		return b, ic, st
 	end
 	local prevPageBtn, prevPageIcon, prevPageStroke = mkHeadBtn("chevron-left")
 	prevPageBtn.Position = UDim2.new(0, 12, 0.5, 0)
-	local pageLbl = make("TextLabel", {
+	local pageLbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 42, 0.5, 0),
 		Size = UDim2.fromOffset(54, 16),
 		Text = "1 / 1",
 		TextColor3 = musicPal.Soft,
-		TextSize = fsz(8.2),
+		TextSize = HV.fsz(8.2),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Center,
 	}, footer)
@@ -15509,7 +15510,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 
 	-- Toggle Auto Play / Auto Replay / Auto Next (kanan footer)
 	local function mkChip(order, labelText, iconName, key, getState)
-		local chip = make("TextButton", {
+		local chip = HV.make("TextButton", {
 			AutoButtonColor = false,
 			BackgroundColor3 = musicPal.Card,
 			BackgroundTransparency = 0.1,
@@ -15519,23 +15520,23 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			Text = "",
 		}, playCard)
 		corner(chip, 8)
-		local cStroke = stroke(chip, musicPal.CardHi, 1, 0.45)
-		local ic = addIcon(chip, iconName, 10, musicPal.Dim, UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5))
-		local lbl = make("TextLabel", {
+		local cStroke = HV.stroke(chip, musicPal.CardHi, 1, 0.45)
+		local ic = HV.addIcon(chip, iconName, 10, musicPal.Dim, UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5))
+		local lbl = HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			AnchorPoint = Vector2.new(0, 0.5),
 			Position = UDim2.new(0, 25, 0.5, 0),
 			Size = UDim2.new(1, -29, 0, 12),
 			Text = labelText,
 			TextColor3 = musicPal.Dim,
-			TextSize = fsz(7.6),
+			TextSize = HV.fsz(7.6),
 			Font = Enum.Font.GothamBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		}, chip)
 		lbl:SetAttribute("HanxBase", labelText)
 		lbl:SetAttribute("HanxShown", labelText)
-		local chipScale = make("UIScale", { Scale = 1 }, chip)
+		local chipScale = HV.make("UIScale", { Scale = 1 }, chip)
 		table.insert(musicChips, { chip = chip, lbl = lbl, ic = ic, base = labelText })
 		local st = (getState() == true)
 		local function draw()
@@ -15543,25 +15544,25 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			chip.BackgroundTransparency = st and 0.02 or 0.1
 			cStroke.Color = st and musicPal.Violet or musicPal.CardHi
 			cStroke.Transparency = st and 0.15 or 0.45
-			if ic then pcall(function() setIconGlyph(ic, iconName, 10, st and musicPal.Lilac or musicPal.Dim) end) end
+			if ic then pcall(function() HV.setIconGlyph(ic, iconName, 10, st and musicPal.Lilac or musicPal.Dim) end) end
 			lbl.TextColor3 = st and musicPal.Lilac or musicPal.Dim
 		end
 		draw()
-		trackConn(chip.MouseButton1Click:Connect(function()
+		HV.trackConn(chip.MouseButton1Click:Connect(function()
 			st = not st
 			draw()
 			invokeCallback(key, st)
 		end))
-		trackConn(chip.MouseButton1Down:Connect(function() tween(chipScale, { Scale = 0.94 }, 0.06) end))
-		trackConn(chip.MouseButton1Up:Connect(function() tween(chipScale, { Scale = 1.03 }, 0.14) end))
-		trackConn(chip.MouseEnter:Connect(function()
+		HV.trackConn(chip.MouseButton1Down:Connect(function() HV.tween(chipScale, { Scale = 0.94 }, 0.06) end))
+		HV.trackConn(chip.MouseButton1Up:Connect(function() HV.tween(chipScale, { Scale = 1.03 }, 0.14) end))
+		HV.trackConn(chip.MouseEnter:Connect(function()
 			if not st then
 				chip.BackgroundColor3 = musicPal.CardHi
 				cStroke.Transparency = 0.2
 			end
 		end))
-		trackConn(chip.MouseLeave:Connect(function()
-			tween(chipScale, { Scale = 1 }, 0.14)
+		HV.trackConn(chip.MouseLeave:Connect(function()
+			HV.tween(chipScale, { Scale = 1 }, 0.14)
 			draw()
 		end))
 		table.insert(refreshers, function()
@@ -15572,12 +15573,12 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			end
 		end)
 	end
-	mkChip(1, "Auto Play", "play-circle", "Misc / MusicAutoPlay", function() return FeatureState.MusicAutoPlay == true end)
-	mkChip(2, "Auto Replay", "repeat", "Misc / MusicAutoReplay", function() return FeatureState.MusicAutoReplay == true end)
-	mkChip(3, "Auto Next", "skip-forward", "Misc / MusicAutoNext", function() return FeatureState.MusicAutoNext == true end)
+	mkChip(1, "Auto Play", "play-circle", "Misc / MusicAutoPlay", function() return HV.FeatureState.MusicAutoPlay == true end)
+	mkChip(2, "Auto Replay", "repeat", "Misc / MusicAutoReplay", function() return HV.FeatureState.MusicAutoReplay == true end)
+	mkChip(3, "Auto Next", "skip-forward", "Misc / MusicAutoNext", function() return HV.FeatureState.MusicAutoNext == true end)
 
 	-- Sheet tambah ID lagu (asset ID Roblox)
-	local addSheet = make("Frame", {
+	local addSheet = HV.make("Frame", {
 		Name = "MusicAddSheet",
 		BackgroundColor3 = musicPal.Deep,
 		BackgroundTransparency = 0.03,
@@ -15589,8 +15590,8 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		ZIndex = 20,
 	}, playCard)
 	corner(addSheet, 12)
-	stroke(addSheet, musicPal.Violet, 1, 0.35)
-	local idBox = make("TextBox", {
+	HV.stroke(addSheet, musicPal.Violet, 1, 0.35)
+	local idBox = HV.make("TextBox", {
 		BackgroundColor3 = musicPal.Void,
 		BackgroundTransparency = 0.1,
 		BorderSizePixel = 0,
@@ -15599,7 +15600,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		PlaceholderColor3 = musicPal.Faint,
 		Text = "",
 		TextColor3 = musicPal.Soft,
-		TextSize = fsz(8.4),
+		TextSize = HV.fsz(8.4),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -15609,8 +15610,8 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		ZIndex = 21,
 	}, addSheet)
 	corner(idBox, 9)
-	stroke(idBox, musicPal.CardHi, 1, 0.2)
-	local nameBox = make("TextBox", {
+	HV.stroke(idBox, musicPal.CardHi, 1, 0.2)
+	local nameBox = HV.make("TextBox", {
 		BackgroundColor3 = musicPal.Void,
 		BackgroundTransparency = 0.1,
 		BorderSizePixel = 0,
@@ -15619,7 +15620,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		PlaceholderColor3 = musicPal.Faint,
 		Text = "",
 		TextColor3 = musicPal.Soft,
-		TextSize = fsz(8.4),
+		TextSize = HV.fsz(8.4),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		AnchorPoint = Vector2.new(0, 0.5),
@@ -15629,8 +15630,8 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		ZIndex = 21,
 	}, addSheet)
 	corner(nameBox, 9)
-	stroke(nameBox, musicPal.CardHi, 1, 0.2)
-	local addBtn = make("TextButton", {
+	HV.stroke(nameBox, musicPal.CardHi, 1, 0.2)
+	local addBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = musicPal.Violet,
 		BorderSizePixel = 0,
@@ -15641,13 +15642,13 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		ZIndex = 21,
 	}, addSheet)
 	corner(addBtn, 9)
-	stroke(addBtn, musicPal.Lilac, 1, 0.4)
-	addIcon(addBtn, "plus", 13, musicPal.Deep, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-	local addBtnScale = make("UIScale", { Scale = 1 }, addBtn)
-	trackConn(addBtn.MouseButton1Down:Connect(function() tween(addBtnScale, { Scale = 0.88 }, 0.06) end))
-	trackConn(addBtn.MouseButton1Up:Connect(function() tween(addBtnScale, { Scale = 1.06 }, 0.14, Enum.EasingStyle.Back) end))
-	trackConn(addBtn.MouseLeave:Connect(function() tween(addBtnScale, { Scale = 1 }, 0.14) end))
-	local addClose = make("TextButton", {
+	HV.stroke(addBtn, musicPal.Lilac, 1, 0.4)
+	HV.addIcon(addBtn, "plus", 13, musicPal.Deep, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	local addBtnScale = HV.make("UIScale", { Scale = 1 }, addBtn)
+	HV.trackConn(addBtn.MouseButton1Down:Connect(function() HV.tween(addBtnScale, { Scale = 0.88 }, 0.06) end))
+	HV.trackConn(addBtn.MouseButton1Up:Connect(function() HV.tween(addBtnScale, { Scale = 1.06 }, 0.14, Enum.EasingStyle.Back) end))
+	HV.trackConn(addBtn.MouseLeave:Connect(function() HV.tween(addBtnScale, { Scale = 1 }, 0.14) end))
+	local addClose = HV.make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = musicPal.Card,
 		BorderSizePixel = 0,
@@ -15658,8 +15659,8 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		ZIndex = 21,
 	}, addSheet)
 	corner(addClose, 9)
-	stroke(addClose, musicPal.CardHi, 1, 0.3)
-	addIcon(addClose, "x", 12, musicPal.Dim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	HV.stroke(addClose, musicPal.CardHi, 1, 0.3)
+	HV.addIcon(addClose, "x", 12, musicPal.Dim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	local addOpen = false
 	local function setAddOpen(open)
 		addOpen = open == true
@@ -15667,39 +15668,39 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			addSheet.Visible = true
 			addSheet.Position = UDim2.new(0, 8, 1, -2)
 			addSheet.BackgroundTransparency = 0.4
-			tween(addSheet, { Position = UDim2.new(0, 8, 1, -8), BackgroundTransparency = 0.03 }, 0.22)
+			HV.tween(addSheet, { Position = UDim2.new(0, 8, 1, -8), BackgroundTransparency = 0.03 }, 0.22)
 		else
 			addSheet.Visible = false
 		end
-		pcall(function() setIconGlyph(addToggleIcon, addOpen and "x" or "plus", 12, addOpen and musicPal.Gold or musicPal.Lilac) end)
+		pcall(function() HV.setIconGlyph(addToggleIcon, addOpen and "x" or "plus", 12, addOpen and musicPal.Gold or musicPal.Lilac) end)
 	end
-	trackConn(addToggle.MouseButton1Click:Connect(function()
+	HV.trackConn(addToggle.MouseButton1Click:Connect(function()
 		setAddOpen(not addOpen)
 	end))
-	trackConn(addClose.MouseButton1Click:Connect(function()
+	HV.trackConn(addClose.MouseButton1Click:Connect(function()
 		setAddOpen(false)
 	end))
-	trackConn(listFrame.InputBegan:Connect(function(inp)
+	HV.trackConn(listFrame.InputBegan:Connect(function(inp)
 		if addOpen and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
 			setAddOpen(false)
 		end
 	end))
 	local function normalizeMusicId(raw)
-		local s = string.gsub(safeToString(raw, ""), "%s+", "")
+		local s = string.gsub(HV.safeToString(raw, ""), "%s+", "")
 		if s == "" then return nil end
 		local digits = string.match(s, "id=(%d+)") or string.match(s, "(%d+)")
 		if not digits or #digits < 6 then return nil end
 		return "rbxassetid://" .. digits
 	end
-	trackConn(addBtn.MouseButton1Click:Connect(function()
+	HV.trackConn(addBtn.MouseButton1Click:Connect(function()
 		local id = normalizeMusicId(idBox.Text)
 		if not id then
 			idBox.PlaceholderText = trText("Wrong ID. Enter song ID numbers only.")
 			return
 		end
-		local nm = string.match(safeToString(nameBox.Text, ""), "^%s*(.-)%s*$") or ""
+		local nm = string.match(HV.safeToString(nameBox.Text, ""), "^%s*(.-)%s*$") or ""
 		local list = {}
-		for _, t in ipairs(FeatureState.MusicCustom or {}) do
+		for _, t in ipairs(HV.FeatureState.MusicCustom or {}) do
 			list[#list + 1] = { Name = t.Name, Id = t.Id }
 		end
 		if nm == "" then nm = "Lagu " .. tostring(#list + 1) end
@@ -15708,7 +15709,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		idBox.Text = ""
 		nameBox.Text = ""
 		idBox.PlaceholderText = trText("Song added. Paste another ID if you want.")
-		if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+		if type(HV.SharedEnv.HanxMusicRefresh) == "function" then pcall(HV.SharedEnv.HanxMusicRefresh) end
 	end))
 
 	-- ===== PLAYLIST ROWS =====
@@ -15735,13 +15736,13 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			local emptyBase = "No songs yet. Tap + to add an ID."
 			if filterText ~= "" then emptyBase = "No songs match your search." end
 			local emptyTxt = trText(emptyBase)
-			local eLbl = make("TextLabel", {
+			local eLbl = HV.make("TextLabel", {
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(8, 8),
 				Size = UDim2.new(1, -16, 0, 44),
 				Text = emptyTxt,
 				TextColor3 = musicPal.Dim,
-				TextSize = fsz(9),
+				TextSize = HV.fsz(9),
 				Font = Enum.Font.Gotham,
 				TextWrapped = true,
 				TextXAlignment = Enum.TextXAlignment.Center,
@@ -15758,7 +15759,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			local comp = layoutCompact == true
 			local rightPad = isCustom and (comp and 42 or 30) or (comp and 8 or 8)
 			local by = (i - 1) * (rowH + rowGap)
-			local b = make("TextButton", {
+			local b = HV.make("TextButton", {
 				AutoButtonColor = false,
 				BackgroundColor3 = musicPal.Card,
 				BackgroundTransparency = 0.45,
@@ -15768,9 +15769,9 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 				Text = "",
 			}, listFrame)
 			corner(b, 11)
-			local bGrad = luxFill(b, musicPal.CardHi, musicPal.Card, 120)
-			local bStroke = stroke(b, musicPal.CardHi, 1, 0.45)
-			local activeBar = make("Frame", {
+			local bGrad = HV.luxFill(b, musicPal.CardHi, musicPal.Card, 120)
+			local bStroke = HV.stroke(b, musicPal.CardHi, 1, 0.45)
+			local activeBar = HV.make("Frame", {
 				BackgroundColor3 = musicPal.Violet,
 				BorderSizePixel = 0,
 				AnchorPoint = Vector2.new(0, 0.5),
@@ -15780,45 +15781,45 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			}, b)
 			corner(activeBar, 99)
 			local tilePx = comp and 42 or 30
-			local tile = make("Frame", {
+			local tile = HV.make("Frame", {
 				BackgroundColor3 = musicPal.VioletDeep,
 				BorderSizePixel = 0,
 				Position = UDim2.fromOffset(comp and 12 or 10, math.floor((rowH - tilePx) / 2)),
 				Size = UDim2.fromOffset(tilePx, tilePx),
 			}, b)
 			corner(tile, comp and 12 or 9)
-			luxFill(tile, Color3.fromRGB(112, 78, 206), Color3.fromRGB(34, 19, 66), 130)
-			stroke(tile, musicPal.Violet, 1, 0.55)
-			addIcon(tile, "music", comp and 19 or 14, musicPal.Lilac, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+			HV.luxFill(tile, Color3.fromRGB(112, 78, 206), Color3.fromRGB(34, 19, 66), 130)
+			HV.stroke(tile, musicPal.Violet, 1, 0.55)
+			HV.addIcon(tile, "music", comp and 19 or 14, musicPal.Lilac, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 			local tx = comp and 64 or 48
 			local textW = -(tx + (comp and 108 or 96) + rightPad)
 			local rowTitleY = comp and 10 or (math.floor(rowH / 2) - 14)
 			local rowTitleH = comp and 20 or 16
 			local rowSubY = comp and 34 or (math.floor(rowH / 2) + 2)
 			local rowSubH = comp and 15 or 12
-			local rowTitle = make("TextLabel", {
+			local rowTitle = HV.make("TextLabel", {
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(tx, rowTitleY),
 				Size = UDim2.new(1, textW, 0, rowTitleH),
 				Text = tostring(tr.Name),
 				TextColor3 = musicPal.Soft,
-				TextSize = fsz(comp and 12.4 or 9.2),
+				TextSize = HV.fsz(comp and 12.4 or 9.2),
 				Font = Enum.Font.GothamBold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, b)
-			local rowSub = make("TextLabel", {
+			local rowSub = HV.make("TextLabel", {
 				BackgroundTransparency = 1,
 				Position = UDim2.fromOffset(tx, rowSubY),
 				Size = UDim2.new(1, textW, 0, rowSubH),
 				Text = grp,
 				TextColor3 = musicPal.Dim,
-				TextSize = fsz(comp and 9.8 or 7.4),
+				TextSize = HV.fsz(comp and 9.8 or 7.4),
 				Font = Enum.Font.GothamSemibold,
 				TextXAlignment = Enum.TextXAlignment.Left,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, b)
-			local eq = make("Frame", {
+			local eq = HV.make("Frame", {
 				BackgroundTransparency = 1,
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -(rightPad + 20), 0.5, 0),
@@ -15827,7 +15828,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			}, b)
 			local eqBars = {}
 			for j = 1, 3 do
-				eqBars[j] = make("Frame", {
+				eqBars[j] = HV.make("Frame", {
 					BackgroundColor3 = musicPal.Lilac,
 					BorderSizePixel = 0,
 					AnchorPoint = Vector2.new(0, 0.5),
@@ -15836,19 +15837,19 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 				}, eq)
 				corner(eqBars[j], 99)
 			end
-			local tag = make("TextLabel", {
+			local tag = HV.make("TextLabel", {
 				BackgroundTransparency = 1,
 				AnchorPoint = Vector2.new(1, 0.5),
 				Position = UDim2.new(1, -(rightPad + (comp and 46 or 40)), 0.5, 0),
 				Size = UDim2.fromOffset(comp and 60 or 50, comp and 14 or 12),
 				Text = "",
 				TextColor3 = musicPal.Lilac,
-				TextSize = fsz(comp and 8.6 or 7),
+				TextSize = HV.fsz(comp and 8.6 or 7),
 				Font = Enum.Font.GothamBold,
 				TextXAlignment = Enum.TextXAlignment.Right,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, b)
-			local rowScale = make("UIScale", { Scale = 1 }, b)
+			local rowScale = HV.make("UIScale", { Scale = 1 }, b)
 			local row = {
 				btn = b, grad = bGrad, strokeObj = bStroke, title = rowTitle, sub = rowSub,
 				eq = eq, eqBars = eqBars, tag = tag, activeBar = activeBar, ref = refIdx,
@@ -15860,13 +15861,13 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			rowScale.Scale = 0.96
 			task.delay((i - 1) * 0.05, function()
 				if b and b.Parent then
-					tween(b, { Position = UDim2.fromOffset(0, by), BackgroundTransparency = comp and 0.45 or 0 }, 0.32, Enum.EasingStyle.Quint)
-					tween(rowScale, { Scale = 1 }, 0.32, Enum.EasingStyle.Back)
+					HV.tween(b, { Position = UDim2.fromOffset(0, by), BackgroundTransparency = comp and 0.45 or 0 }, 0.32, Enum.EasingStyle.Quint)
+					HV.tween(rowScale, { Scale = 1 }, 0.32, Enum.EasingStyle.Back)
 				end
 			end)
 			trackRowConn(b.MouseButton1Click:Connect(function()
 				invokeCallback("Misc / MusicTrack", refIdx)
-				if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+				if type(HV.SharedEnv.HanxMusicRefresh) == "function" then pcall(HV.SharedEnv.HanxMusicRefresh) end
 			end))
 			trackRowConn(b.MouseEnter:Connect(function()
 				if not row.isActive then
@@ -15874,7 +15875,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 					bStroke.Color = musicPal.Violet
 					bStroke.Transparency = 0.25
 				end
-				tween(rowScale, { Scale = 1.015 }, 0.14)
+				HV.tween(rowScale, { Scale = 1.015 }, 0.14)
 			end))
 			trackRowConn(b.MouseLeave:Connect(function()
 				if not row.isActive then
@@ -15882,12 +15883,12 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 					bStroke.Color = musicPal.CardHi
 					bStroke.Transparency = 0.45
 				end
-				tween(rowScale, { Scale = 1 }, 0.16)
+				HV.tween(rowScale, { Scale = 1 }, 0.16)
 			end))
-			trackRowConn(b.MouseButton1Down:Connect(function() tween(rowScale, { Scale = 0.975 }, 0.06) end))
-			trackRowConn(b.MouseButton1Up:Connect(function() tween(rowScale, { Scale = 1.01 }, 0.15) end))
+			trackRowConn(b.MouseButton1Down:Connect(function() HV.tween(rowScale, { Scale = 0.975 }, 0.06) end))
+			trackRowConn(b.MouseButton1Up:Connect(function() HV.tween(rowScale, { Scale = 1.01 }, 0.15) end))
 			if isCustom then
-				local del = make("TextButton", {
+				local del = HV.make("TextButton", {
 					AutoButtonColor = false,
 					BackgroundTransparency = 1,
 					Text = "",
@@ -15895,16 +15896,16 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 					Position = UDim2.new(1, comp and -4 or -2, 0.5, 0),
 					Size = UDim2.fromOffset(comp and 36 or 24, comp and 36 or 24),
 				}, b)
-				addIcon(del, "x", comp and 15 or 11, musicPal.Dim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+				HV.addIcon(del, "x", comp and 15 or 11, musicPal.Dim, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 				local cidx = tr.CustomIndex
 				trackRowConn(del.MouseButton1Click:Connect(function()
 					local nl = {}
-					local src = FeatureState.MusicCustom or {}
+					local src = HV.FeatureState.MusicCustom or {}
 					for j, t in ipairs(src) do
 						if j ~= cidx then nl[#nl + 1] = { Name = t.Name, Id = t.Id } end
 					end
 					invokeCallback("Misc / MusicCustom", nl)
-					if type(SharedEnv.HanxMusicRefresh) == "function" then pcall(SharedEnv.HanxMusicRefresh) end
+					if type(HV.SharedEnv.HanxMusicRefresh) == "function" then pcall(HV.SharedEnv.HanxMusicRefresh) end
 				end))
 			end
 		end
@@ -15917,51 +15918,51 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	-- ===== VOLUME + SEEK =====
 	local volDragging = false
 	local function volFromX(x)
-		local a = safeClamp((x - volBar.AbsolutePosition.X) / math.max(1, volBar.AbsoluteSize.X), 0, 1)
+		local a = HV.safeClamp((x - volBar.AbsolutePosition.X) / math.max(1, volBar.AbsoluteSize.X), 0, 1)
 		local v = math.floor(a * 100 + 0.5)
 		volFill.Size = UDim2.new(v / 100, 0, 1, 0)
 		volKnob.Position = UDim2.new(v / 100, 0, 0.5, 0)
 		volVal.Text = tostring(v) .. "%"
 		invokeCallback("Misc / MusicVolume", v)
 	end
-	trackConn(volBar.InputBegan:Connect(function(inp)
+	HV.trackConn(volBar.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 			volDragging = true
-			tween(volKnobScale, { Scale = 1.5 }, 0.1, Enum.EasingStyle.Back)
+			HV.tween(volKnobScale, { Scale = 1.5 }, 0.1, Enum.EasingStyle.Back)
 			volFromX(inp.Position.X)
 		end
 	end))
 
-	trackConn(searchBox.Focused:Connect(function()
-		tween(searchStroke, { Transparency = 0.05, Color = musicPal.Violet }, 0.18)
-	tween(searchWrap, { BackgroundTransparency = 0 }, 0.18)
+	HV.trackConn(searchBox.Focused:Connect(function()
+		HV.tween(searchStroke, { Transparency = 0.05, Color = musicPal.Violet }, 0.18)
+	HV.tween(searchWrap, { BackgroundTransparency = 0 }, 0.18)
 	end))
-	trackConn(searchBox.FocusLost:Connect(function()
-		tween(searchStroke, { Transparency = 0.25, Color = musicPal.CardHi }, 0.22)
-	tween(searchWrap, { BackgroundTransparency = 0.15 }, 0.22)
+	HV.trackConn(searchBox.FocusLost:Connect(function()
+		HV.tween(searchStroke, { Transparency = 0.25, Color = musicPal.CardHi }, 0.22)
+	HV.tween(searchWrap, { BackgroundTransparency = 0.15 }, 0.22)
 	end))
-	trackConn(searchBox:GetPropertyChangedSignal("Text"):Connect(function()
-		local raw = safeToString(searchBox.Text, "")
+	HV.trackConn(searchBox:GetPropertyChangedSignal("Text"):Connect(function()
+		local raw = HV.safeToString(searchBox.Text, "")
 		filterText = string.lower((string.match(raw, "^%s*(.-)%s*$") or ""))
 		searchClear.Visible = (raw ~= "")
 		listPage = 1
-		pcall(function() if type(SharedEnv.HanxMusicRefresh) == "function" then SharedEnv.HanxMusicRefresh() end end)
+		pcall(function() if type(HV.SharedEnv.HanxMusicRefresh) == "function" then HV.SharedEnv.HanxMusicRefresh() end end)
 	end))
-	trackConn(searchClear.MouseButton1Click:Connect(function()
+	HV.trackConn(searchClear.MouseButton1Click:Connect(function()
 		searchBox.Text = ""
 	end))
-	trackConn(prevPageBtn.MouseButton1Click:Connect(function()
+	HV.trackConn(prevPageBtn.MouseButton1Click:Connect(function()
 		if listPage > 1 then
 			listPage = listPage - 1
-			pcall(function() if type(SharedEnv.HanxMusicRefresh) == "function" then SharedEnv.HanxMusicRefresh() end end)
+			pcall(function() if type(HV.SharedEnv.HanxMusicRefresh) == "function" then HV.SharedEnv.HanxMusicRefresh() end end)
 		end
 	end))
-	trackConn(nextPageBtn.MouseButton1Click:Connect(function()
-		local total = #hanxMusicList()
+	HV.trackConn(nextPageBtn.MouseButton1Click:Connect(function()
+		local total = #HV.hanxMusicList()
 		local pageCount = math.max(1, math.ceil(total / math.max(1, pageSize)))
 		if listPage < pageCount then
 			listPage = listPage + 1
-			pcall(function() if type(SharedEnv.HanxMusicRefresh) == "function" then SharedEnv.HanxMusicRefresh() end end)
+			pcall(function() if type(HV.SharedEnv.HanxMusicRefresh) == "function" then HV.SharedEnv.HanxMusicRefresh() end end)
 		end
 	end))
 
@@ -15979,9 +15980,9 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		return len or 0
 	end
 	local function drawWave(ratio, playing, phase, energy)
-		ratio = safeClamp(tonumber(ratio) or 0, 0, 1)
+		ratio = HV.safeClamp(tonumber(ratio) or 0, 0, 1)
 		local n = #waveBars
-		local e = safeClamp(tonumber(energy) or 0, 0, 1)
+		local e = HV.safeClamp(tonumber(energy) or 0, 0, 1)
 		for i = 1, n do
 			local b = waveBars[i]
 			local hh
@@ -15992,7 +15993,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 				hh = 0.10 + 0.08 * (0.5 + 0.5 * math.sin(i * 0.8))
 			end
 			local maxPx = (waveBoxMax and waveBoxMax >= 28) and 30 or 22
-			local px = safeClamp(math.floor(hh * maxPx + 0.5), 2, maxPx)
+			local px = HV.safeClamp(math.floor(hh * maxPx + 0.5), 2, maxPx)
 			b.Size = UDim2.new(1 / n, -2.5, 0, px)
 			if (i - 0.5) / n <= ratio then
 				b.BackgroundColor3 = musicPal.Violet
@@ -16006,23 +16007,23 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		progressKnob.Position = UDim2.new(ratio, 0, 0.5, 0)
 	end
 	local function seekFromX(x)
-		local snd = HanxMusic.Sound
+		local snd = HV.HanxMusic.Sound
 		if not snd or not snd.Parent then return end
 		local len = soundLen(snd)
 		if len <= 0 then return end
-		local a = safeClamp((x - seekHit.AbsolutePosition.X) / math.max(1, seekHit.AbsoluteSize.X), 0, 1)
+		local a = HV.safeClamp((x - seekHit.AbsolutePosition.X) / math.max(1, seekHit.AbsoluteSize.X), 0, 1)
 		local target = a * len
 		fallbackPos = target
-		if HanxMusic.Paused == true then HanxMusic.PausedPos = target end
+		if HV.HanxMusic.Paused == true then HV.HanxMusic.PausedPos = target end
 		pcall(function() snd.TimePosition = target end)
 		curTimeLbl.Text = fmtMusicTime(target)
 		durTimeLbl.Text = fmtMusicTime(len)
 		drawWave(a, false, 0, 0)
 	end
-	trackConn(seekHit.InputBegan:Connect(function(inp)
+	HV.trackConn(seekHit.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
 			seekDragging = true
-			tween(seekKnobScale, { Scale = 1.5 }, 0.1, Enum.EasingStyle.Back)
+			HV.tween(seekKnobScale, { Scale = 1.5 }, 0.1, Enum.EasingStyle.Back)
 			seekFromX(inp.Position.X)
 		end
 	end))
@@ -16040,7 +16041,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			statusDot.Size = UDim2.fromOffset(6, 6)
 			statusLbl.Position = UDim2.fromOffset(21, 0)
 			statusLbl.Size = UDim2.new(1, -25, 1, 0)
-			statusLbl.TextSize = fsz(9.4)
+			statusLbl.TextSize = HV.fsz(9.4)
 			idBadge.Position = UDim2.new(1, -padX, 0, topPad)
 			idBadge.Size = UDim2.fromOffset(82, pillH)
 			local y = topPad + pillH + 4
@@ -16053,11 +16054,11 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			titleBasePos = UDim2.new(0, padX, 0, y)
 			titleLbl.Position = titleBasePos
 			titleLbl.Size = UDim2.new(1, -padX * 2, 0, 22)
-			titleLbl.TextSize = fsz(15)
+			titleLbl.TextSize = HV.fsz(15)
 			artistBasePos = UDim2.new(0, padX, 0, y + 22)
 			artistLbl.Position = artistBasePos
 			artistLbl.Size = UDim2.new(1, -padX * 2, 0, 13)
-			artistLbl.TextSize = fsz(9.8)
+			artistLbl.TextSize = HV.fsz(9.8)
 			y = y + 22 + 13 + 5
 			waveBoxMax = 24
 			waveBox.Position = UDim2.fromOffset(16, y)
@@ -16071,10 +16072,10 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			y = y + 22 + 2
 			curTimeLbl.Position = UDim2.fromOffset(16, y)
 			curTimeLbl.Size = UDim2.fromOffset(72, 16)
-			curTimeLbl.TextSize = fsz(10)
+			curTimeLbl.TextSize = HV.fsz(10)
 			durTimeLbl.Position = UDim2.new(1, -16, 0, y)
 			durTimeLbl.Size = UDim2.fromOffset(72, 16)
-			durTimeLbl.TextSize = fsz(10)
+			durTimeLbl.TextSize = HV.fsz(10)
 			y = y + 16 + 6
 			local ctrlPlay, ctrlSide, ctrlGap = 52, 44, 70
 			local cy = y + ctrlPlay / 2
@@ -16087,9 +16088,9 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			prevBtn.Size = UDim2.fromOffset(ctrlSide, ctrlSide)
 			nextBtn.Position = UDim2.new(0.5, ctrlGap, 0, cy)
 			nextBtn.Size = UDim2.fromOffset(ctrlSide, ctrlSide)
-			pcall(function() setIconGlyph(playIcon, "play", 22, musicPal.Deep) end)
-			pcall(function() setIconGlyph(prevIcon, "skip-back", 17, musicPal.Lilac) end)
-			pcall(function() setIconGlyph(nextIcon, "skip-forward", 17, musicPal.Lilac) end)
+			pcall(function() HV.setIconGlyph(playIcon, "play", 22, musicPal.Deep) end)
+			pcall(function() HV.setIconGlyph(prevIcon, "skip-back", 17, musicPal.Lilac) end)
+			pcall(function() HV.setIconGlyph(nextIcon, "skip-forward", 17, musicPal.Lilac) end)
 			y = cy + ctrlPlay / 2 + 8
 			local volH = 24
 			local vy = y + volH / 2
@@ -16100,7 +16101,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			volKnob.Size = UDim2.fromOffset(17, 17)
 			volVal.Position = UDim2.new(1, -14, 0, vy)
 			volVal.Size = UDim2.fromOffset(40, 18)
-			volVal.TextSize = fsz(10)
+			volVal.TextSize = HV.fsz(10)
 			return vy + volH / 2 + 8
 		end
 		statusPill.Position = UDim2.fromOffset(12, topPad)
@@ -16109,7 +16110,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		statusDot.Size = UDim2.fromOffset(5, 5)
 		statusLbl.Position = UDim2.fromOffset(18, 0)
 		statusLbl.Size = UDim2.new(1, -22, 1, 0)
-		statusLbl.TextSize = fsz(7.6)
+		statusLbl.TextSize = HV.fsz(7.6)
 		idBadge.Position = UDim2.new(1, -12, 0, topPad)
 		idBadge.Size = UDim2.fromOffset(66, 18)
 		local y = topPad + 22
@@ -16122,11 +16123,11 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		titleBasePos = UDim2.new(0, 12, 0, y)
 		titleLbl.Position = titleBasePos
 		titleLbl.Size = UDim2.new(1, -24, 0, 20)
-		titleLbl.TextSize = fsz(13.5)
+		titleLbl.TextSize = HV.fsz(13.5)
 		artistBasePos = UDim2.new(0, 12, 0, y + 20)
 		artistLbl.Position = artistBasePos
 		artistLbl.Size = UDim2.new(1, -24, 0, 12)
-		artistLbl.TextSize = fsz(8.2)
+		artistLbl.TextSize = HV.fsz(8.2)
 		y = y + 20 + 12 + 8
 		waveBoxMax = 24
 		waveBox.Position = UDim2.fromOffset(16, y)
@@ -16140,10 +16141,10 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		y = y + 18
 		curTimeLbl.Position = UDim2.fromOffset(16, y)
 		curTimeLbl.Size = UDim2.fromOffset(64, 12)
-		curTimeLbl.TextSize = fsz(8)
+		curTimeLbl.TextSize = HV.fsz(8)
 		durTimeLbl.Position = UDim2.new(1, -16, 0, y)
 		durTimeLbl.Size = UDim2.fromOffset(64, 12)
-		durTimeLbl.TextSize = fsz(8)
+		durTimeLbl.TextSize = HV.fsz(8)
 		y = y + 12 + 8
 		local cy = y + 21
 		playGlow.Position = UDim2.new(0.5, 0, 0, cy)
@@ -16155,9 +16156,9 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		prevBtn.Size = UDim2.fromOffset(32, 32)
 		nextBtn.Position = UDim2.new(0.5, 58, 0, cy)
 		nextBtn.Size = UDim2.fromOffset(32, 32)
-		pcall(function() setIconGlyph(playIcon, "play", 18, musicPal.Deep) end)
-		pcall(function() setIconGlyph(prevIcon, "skip-back", 13, musicPal.Lilac) end)
-		pcall(function() setIconGlyph(nextIcon, "skip-forward", 13, musicPal.Lilac) end)
+		pcall(function() HV.setIconGlyph(playIcon, "play", 18, musicPal.Deep) end)
+		pcall(function() HV.setIconGlyph(prevIcon, "skip-back", 13, musicPal.Lilac) end)
+		pcall(function() HV.setIconGlyph(nextIcon, "skip-forward", 13, musicPal.Lilac) end)
 		y = y + 42 + 8
 		local vy = y + 9
 		volIcon.Position = UDim2.new(0, 16, 0, vy)
@@ -16167,7 +16168,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		volKnob.Size = UDim2.fromOffset(12, 12)
 		volVal.Position = UDim2.new(1, -14, 0, vy)
 		volVal.Size = UDim2.fromOffset(36, 16)
-		volVal.TextSize = fsz(8.2)
+		volVal.TextSize = HV.fsz(8.2)
 		return vy + 9 + 10
 	end
 
@@ -16183,7 +16184,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	local lastFitW, lastFitH, lastFitCompact = -1, -1, nil
 	local function fitMusicPanel()
 		local sc = 1
-		pcall(function() sc = (GUIRefs.UIScale and GUIRefs.UIScale.Scale) or 1 end)
+		pcall(function() sc = (HV.GUIRefs.UIScale and HV.GUIRefs.UIScale.Scale) or 1 end)
 		if not sc or sc <= 0 then sc = 1 end
 		local w, h = 864, 356
 		pcall(function()
@@ -16209,66 +16210,66 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			rowH, rowGap = 58, 8
 			plTitle.Position = UDim2.fromOffset(12, 10)
 			plTitle.Size = UDim2.new(1, -118, 0, 18)
-			plTitle.TextSize = fsz(14)
+			plTitle.TextSize = HV.fsz(14)
 			plCount.Position = UDim2.new(1, -62, 0, 13)
 			plCount.Size = UDim2.fromOffset(108, 13)
-			plCount.TextSize = fsz(9)
+			plCount.TextSize = HV.fsz(9)
 			addToggle.Position = UDim2.new(1, -10, 0, 22)
 			addToggle.Size = UDim2.fromOffset(38, 38)
-			pcall(function() setIconGlyph(addToggleIcon, addOpen and "x" or "plus", 16, addOpen and musicPal.Gold or musicPal.Lilac) end)
+			pcall(function() HV.setIconGlyph(addToggleIcon, addOpen and "x" or "plus", 16, addOpen and musicPal.Gold or musicPal.Lilac) end)
 			searchWrap.Position = UDim2.fromOffset(12, 44)
 			searchWrap.Size = UDim2.new(1, -24, 0, 34)
 			searchBox.Position = UDim2.new(0, 30, 0, 0)
 			searchBox.Size = UDim2.new(1, -60, 1, 0)
-			searchBox.TextSize = fsz(11.5)
+			searchBox.TextSize = HV.fsz(11.5)
 			searchClear.Position = UDim2.new(1, -8, 0.5, 0)
 			searchClear.Size = UDim2.fromOffset(30, 30)
-			pcall(function() setIconGlyph(searchClearIcon, "x", 13, musicPal.Dim) end)
+			pcall(function() HV.setIconGlyph(searchClearIcon, "x", 13, musicPal.Dim) end)
 			for i, c in ipairs(musicChips) do
 				c.chip.Position = UDim2.new((i - 1) / 3, i == 1 and 12 or (i == 2 and 4 or -4), 0, 82)
 				c.chip.Size = UDim2.new(1 / 3, -8, 0, 28)
 				c.lbl.Position = UDim2.new(0, 25, 0.5, 0)
 				c.lbl.Size = UDim2.new(1, -29, 0, 15)
-				c.lbl.TextSize = fsz(9)
+				c.lbl.TextSize = HV.fsz(9)
 			end
 			addSheet.Size = UDim2.new(1, -16, 0, 60)
 			idBox.Size = UDim2.new(0.55, -54, 0, 44)
-			idBox.TextSize = fsz(12)
+			idBox.TextSize = HV.fsz(12)
 			nameBox.Size = UDim2.new(0.45, -54, 0, 44)
-			nameBox.TextSize = fsz(12)
+			nameBox.TextSize = HV.fsz(12)
 			addBtn.Size = UDim2.fromOffset(40, 44)
 			addClose.Size = UDim2.fromOffset(40, 44)
 		else
 			rowH, rowGap = 44, 6
 			plTitle.Position = UDim2.fromOffset(14, 10)
 			plTitle.Size = UDim2.new(1, -110, 0, 15)
-			plTitle.TextSize = fsz(11)
+			plTitle.TextSize = HV.fsz(11)
 			plCount.Position = UDim2.new(1, -48, 0, 12)
 			plCount.Size = UDim2.fromOffset(150, 12)
-			plCount.TextSize = fsz(7.8)
+			plCount.TextSize = HV.fsz(7.8)
 			addToggle.Position = UDim2.new(1, -12, 0, 18)
 			addToggle.Size = UDim2.fromOffset(26, 22)
-			pcall(function() setIconGlyph(addToggleIcon, addOpen and "x" or "plus", 12, addOpen and musicPal.Gold or musicPal.Lilac) end)
+			pcall(function() HV.setIconGlyph(addToggleIcon, addOpen and "x" or "plus", 12, addOpen and musicPal.Gold or musicPal.Lilac) end)
 			searchWrap.Position = UDim2.fromOffset(12, 32)
 			searchWrap.Size = UDim2.new(1, -24, 0, 26)
 			searchBox.Position = UDim2.new(0, 25, 0, 0)
 			searchBox.Size = UDim2.new(1, -48, 1, 0)
-			searchBox.TextSize = fsz(8.6)
+			searchBox.TextSize = HV.fsz(8.6)
 			searchClear.Position = UDim2.new(1, -6, 0.5, 0)
 			searchClear.Size = UDim2.fromOffset(18, 18)
-			pcall(function() setIconGlyph(searchClearIcon, "x", 10, musicPal.Dim) end)
+			pcall(function() HV.setIconGlyph(searchClearIcon, "x", 10, musicPal.Dim) end)
 			for i, c in ipairs(musicChips) do
 				c.chip.Position = UDim2.new((i - 1) / 3, i == 1 and 12 or (i == 2 and 4 or -4), 0, 64)
 				c.chip.Size = UDim2.new(1 / 3, -8, 0, 24)
 				c.lbl.Position = UDim2.new(0, 25, 0.5, 0)
 				c.lbl.Size = UDim2.new(1, -29, 0, 12)
-				c.lbl.TextSize = fsz(7.6)
+				c.lbl.TextSize = HV.fsz(7.6)
 			end
 			addSheet.Size = UDim2.new(1, -16, 0, 46)
 			idBox.Size = UDim2.new(0.55, -45, 0, 30)
-			idBox.TextSize = fsz(8.4)
+			idBox.TextSize = HV.fsz(8.4)
 			nameBox.Size = UDim2.new(0.45, -45, 0, 30)
-			nameBox.TextSize = fsz(8.4)
+			nameBox.TextSize = HV.fsz(8.4)
 			addBtn.Size = UDim2.fromOffset(28, 30)
 			addClose.Size = UDim2.fromOffset(28, 30)
 		end
@@ -16280,26 +16281,26 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		nowCard.Size = UDim2.new(0, leftW, 0, cardH)
 		playCard.Position = UDim2.fromOffset(padOuter * 2 + leftW, padOuter)
 		playCard.Size = UDim2.new(0, rightW, 0, cardH)
-		local D = safeClamp(cardH - (wantCompact and 252 or 230), wantCompact and 60 or 70, wantCompact and 92 or 140)
+		local D = HV.safeClamp(cardH - (wantCompact and 252 or 230), wantCompact and 60 or 70, wantCompact and 92 or 140)
 		local bottom = layoutNow(leftW, D)
 		local extra = math.floor((cardH - bottom) / 2)
 		if extra > 0 then layoutNow(leftW, D, 10 + extra) end
 		layoutPlay(rightW, cardH)
 		trackSig = ""
 		lastShownIdx = -1
-		pcall(function() if type(SharedEnv.HanxMusicRefresh) == "function" then SharedEnv.HanxMusicRefresh() end end)
+		pcall(function() if type(HV.SharedEnv.HanxMusicRefresh) == "function" then HV.SharedEnv.HanxMusicRefresh() end end)
 	end
-	trackConn(app:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+	HV.trackConn(app:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
 		pcall(fitMusicPanel)
 	end))
-	table.insert(PageSyncHooks, fitMusicPanel)
+	table.insert(HV.PageSyncHooks, fitMusicPanel)
 
 	-- ===== RENDER =====
 	local musicRefresh
 	musicRefresh = function()
-		local list = hanxMusicList()
+		local list = HV.hanxMusicList()
 		local total = #list
-		local idx = hanxMusicIndex()
+		local idx = HV.hanxMusicIndex()
 		local tr = list[idx]
 		local flt = {}
 		local needle = filterText
@@ -16330,12 +16331,12 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		titleLbl.Text = tr and tostring(tr.Name) or "Music"
 		artistLbl.Text = string.upper(tostring(tr and tr.Group or "HANX MUSIC"))
 
-		local snd = HanxMusic.Sound
-		local on = FeatureState.MusicEnabled == true
+		local snd = HV.HanxMusic.Sound
+		local on = HV.FeatureState.MusicEnabled == true
 		local haveSnd = snd ~= nil and snd.Parent ~= nil
 		local sndPaused = haveSnd and (snd.IsPaused == true or snd.IsPlaying ~= true)
 		local loading = on and haveSnd and snd.IsLoaded == false
-		local paused = on and not loading and ((HanxMusic.Paused == true) or sndPaused)
+		local paused = on and not loading and ((HV.HanxMusic.Paused == true) or sndPaused)
 		local playing = on and not loading and not paused
 
 		local statusBase
@@ -16364,10 +16365,10 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		end
 		statusDot.Visible = on
 
-		setIconGlyph(playIcon, playing and "pause" or "play", 19, musicPal.Deep)
+		HV.setIconGlyph(playIcon, playing and "pause" or "play", 19, musicPal.Deep)
 		loadingRing.Visible = loading == true
 
-		local v = safeClamp(tonumber(FeatureState.MusicVolume) or 60, 0, 100)
+		local v = HV.safeClamp(tonumber(HV.FeatureState.MusicVolume) or 60, 0, 100)
 		volFill.Size = UDim2.new(v / 100, 0, 1, 0)
 		volKnob.Position = UDim2.new(v / 100, 0, 0.5, 0)
 		volVal.Text = tostring(math.floor(v + 0.5)) .. "%"
@@ -16388,7 +16389,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			local cur = (row.ref == idx)
 			if cur and not row.isActive and row.btn.Parent then
 				row.scale.Scale = 0.97
-				tween(row.scale, { Scale = 1 }, 0.3, Enum.EasingStyle.Back)
+				HV.tween(row.scale, { Scale = 1 }, 0.3, Enum.EasingStyle.Back)
 			end
 			row.isActive = cur
 			row.grad.Color = cur and seqActive or seqIdle
@@ -16418,10 +16419,10 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		local canNext = listPage < pageCount
 		prevPageBtn.BackgroundTransparency = canPrev and 0.05 or 0.55
 		prevPageStroke.Transparency = canPrev and 0.45 or 0.75
-		setIconGlyph(prevPageIcon, "chevron-left", 11, canPrev and musicPal.Soft or musicPal.Faint)
+		HV.setIconGlyph(prevPageIcon, "chevron-left", 11, canPrev and musicPal.Soft or musicPal.Faint)
 		nextPageBtn.BackgroundTransparency = canNext and 0.05 or 0.55
 		nextPageStroke.Transparency = canNext and 0.45 or 0.75
-		setIconGlyph(nextPageIcon, "chevron-right", 11, canNext and musicPal.Soft or musicPal.Faint)
+		HV.setIconGlyph(nextPageIcon, "chevron-right", 11, canNext and musicPal.Soft or musicPal.Faint)
 
 		local countBase
 		if filterText ~= "" then
@@ -16432,7 +16433,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		setMusicLabel(plCount, countBase)
 
 		pcall(function()
-			local isID = GUIRefs.LangBtn and GUIRefs.LangBtn.Text == "ID"
+			local isID = HV.GUIRefs.LangBtn and HV.GUIRefs.LangBtn.Text == "ID"
 			local ph = isID and "Cari lagu atau genre..." or "Search song or genre..."
 			if searchBox.PlaceholderText ~= ph then searchBox.PlaceholderText = ph end
 		end)
@@ -16440,13 +16441,13 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		loadingRing.Visible = loading == true
 		for _, fn in ipairs(refreshers) do pcall(fn) end
 	end
-	SharedEnv.HanxMusicRefresh = musicRefresh
-	table.insert(PageSyncHooks, musicRefresh)
+	HV.SharedEnv.HanxMusicRefresh = musicRefresh
+	table.insert(HV.PageSyncHooks, musicRefresh)
 
 	-- ===== DRAG VOLUME / SEEK =====
 	local musicDragConn, musicEndConn
-	musicDragConn = UserInputService.InputChanged:Connect(function(inp)
-		if unloaded or not app or not app.Parent then
+	musicDragConn = HV.UserInputService.InputChanged:Connect(function(inp)
+		if HV.unloaded or not app or not app.Parent then
 			pcall(function() musicDragConn:Disconnect() end)
 			return
 		end
@@ -16455,20 +16456,20 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			if seekDragging then seekFromX(inp.Position.X) end
 		end
 	end)
-	trackConn(musicDragConn)
-	musicEndConn = UserInputService.InputEnded:Connect(function(inp)
-		if unloaded or not app or not app.Parent then
+	HV.trackConn(musicDragConn)
+	musicEndConn = HV.UserInputService.InputEnded:Connect(function(inp)
+		if HV.unloaded or not app or not app.Parent then
 			pcall(function() musicEndConn:Disconnect() end)
 			return
 		end
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			if volDragging then tween(volKnobScale, { Scale = 1 }, 0.18, Enum.EasingStyle.Back) end
-			if seekDragging then tween(seekKnobScale, { Scale = 1 }, 0.18, Enum.EasingStyle.Back) end
+			if volDragging then HV.tween(volKnobScale, { Scale = 1 }, 0.18, Enum.EasingStyle.Back) end
+			if seekDragging then HV.tween(seekKnobScale, { Scale = 1 }, 0.18, Enum.EasingStyle.Back) end
 			volDragging = false
 			seekDragging = false
 		end
 	end)
-	trackConn(musicEndConn)
+	HV.trackConn(musicEndConn)
 
 	-- ===== ANIMASI (Heartbeat, ringan) =====
 	local lastState = nil
@@ -16482,7 +16483,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	local lastLoading = false
 	local musicHbConn
 	musicHbConn = RunService.Heartbeat:Connect(function(dt)
-		if unloaded or not app or not app.Parent then
+		if HV.unloaded or not app or not app.Parent then
 			if musicHbConn then pcall(function() musicHbConn:Disconnect() end) end
 			return
 		end
@@ -16491,15 +16492,15 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			fitAcc = 0
 			pcall(fitMusicPanel)
 		end
-		local snd = HanxMusic.Sound
+		local snd = HV.HanxMusic.Sound
 		local haveSnd = snd ~= nil and snd.Parent ~= nil
-		local on = FeatureState.MusicEnabled == true
-		if on and not haveSnd and HanxMusic.Paused ~= true then
+		local on = HV.FeatureState.MusicEnabled == true
+		if on and not haveSnd and HV.HanxMusic.Paused ~= true then
 			healAcc = healAcc + dt
 			if healAcc >= 1 then
 				healAcc = 0
 				pcall(function()
-					local cb = Callbacks["Misc / Music"]
+					local cb = HV.Callbacks["Misc / Music"]
 					if type(cb) == "function" then cb(true) end
 				end)
 			end
@@ -16511,10 +16512,10 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 		if on then
 			local sndPaused = haveSnd and (snd.IsPaused == true or snd.IsPlaying ~= true)
 			loading = haveSnd and snd.IsLoaded == false
-			local paused = (not loading) and ((HanxMusic.Paused == true) or sndPaused)
+			local paused = (not loading) and ((HV.HanxMusic.Paused == true) or sndPaused)
 			playing = haveSnd and (not paused) and (not loading)
 			state = (paused or loading) and "pause" or "play"
-			local idxNow = hanxMusicIndex()
+			local idxNow = HV.hanxMusicIndex()
 			if lastTrackIdx ~= idxNow then
 				lastTrackIdx = idxNow
 				fallbackPos = 0
@@ -16522,21 +16523,21 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 				animPhase = 0
 				artSpin.Rotation = 0
 				artScale.Scale = 0.82
-				tween(artScale, { Scale = 1 }, 0.42, Enum.EasingStyle.Back)
+				HV.tween(artScale, { Scale = 1 }, 0.42, Enum.EasingStyle.Back)
 				titleLbl.Position = titleBasePos + UDim2.fromOffset(8, 0)
 				titleLbl.TextTransparency = 0.6
-				tween(titleLbl, { Position = titleBasePos, TextTransparency = 0 }, 0.32)
+				HV.tween(titleLbl, { Position = titleBasePos, TextTransparency = 0 }, 0.32)
 				artistLbl.TextTransparency = 0.6
-				tween(artistLbl, { TextTransparency = 0 }, 0.4)
+				HV.tween(artistLbl, { TextTransparency = 0 }, 0.4)
 				nowStroke.Transparency = 0.18
-				tween(nowStroke, { Transparency = 0.62 }, 0.45)
+				HV.tween(nowStroke, { Transparency = 0.62 }, 0.45)
 				playScale.Scale = 0.86
-				tween(playScale, { Scale = 1 }, 0.32, Enum.EasingStyle.Back)
+				HV.tween(playScale, { Scale = 1 }, 0.32, Enum.EasingStyle.Back)
 				pcall(musicRefresh)
 			end
 			if playing then
 				local loud = tonumber(snd.PlaybackLoudness) or 0
-				energy = safeClamp(loud / 1000, 0, 1)
+				energy = HV.safeClamp(loud / 1000, 0, 1)
 				animPhase = animPhase + dt
 				coverSpin = (coverSpin + dt * (40 + 70 * energy)) % 360
 			end
@@ -16548,12 +16549,12 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 				if playing then
 					fallbackPos = fallbackPos + 0.066
 					if len > 0 and fallbackPos > len then fallbackPos = 0 end
-				elseif HanxMusic.Paused == true then
-					fallbackPos = tonumber(HanxMusic.PausedPos) or 0
+				elseif HV.HanxMusic.Paused == true then
+					fallbackPos = tonumber(HV.HanxMusic.PausedPos) or 0
 				end
 				local pos = realPos > 0.05 and realPos or fallbackPos
 				if pos > len and len > 0 then pos = len end
-				local ratio = len > 0 and safeClamp(pos / len, 0, 1) or 0
+				local ratio = len > 0 and HV.safeClamp(pos / len, 0, 1) or 0
 				if not seekDragging then
 					local tText = fmtMusicTime(pos)
 					local dText = len > 0 and fmtMusicTime(len) or "--:--"
@@ -16627,7 +16628,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 				artSpin.Rotation = 0
 			else
 				playScale.Scale = 0.9
-				tween(playScale, { Scale = 1 }, 0.26, Enum.EasingStyle.Back)
+				HV.tween(playScale, { Scale = 1 }, 0.26, Enum.EasingStyle.Back)
 			end
 			pcall(musicRefresh)
 		end
@@ -16637,7 +16638,7 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			if on then pcall(musicRefresh) end
 		end
 	end)
-	trackConn(musicHbConn)
+	HV.trackConn(musicHbConn)
 
 	fitMusicPanel()
 	task.defer(function()
@@ -16646,141 +16647,141 @@ HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 	end)
 end
 
-HanxTrendingMusic.BuildMusicPage = function()
-	local layout = ActiveLayout
-	local parent = (layout and layout.stage) or GUIRefs.LeftColumn
-	HanxTrendingMusic.BuildHanxMusicPlayer(parent, 1)
+HV.HanxTrendingMusic.BuildMusicPage = function()
+	local layout = HV.ActiveLayout
+	local parent = (layout and layout.stage) or HV.GUIRefs.LeftColumn
+	HV.HanxTrendingMusic.BuildHanxMusicPlayer(parent, 1)
 end
 
 -- ============================================================================
 -- -- CONFIG (SAVE + MULTI LOAD + AUTO LOAD) --
 -- ============================================================================
 --=====CONFIG PRESETS & AUTO LOAD FREE======----
-local function buildConfig()
-	local cLeft = sectionCard(GUIRefs.LeftColumn, "CONFIG PRESETS (SAVE & MULTI LOAD)")
+function HV.buildConfig()
+	local cLeft = HV.sectionCard(HV.GUIRefs.LeftColumn, "CONFIG PRESETS (SAVE & MULTI LOAD)")
 
-	local presetCard = make("Frame", {
-		BackgroundColor3 = Theme.Control,
+	local presetCard = HV.make("Frame", {
+		BackgroundColor3 = HV.Theme.Control,
 		BackgroundTransparency = 0.2,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 254),
 	}, cLeft)
 	corner(presetCard, 16)
-	stroke(presetCard, Theme.Stroke, 1, 0.5)
-	pad(presetCard, 12, 12, 12, 12)
+	HV.stroke(presetCard, HV.Theme.Stroke, 1, 0.5)
+	HV.pad(presetCard, 12, 12, 12, 12)
 
 	-- garis aksen tipis di atas kartu
-	local accentLine = make("Frame", {
-		BackgroundColor3 = Theme.Accent,
+	local accentLine = HV.make("Frame", {
+		BackgroundColor3 = HV.Theme.Accent,
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(14, 0),
 		Size = UDim2.new(1, -28, 0, 2),
 	}, presetCard)
 	corner(accentLine, 2)
-	make("UIGradient", { Color = ColorSequence.new(Theme.Accent, Theme.AccentDeep) }, accentLine)
+	HV.make("UIGradient", { Color = ColorSequence.new(HV.Theme.Accent, HV.Theme.AccentDeep) }, accentLine)
 
-	make("TextLabel", {
+	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(0, 4),
 		Size = UDim2.new(1, 0, 0, 14),
 		Text = "CONFIG NAME",
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.6),
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(8.6),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, presetCard)
 
-	local slotInput = make("TextBox", {
+	local slotInput = HV.make("TextBox", {
 		ClearTextOnFocus = false,
-		BackgroundColor3 = Theme.Section,
+		BackgroundColor3 = HV.Theme.Section,
 		BackgroundTransparency = 0.1,
 		Position = UDim2.fromOffset(0, 22),
 		Size = UDim2.new(1, 0, 0, 34),
 		PlaceholderText = "default / survivor / killer...",
-		PlaceholderColor3 = Theme.Muted,
-		Text = FeatureState.ActiveSlotName or "default",
-		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		PlaceholderColor3 = HV.Theme.Muted,
+		Text = HV.FeatureState.ActiveSlotName or "default",
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(10.5),
 		Font = Enum.Font.GothamBold,
 	}, presetCard)
 	corner(slotInput, 999)
-	stroke(slotInput, Theme.Stroke, 1, 0.4)
-	pad(slotInput, 14, 14, 0, 0)
+	HV.stroke(slotInput, HV.Theme.Stroke, 1, 0.4)
+	HV.pad(slotInput, 14, 14, 0, 0)
 
-	local saveBtn = make("TextButton", {
+	local saveBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = Theme.Accent,
+		BackgroundColor3 = HV.Theme.Accent,
 		Position = UDim2.fromOffset(0, 66),
 		Size = UDim2.new(0.5, -4, 0, 34),
 		Text = "Save",
-		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(10.5),
 		Font = Enum.Font.GothamBold,
 	}, presetCard)
 	corner(saveBtn, 999)
-	make("UIGradient", { Color = ColorSequence.new(Theme.Accent, Theme.AccentDeep), Rotation = 90 }, saveBtn)
+	HV.make("UIGradient", { Color = ColorSequence.new(HV.Theme.Accent, HV.Theme.AccentDeep), Rotation = 90 }, saveBtn)
 
-	local loadBtn = make("TextButton", {
+	local loadBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = Theme.Section,
+		BackgroundColor3 = HV.Theme.Section,
 		BackgroundTransparency = 0.1,
 		Position = UDim2.new(0.5, 4, 0, 66),
 		Size = UDim2.new(0.5, -4, 0, 34),
 		Text = "Load",
-		TextColor3 = WHITE,
-		TextSize = fsz(10.5),
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(10.5),
 		Font = Enum.Font.GothamBold,
 	}, presetCard)
 	corner(loadBtn, 999)
-	stroke(loadBtn, Theme.Accent, 1, 0.45)
+	HV.stroke(loadBtn, HV.Theme.Accent, 1, 0.45)
 
-	make("TextLabel", {
+	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(0, 104),
 		Size = UDim2.new(1, 0, 0, 12),
 		Text = "Saves all features, sliders, colors & modes",
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.4),
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(8.4),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, presetCard)
 
-	make("TextLabel", {
+	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(0, 128),
 		Size = UDim2.new(0.6, 0, 0, 14),
 		Text = "SAVED SLOTS",
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.6),
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(8.6),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, presetCard)
 
-	local slotCountLbl = make("TextLabel", {
+	local slotCountLbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0.6, 0, 0, 128),
 		Size = UDim2.new(0.4, 0, 0, 14),
 		Text = "",
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.4),
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(8.4),
 		Font = Enum.Font.GothamMedium,
 		TextXAlignment = Enum.TextXAlignment.Right,
 	}, presetCard)
 
-	local slotChipsRow = make("ScrollingFrame", {
+	local slotChipsRow = HV.make("ScrollingFrame", {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(0, 146),
 		Size = UDim2.new(1, 0, 0, 30),
 		ScrollBarThickness = 2,
-		ScrollBarImageColor3 = Theme.Stroke,
+		ScrollBarImageColor3 = HV.Theme.Stroke,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.X,
 	}, presetCard)
 	listLayout(slotChipsRow, Enum.FillDirection.Horizontal, 6)
 
 	-- status pill
-	local statusPill = make("Frame", {
+	local statusPill = HV.make("Frame", {
 		BackgroundColor3 = Color3.fromRGB(10, 12, 20),
 		BackgroundTransparency = 0.2,
 		BorderSizePixel = 0,
@@ -16788,80 +16789,80 @@ local function buildConfig()
 		Size = UDim2.new(1, 0, 0, 24),
 	}, presetCard)
 	corner(statusPill, 999)
-	local statusDot = make("Frame", {
-		BackgroundColor3 = Theme.Muted,
+	local statusDot = HV.make("Frame", {
+		BackgroundColor3 = HV.Theme.Muted,
 		BorderSizePixel = 0,
 		Position = UDim2.fromOffset(10, 9),
 		Size = UDim2.fromOffset(6, 6),
 	}, statusPill)
 	corner(statusDot, 999)
-	local cfgStatusLbl = make("TextLabel", {
+	local cfgStatusLbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(22, 0),
 		Size = UDim2.new(1, -30, 1, 0),
 		Text = "",
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.8),
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(8.8),
 		Font = Enum.Font.GothamMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, statusPill)
 
-	local slotInfoLbl = make("TextLabel", {
+	local slotInfoLbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(0, 216),
 		Size = UDim2.new(1, 0, 0, 14),
 		Text = "",
-		TextColor3 = Theme.Muted,
-		TextSize = fsz(8.6),
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(8.6),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, presetCard)
 
 	local function setStatus(msg, ok)
-		cfgStatusLbl.Text = safeToString(msg, "")
+		cfgStatusLbl.Text = HV.safeToString(msg, "")
 		local col = ok and Color3.fromRGB(126, 224, 156) or Color3.fromRGB(255, 120, 120)
 		cfgStatusLbl.TextColor3 = col
 		statusDot.BackgroundColor3 = col
-		pcall(langApplyLabel, cfgStatusLbl)
+		pcall(HV.langApplyLabel, cfgStatusLbl)
 	end
 
 	local function refreshSlotInfo()
-		local autoOn = FeatureState.AutoLoadEnabled == true
-		slotInfoLbl.Text = "Active slot: " .. safeToString(FeatureState.ActiveSlotName, "default")
+		local autoOn = HV.FeatureState.AutoLoadEnabled == true
+		slotInfoLbl.Text = "Active slot: " .. HV.safeToString(HV.FeatureState.ActiveSlotName, "default")
 			.. " • Auto Load: " .. (autoOn and "ON" or "OFF")
-		slotInfoLbl.TextColor3 = autoOn and Color3.fromRGB(126, 224, 156) or Theme.Muted
-		pcall(langApplyLabel, slotInfoLbl)
+		slotInfoLbl.TextColor3 = autoOn and Color3.fromRGB(126, 224, 156) or HV.Theme.Muted
+		pcall(HV.langApplyLabel, slotInfoLbl)
 	end
 
 	local function rebuildSlotChips()
 		for _, child in ipairs(slotChipsRow:GetChildren()) do
 			if child:IsA("GuiObject") then child:Destroy() end
 		end
-		local slots = ConfigManager.ListSlots()
+		local slots = HV.ConfigManager.ListSlots()
 		local savedCount = 0
 		for _, slotName in ipairs(slots) do
-			local hasData = (type(SharedEnv.HanxHubV4_ConfigSlots[slotName]) == "table")
+			local hasData = (type(HV.SharedEnv.HanxHubV4_ConfigSlots[slotName]) == "table")
 			if hasData then savedCount += 1 end
-			local isSelected = (slotName == FeatureState.ActiveSlotName)
-			local chip = make("TextButton", {
+			local isSelected = (slotName == HV.FeatureState.ActiveSlotName)
+			local chip = HV.make("TextButton", {
 				AutoButtonColor = false,
-				BackgroundColor3 = isSelected and Theme.Accent or (hasData and Theme.Section or Color3.fromRGB(18, 20, 30)),
+				BackgroundColor3 = isSelected and HV.Theme.Accent or (hasData and HV.Theme.Section or Color3.fromRGB(18, 20, 30)),
 				BackgroundTransparency = isSelected and 0 or 0.15,
 				Size = UDim2.fromOffset(math.max(70, 14 + #slotName * 8), 28),
 				Text = slotName,
-				TextColor3 = (hasData or isSelected) and WHITE or Theme.Muted,
-				TextSize = fsz(9.5),
+				TextColor3 = (hasData or isSelected) and HV.WHITE or HV.Theme.Muted,
+				TextSize = HV.fsz(9.5),
 				Font = Enum.Font.GothamBold,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, slotChipsRow)
 			corner(chip, 999)
-			stroke(chip, isSelected and Theme.Accent or Theme.Stroke, 1, isSelected and 0.1 or 0.5)
+			HV.stroke(chip, isSelected and HV.Theme.Accent or HV.Theme.Stroke, 1, isSelected and 0.1 or 0.5)
 
-			trackConn(chip.MouseButton1Click:Connect(function()
+			HV.trackConn(chip.MouseButton1Click:Connect(function()
 				slotInput.Text = slotName
-				local ok, msg = ConfigManager.LoadSlot(slotName)
+				local ok, msg = HV.ConfigManager.LoadSlot(slotName)
 				setStatus(msg, ok == true)
 				if ok then
 					rebuildSlotChips()
@@ -16871,12 +16872,12 @@ local function buildConfig()
 		end
 		slotCountLbl.Text = tostring(savedCount) .. " tersimpan"
 		if savedCount == 0 then
-			local emptyLbl = make("TextLabel", {
+			local emptyLbl = HV.make("TextLabel", {
 				BackgroundTransparency = 1,
 				Size = UDim2.new(1, 0, 1, 0),
 				Text = "No saved slots yet. Tap Save first.",
-				TextColor3 = Theme.Muted,
-				TextSize = fsz(8.8),
+				TextColor3 = HV.Theme.Muted,
+				TextSize = HV.fsz(8.8),
 				Font = Enum.Font.Gotham,
 				TextXAlignment = Enum.TextXAlignment.Left,
 			}, slotChipsRow)
@@ -16884,8 +16885,8 @@ local function buildConfig()
 		end
 	end
 
-	trackConn(saveBtn.MouseButton1Click:Connect(function()
-		local ok, msg = ConfigManager.SaveSlot(slotInput.Text)
+	HV.trackConn(saveBtn.MouseButton1Click:Connect(function()
+		local ok, msg = HV.ConfigManager.SaveSlot(slotInput.Text)
 		setStatus(msg, ok == true)
 		if ok then
 			rebuildSlotChips()
@@ -16893,8 +16894,8 @@ local function buildConfig()
 		end
 	end))
 
-	trackConn(loadBtn.MouseButton1Click:Connect(function()
-		local ok, msg = ConfigManager.LoadSlot(slotInput.Text)
+	HV.trackConn(loadBtn.MouseButton1Click:Connect(function()
+		local ok, msg = HV.ConfigManager.LoadSlot(slotInput.Text)
 		setStatus(msg, ok == true)
 		if ok then
 			rebuildSlotChips()
@@ -16902,23 +16903,23 @@ local function buildConfig()
 		end
 	end))
 
-	table.insert(PageSyncHooks, refreshSlotInfo)
+	table.insert(HV.PageSyncHooks, refreshSlotInfo)
 	rebuildSlotChips()
 	refreshSlotInfo()
 
-	local cRight = sectionCard(GUIRefs.RightColumn, "AUTO LOAD & WINDOW")
+	local cRight = HV.sectionCard(HV.GUIRefs.RightColumn, "AUTO LOAD & WINDOW")
 
-	addFeatureRow(cRight, {
+	HV.addFeatureRow(cRight, {
 		Title = "Auto Load Config",
 		Subtitle = "Load active slot on start",
 		Icon = "zap",
 		Key = "Config / AutoLoadToggle",
 		Vip = false,
 		SyncKey = "AutoLoadEnabled",
-		GetState = function() return FeatureState.AutoLoadEnabled == true end,
+		GetState = function() return HV.FeatureState.AutoLoadEnabled == true end,
 	})
 
-	addFeatureRow(cRight, {
+	HV.addFeatureRow(cRight, {
 		Title = "Reset Position",
 		Subtitle = "Center GUI on screen",
 		Icon = "rotate-ccw",
@@ -16926,7 +16927,7 @@ local function buildConfig()
 		Vip = false,
 	})
 
-	addFeatureRow(cRight, {
+	HV.addFeatureRow(cRight, {
 		Title = "Copy User ID",
 		Subtitle = "Copy UserId • FREE",
 		Icon = "copy",
@@ -16934,15 +16935,15 @@ local function buildConfig()
 		Vip = false,
 	})
 
-	addModuleRow({ cLeft }, { cRight })
+	HV.addModuleRow({ cLeft }, { cRight })
 end
 
-Callbacks["Config / AutoLoadToggle"] = function(v)
-	local slotName = FeatureState.ActiveSlotName or FeatureState.AutoLoadSlotName or "default"
-	if v == true and not SharedEnv.HanxHubV4_ConfigSlots[slotName] then
-		ConfigManager.SaveSlot(slotName)
+HV.Callbacks["Config / AutoLoadToggle"] = function(v)
+	local slotName = HV.FeatureState.ActiveSlotName or HV.FeatureState.AutoLoadSlotName or "default"
+	if v == true and not HV.SharedEnv.HanxHubV4_ConfigSlots[slotName] then
+		HV.ConfigManager.SaveSlot(slotName)
 	end
-	ConfigManager.SetAutoLoad(v == true, slotName)
+	HV.ConfigManager.SetAutoLoad(v == true, slotName)
 end
 
 
@@ -16955,8 +16956,8 @@ HanxAutoParry = (function()
 	local Stats = game:GetService("Stats")
 	local LP = Players.LocalPlayer
 
-	if SharedEnv.HanxAutoParry and type(SharedEnv.HanxAutoParry.Destroy) == "function" then
-		pcall(SharedEnv.HanxAutoParry.Destroy)
+	if HV.SharedEnv.HanxAutoParry and type(HV.SharedEnv.HanxAutoParry.Destroy) == "function" then
+		pcall(HV.SharedEnv.HanxAutoParry.Destroy)
 	end
 
 	local API = {
@@ -17014,7 +17015,7 @@ HanxAutoParry = (function()
 	local LEARN_MIN_SAMPLES = 3
 
 	local function activeTier()
-		if API.VipOn and isVipUnlocked() then return "vip" end
+		if API.VipOn and HV.isVipUnlocked() then return "vip" end
 		if API.FreeOn then return "free" end
 		return nil
 	end
@@ -17186,7 +17187,7 @@ HanxAutoParry = (function()
 		-- Lewati kalau tidak ada tool; saat dagger masuk, refresh(force) tetap jalan.
 		if not force and not hasAnyOwnedToolNow() then return end
 		local now = os.clock()
-		local interval = (#cachedParryControllers == 0) and 1.2 or (FeatureState.SlowMode and 20 or 10)
+		local interval = (#cachedParryControllers == 0) and 1.2 or (HV.FeatureState.SlowMode and 20 or 10)
 		if not force and (now - lastScan) < interval then return end
 		lastScan = now
 
@@ -18135,7 +18136,7 @@ HanxAutoParry = (function()
 		API.Refresh()
 	end
 	function API.SetVip(v)
-		if v == true and not isVipUnlocked() then
+		if v == true and not HV.isVipUnlocked() then
 			API.VipOn = false
 			API.Refresh()
 			return
@@ -18240,7 +18241,7 @@ HanxAutoParry = (function()
 		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
 	end
 
-	SharedEnv.HanxAutoParry = API
+	HV.SharedEnv.HanxAutoParry = API
 	return API
 end)()
 
@@ -18341,7 +18342,7 @@ HanxNoFallDamage = (function()
 		end
 	end
 
-	SharedEnv.HanxNoFallDamage = API
+	HV.SharedEnv.HanxNoFallDamage = API
 	return API
 end)()
 
@@ -18653,7 +18654,7 @@ HanxFakePerks = (function()
 		end)
 	end
 
-	SharedEnv.HanxFakePerks = API
+	HV.SharedEnv.HanxFakePerks = API
 	return API
 end)()
 
@@ -18764,7 +18765,7 @@ HanxKillerTools = (function()
 			antiBlind.Gen = antiBlind.Gen + 1
 			local gen = antiBlind.Gen
 			task.spawn(function()
-				while antiBlind.On and antiBlind.Gen == gen and not unloaded do
+				while antiBlind.On and antiBlind.Gen == gen and not HV.unloaded do
 				antiBlind.RoleKiller = localIsKiller()
 					for inst in pairs(antiBlind.Tracked) do
 						if inst.Parent then hideBlindGui(inst) else antiBlind.Tracked[inst] = nil end
@@ -18975,7 +18976,7 @@ HanxKillerTools = (function()
 		local part = nearestSurvivorForM2()
 		if not part then return end
 		local targetPos = part.Position
-		local smooth = safeClamp(tonumber(aimM2.Smooth) or 0.35, 0.05, 0.5)
+		local smooth = HV.safeClamp(tonumber(aimM2.Smooth) or 0.35, 0.05, 0.5)
 		pcall(function()
 			cam.CFrame = cam.CFrame:Lerp(CFrame.new(cam.CFrame.Position, targetPos), smooth)
 		end)
@@ -19010,7 +19011,7 @@ HanxKillerTools = (function()
 	end
 
 	function API.SetAimM2Smooth(v)
-		aimM2.Smooth = safeClamp(tonumber(v) or 0.35, 0.05, 0.5)
+		aimM2.Smooth = HV.safeClamp(tonumber(v) or 0.35, 0.05, 0.5)
 	end
 
 	function API.SetAimM2(on)
@@ -19603,7 +19604,7 @@ HanxKillerTools = (function()
 		if aimPick.Running then return end
 		aimPick.Running = true
 		task.spawn(function()
-			while aimPick.Running and not unloaded do
+			while aimPick.Running and not HV.unloaded do
 				if aimM1.On then pcall(aimPickRender) end
 				task.wait(0.4)
 			end
@@ -19695,7 +19696,7 @@ HanxKillerTools = (function()
 			local camCF = cam.CFrame
 			local camPos = camCF.Position
 			local look = camCF.LookVector
-			local smooth = safeClamp(tonumber(aimM1.Smooth) or 0.25, 0.01, 0.5)
+			local smooth = HV.safeClamp(tonumber(aimM1.Smooth) or 0.25, 0.01, 0.5)
 			local want = targetPos - camPos
 			local camDist = want.Magnitude
 			local targetDist = (targetPos - hrp.Position).Magnitude
@@ -19790,7 +19791,7 @@ HanxKillerTools = (function()
 	local function ensureHoldInputs()
 		if aimM1.InputInited then return end
 		aimM1.InputInited = true
-		table.insert(aimM1.InputConns, UserInputService.InputBegan:Connect(function(input)
+		table.insert(aimM1.InputConns, HV.UserInputService.InputBegan:Connect(function(input)
 			if not aimM1.On then return end
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
 				if localIsKiller() then aimM1.Holding = true end
@@ -19798,7 +19799,7 @@ HanxKillerTools = (function()
 				aimM1.Holding = true
 			end
 		end))
-		table.insert(aimM1.InputConns, UserInputService.InputEnded:Connect(function(input)
+		table.insert(aimM1.InputConns, HV.UserInputService.InputEnded:Connect(function(input)
 			if input.UserInputType == Enum.UserInputType.MouseButton1 then
 				aimM1.Holding = false
 			elseif input.UserInputType == Enum.UserInputType.Gamepad1 and input.KeyCode == Enum.KeyCode.ButtonL2 then
@@ -19812,10 +19813,10 @@ HanxKillerTools = (function()
 	end
 
 	function API.SetAimM1Distance(v)
-		aimM1.Distance = safeClamp(tonumber(v) or 120, 20, 700)
+		aimM1.Distance = HV.safeClamp(tonumber(v) or 120, 20, 700)
 	end
 	function API.SetAimM1Smooth(v)
-		aimM1.Smooth = safeClamp(tonumber(v) or 0.25, 0.01, 0.5)
+		aimM1.Smooth = HV.safeClamp(tonumber(v) or 0.25, 0.01, 0.5)
 	end
 	function API.SetAimM1Head(v)
 		aimM1.Head = (v == true)
@@ -20182,7 +20183,7 @@ HanxKillerTools = (function()
 			if not kpi.Running then
 				kpi.Running = true
 				task.spawn(function()
-					while kpi.Running and not unloaded do
+					while kpi.Running and not HV.unloaded do
 						if kpi.On then
 							pcall(ensureKpiPerks)
 							pcall(kpiRender)
@@ -20564,7 +20565,7 @@ HanxKillerTools = (function()
 			local gen = antiStun.Gen
 			task.spawn(function()
 				local hb = game:GetService("RunService").Heartbeat
-				while antiStun.On and antiStun.Gen == gen and not unloaded do
+				while antiStun.On and antiStun.Gen == gen and not HV.unloaded do
 					pcall(setupAntiStunHooks)
 					if localIsKiller() then
 						pcall(antiStunTick)
@@ -20597,90 +20598,90 @@ HanxKillerTools = (function()
 		kpi.Running = false
 	end
 
-	SharedEnv.HanxKillerTools = API
-	table.insert(TOFCleanupHooks, function() pcall(API.Destroy) end)
+	HV.SharedEnv.HanxKillerTools = API
+	table.insert(HV.TOFCleanupHooks, function() pcall(API.Destroy) end)
 	return API
 end)()
 
-Callbacks["Killer / AntiBlind"] = function(v)
-	FeatureState.KillerAntiBlind = (v == true)
-	if HanxKillerTools then HanxKillerTools.SetAntiBlind(FeatureState.KillerAntiBlind) end
+HV.Callbacks["Killer / AntiBlind"] = function(v)
+	HV.FeatureState.KillerAntiBlind = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAntiBlind(HV.FeatureState.KillerAntiBlind) end
 end
-Callbacks["Killer / AntiLoop"] = function(v)
-	FeatureState.KillerAntiLoop = (v == true)
-	if HanxKillerTools then HanxKillerTools.SetAntiLoop(FeatureState.KillerAntiLoop) end
+HV.Callbacks["Killer / AntiLoop"] = function(v)
+	HV.FeatureState.KillerAntiLoop = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAntiLoop(HV.FeatureState.KillerAntiLoop) end
 end
-Callbacks["Killer / AimM1Distance"] = function(v)
-	FeatureState.KillerAimM1Distance = safeClamp(tonumber(v) or 120, 20, 700)
-	if HanxKillerTools then HanxKillerTools.SetAimM1Distance(FeatureState.KillerAimM1Distance) end
+HV.Callbacks["Killer / AimM1Distance"] = function(v)
+	HV.FeatureState.KillerAimM1Distance = HV.safeClamp(tonumber(v) or 120, 20, 700)
+	if HanxKillerTools then HanxKillerTools.SetAimM1Distance(HV.FeatureState.KillerAimM1Distance) end
 end
-Callbacks["Killer / AimM1Smooth"] = function(v)
-	FeatureState.KillerAimM1Smooth = safeClamp(tonumber(v) or 0.25, 0.01, 0.5)
-	if HanxKillerTools then HanxKillerTools.SetAimM1Smooth(FeatureState.KillerAimM1Smooth) end
+HV.Callbacks["Killer / AimM1Smooth"] = function(v)
+	HV.FeatureState.KillerAimM1Smooth = HV.safeClamp(tonumber(v) or 0.25, 0.01, 0.5)
+	if HanxKillerTools then HanxKillerTools.SetAimM1Smooth(HV.FeatureState.KillerAimM1Smooth) end
 end
-Callbacks["Killer / AimM1Head"] = function(v)
-	FeatureState.KillerAimM1Head = (v == true)
-	if HanxKillerTools then HanxKillerTools.SetAimM1Head(FeatureState.KillerAimM1Head) end
+HV.Callbacks["Killer / AimM1Head"] = function(v)
+	HV.FeatureState.KillerAimM1Head = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAimM1Head(HV.FeatureState.KillerAimM1Head) end
 end
-Callbacks["Killer / AimM1Hold"] = function(v)
-	FeatureState.KillerAimM1Hold = (v == true)
-	if HanxKillerTools then HanxKillerTools.SetAimM1Hold(FeatureState.KillerAimM1Hold) end
+HV.Callbacks["Killer / AimM1Hold"] = function(v)
+	HV.FeatureState.KillerAimM1Hold = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAimM1Hold(HV.FeatureState.KillerAimM1Hold) end
 end
-Callbacks["Killer / AimM1Zombie"] = function(v)
-	FeatureState.KillerAimM1Zombie = (v == true)
-	if HanxKillerTools then HanxKillerTools.SetAimM1Zombie(FeatureState.KillerAimM1Zombie) end
+HV.Callbacks["Killer / AimM1Zombie"] = function(v)
+	HV.FeatureState.KillerAimM1Zombie = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAimM1Zombie(HV.FeatureState.KillerAimM1Zombie) end
 end
-Callbacks["Killer / AimM1"] = function(v)
-	FeatureState.KillerAimM1 = (v == true)
+HV.Callbacks["Killer / AimM1"] = function(v)
+	HV.FeatureState.KillerAimM1 = (v == true)
 	if HanxKillerTools then
-		HanxKillerTools.SetAimM1Distance(FeatureState.KillerAimM1Distance)
-		HanxKillerTools.SetAimM1Smooth(FeatureState.KillerAimM1Smooth)
-		HanxKillerTools.SetAimM1Head(FeatureState.KillerAimM1Head)
-		HanxKillerTools.SetAimM1Hold(FeatureState.KillerAimM1Hold)
-		HanxKillerTools.SetAimM1Zombie(FeatureState.KillerAimM1Zombie)
-		HanxKillerTools.SetAimM1(FeatureState.KillerAimM1)
+		HanxKillerTools.SetAimM1Distance(HV.FeatureState.KillerAimM1Distance)
+		HanxKillerTools.SetAimM1Smooth(HV.FeatureState.KillerAimM1Smooth)
+		HanxKillerTools.SetAimM1Head(HV.FeatureState.KillerAimM1Head)
+		HanxKillerTools.SetAimM1Hold(HV.FeatureState.KillerAimM1Hold)
+		HanxKillerTools.SetAimM1Zombie(HV.FeatureState.KillerAimM1Zombie)
+		HanxKillerTools.SetAimM1(HV.FeatureState.KillerAimM1)
 	end
 end
-Callbacks["Killer / AimM2Smooth"] = function(v)
-	FeatureState.KillerAimM2Smooth = safeClamp(tonumber(v) or 0.35, 0.05, 0.5)
-	if HanxKillerTools then HanxKillerTools.SetAimM2Smooth(FeatureState.KillerAimM2Smooth) end
+HV.Callbacks["Killer / AimM2Smooth"] = function(v)
+	HV.FeatureState.KillerAimM2Smooth = HV.safeClamp(tonumber(v) or 0.35, 0.05, 0.5)
+	if HanxKillerTools then HanxKillerTools.SetAimM2Smooth(HV.FeatureState.KillerAimM2Smooth) end
 end
-Callbacks["Killer / AimM2"] = function(v)
-	FeatureState.KillerAimM2 = (v == true)
+HV.Callbacks["Killer / AimM2"] = function(v)
+	HV.FeatureState.KillerAimM2 = (v == true)
 	if HanxKillerTools then
-		HanxKillerTools.SetAimM2Smooth(FeatureState.KillerAimM2Smooth)
-		HanxKillerTools.SetAimM2(FeatureState.KillerAimM2)
+		HanxKillerTools.SetAimM2Smooth(HV.FeatureState.KillerAimM2Smooth)
+		HanxKillerTools.SetAimM2(HV.FeatureState.KillerAimM2)
 	end
 end
-Callbacks["Killer / PerksInfo"] = function(v)
-	FeatureState.KillerPerksInfo = (v == true)
-	if HanxKillerTools then HanxKillerTools.SetPerksInfo(FeatureState.KillerPerksInfo) end
+HV.Callbacks["Killer / PerksInfo"] = function(v)
+	HV.FeatureState.KillerPerksInfo = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetPerksInfo(HV.FeatureState.KillerPerksInfo) end
 end
-Callbacks["Killer / AntiStun"] = function(v)
-	FeatureState.KillerAntiStun = (v == true)
+HV.Callbacks["Killer / AntiStun"] = function(v)
+	HV.FeatureState.KillerAntiStun = (v == true)
 	if HanxKillerTools then
-		HanxKillerTools.SetAntiStunOpt("Pallet", FeatureState.KillerAntiStunPallet)
-		HanxKillerTools.SetAntiStunOpt("Parry", FeatureState.KillerAntiStunParry)
-		HanxKillerTools.SetAntiStunOpt("Tof", FeatureState.KillerAntiStunTof)
-		HanxKillerTools.SetAntiStunOpt("Wall", FeatureState.KillerAntiStunWall)
-		HanxKillerTools.SetAntiStun(FeatureState.KillerAntiStun)
+		HanxKillerTools.SetAntiStunOpt("Pallet", HV.FeatureState.KillerAntiStunPallet)
+		HanxKillerTools.SetAntiStunOpt("Parry", HV.FeatureState.KillerAntiStunParry)
+		HanxKillerTools.SetAntiStunOpt("Tof", HV.FeatureState.KillerAntiStunTof)
+		HanxKillerTools.SetAntiStunOpt("Wall", HV.FeatureState.KillerAntiStunWall)
+		HanxKillerTools.SetAntiStun(HV.FeatureState.KillerAntiStun)
 	end
 end
-Callbacks["Killer / AntiStunPallet"] = function(v)
-	FeatureState.KillerAntiStunPallet = (v == true)
-	if HanxKillerTools then HanxKillerTools.SetAntiStunOpt("Pallet", FeatureState.KillerAntiStunPallet) end
+HV.Callbacks["Killer / AntiStunPallet"] = function(v)
+	HV.FeatureState.KillerAntiStunPallet = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAntiStunOpt("Pallet", HV.FeatureState.KillerAntiStunPallet) end
 end
-Callbacks["Killer / AntiStunParry"] = function(v)
-	FeatureState.KillerAntiStunParry = (v == true)
-	if HanxKillerTools then HanxKillerTools.SetAntiStunOpt("Parry", FeatureState.KillerAntiStunParry) end
+HV.Callbacks["Killer / AntiStunParry"] = function(v)
+	HV.FeatureState.KillerAntiStunParry = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAntiStunOpt("Parry", HV.FeatureState.KillerAntiStunParry) end
 end
-Callbacks["Killer / AntiStunTof"] = function(v)
-	FeatureState.KillerAntiStunTof = (v == true)
-	if HanxKillerTools then HanxKillerTools.SetAntiStunOpt("Tof", FeatureState.KillerAntiStunTof) end
+HV.Callbacks["Killer / AntiStunTof"] = function(v)
+	HV.FeatureState.KillerAntiStunTof = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAntiStunOpt("Tof", HV.FeatureState.KillerAntiStunTof) end
 end
-Callbacks["Killer / AntiStunWall"] = function(v)
-	FeatureState.KillerAntiStunWall = (v == true)
-	if HanxKillerTools then HanxKillerTools.SetAntiStunOpt("Wall", FeatureState.KillerAntiStunWall) end
+HV.Callbacks["Killer / AntiStunWall"] = function(v)
+	HV.FeatureState.KillerAntiStunWall = (v == true)
+	if HanxKillerTools then HanxKillerTools.SetAntiStunOpt("Wall", HV.FeatureState.KillerAntiStunWall) end
 end
 
 -- ============================================================================
@@ -20938,7 +20939,7 @@ HanxAutoRun = (function()
 		API.SetPC(v)
 	end
 
-	SharedEnv.HanxAutoRun = API
+	HV.SharedEnv.HanxAutoRun = API
 	return API
 end)()
 
@@ -20988,7 +20989,7 @@ HanxAntiSlowVault = (function()
 		applyForceFast(on)
 	end
 
-	SharedEnv.HanxAntiSlowVault = API
+	HV.SharedEnv.HanxAntiSlowVault = API
 	return API
 end)()
 
@@ -20996,8 +20997,8 @@ end)()
 -- HANX AUTO DODGE -- Crouch (animasi killer) + Spear (proyektil Veil)
 -- ============================================================================
 HanxAutoDodge = (function()
-	if SharedEnv.HanxAutoDodge and type(SharedEnv.HanxAutoDodge.Destroy) == "function" then
-		pcall(SharedEnv.HanxAutoDodge.Destroy)
+	if HV.SharedEnv.HanxAutoDodge and type(HV.SharedEnv.HanxAutoDodge.Destroy) == "function" then
+		pcall(HV.SharedEnv.HanxAutoDodge.Destroy)
 	end
 
 	local API = {}
@@ -21201,10 +21202,10 @@ HanxAutoDodge = (function()
 		CFG.Spear = false
 		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
 		conns = {}
-		if SharedEnv.HanxAutoDodge == API then SharedEnv.HanxAutoDodge = nil end
+		if HV.SharedEnv.HanxAutoDodge == API then HV.SharedEnv.HanxAutoDodge = nil end
 	end
 
-	SharedEnv.HanxAutoDodge = API
+	HV.SharedEnv.HanxAutoDodge = API
 	return API
 end)()
 
@@ -21232,7 +21233,7 @@ HanxInvisible = (function()
 	}
 	local API = {}
 	genv.HanxInvisible = API
-	SharedEnv.HanxInvisible = API
+	HV.SharedEnv.HanxInvisible = API
 
 	local conns = {}
 	local CAM_PRE, CAM_POST = "HanxInvPre", "HanxInvPost"
@@ -21358,10 +21359,10 @@ HanxInvisible = (function()
 			return w
 		end
 		local m = Vector3.zero
-		if UserInputService:IsKeyDown(Enum.KeyCode.W) then m = m + look end
-		if UserInputService:IsKeyDown(Enum.KeyCode.S) then m = m - look end
-		if UserInputService:IsKeyDown(Enum.KeyCode.D) then m = m + right end
-		if UserInputService:IsKeyDown(Enum.KeyCode.A) then m = m - right end
+		if HV.UserInputService:IsKeyDown(Enum.KeyCode.W) then m = m + look end
+		if HV.UserInputService:IsKeyDown(Enum.KeyCode.S) then m = m - look end
+		if HV.UserInputService:IsKeyDown(Enum.KeyCode.D) then m = m + right end
+		if HV.UserInputService:IsKeyDown(Enum.KeyCode.A) then m = m - right end
 		if m.Magnitude > 1 then return m.Unit end
 		return m
 	end
@@ -21780,21 +21781,21 @@ HanxInvisible = (function()
 	local floatLastKey, updateFloatVisual
 
 	local function setMaster(on)
-		on = (on == true) and isVipUnlocked()
+		on = (on == true) and HV.isVipUnlocked()
 		if S.Master == on then return end
 		S.Master = on
 		S.Active = false
 		idleTime = 0
 		if not on and S.Under then surface() end
-		FeatureState.InvisVipEnable = on
-		if type(refreshToggleVisuals) == "function" then pcall(refreshToggleVisuals) end
+		HV.FeatureState.InvisVipEnable = on
+		if type(HV.refreshToggleVisuals) == "function" then pcall(HV.refreshToggleVisuals) end
 		floatLastKey = nil
 		if updateFloatVisual then pcall(updateFloatVisual) end
 		uiRefresh()
 	end
 
 	local function setActive(on)
-		on = (on == true) and S.Master and isVipUnlocked()
+		on = (on == true) and S.Master and HV.isVipUnlocked()
 		if S.Active == on then return end
 		S.Active = on
 		idleTime = 0
@@ -21827,9 +21828,9 @@ HanxInvisible = (function()
 
 	updateFloatVisual = function()
 		if not floatBtn or not floatBtn.Parent then return end
-		local armed = (S.Master == true) and isVipUnlocked() and isTokenValid()
+		local armed = (S.Master == true) and HV.isVipUnlocked() and HV.isTokenValid()
 		local active = (S.Active == true) or (S.Under == true)
-		local canShow = armed and (FeatureState.InvisFloat ~= false)
+		local canShow = armed and (HV.FeatureState.InvisFloat ~= false)
 		local key = tostring(canShow) .. "|" .. tostring(active)
 		if key == floatLastKey then return end
 		floatLastKey = key
@@ -21873,7 +21874,7 @@ HanxInvisible = (function()
 	end
 
 	local function buildFloat()
-		local parentGui = GUIRefs and GUIRefs.ScreenGui
+		local parentGui = HV.GUIRefs and HV.GUIRefs.ScreenGui
 		if not parentGui then return end
 		if floatBtn and floatBtn.Parent then return end
 
@@ -21939,8 +21940,8 @@ HanxInvisible = (function()
 		chipStroke.Transparency = 0.5
 		chipStroke.Parent = chip
 		floatChip = chip
-		if type(addIcon) == "function" then
-			local ic = addIcon(chip, "ghost", 19, Color3.fromRGB(240, 245, 255), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		if type(HV.addIcon) == "function" then
+			local ic = HV.addIcon(chip, "ghost", 19, Color3.fromRGB(240, 245, 255), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 			if ic then pcall(function() ic.ZIndex = 74 end) end
 		end
 
@@ -21951,7 +21952,7 @@ HanxInvisible = (function()
 		titleLbl.Size = UDim2.fromOffset(60, 12)
 		titleLbl.Text = "INVIS"
 		titleLbl.TextColor3 = Color3.fromRGB(214, 222, 244)
-		titleLbl.TextSize = fsz(8.5)
+		titleLbl.TextSize = HV.fsz(8.5)
 		titleLbl.Font = Enum.Font.GothamBold
 		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
 		titleLbl.ZIndex = 73
@@ -21964,7 +21965,7 @@ HanxInvisible = (function()
 		floatStateLbl.Size = UDim2.fromOffset(60, 16)
 		floatStateLbl.Text = "OFF"
 		floatStateLbl.TextColor3 = Color3.fromRGB(190, 186, 220)
-		floatStateLbl.TextSize = fsz(11)
+		floatStateLbl.TextSize = HV.fsz(11)
 		floatStateLbl.Font = Enum.Font.GothamBlack
 		floatStateLbl.TextXAlignment = Enum.TextXAlignment.Left
 		floatStateLbl.ZIndex = 73
@@ -21994,7 +21995,7 @@ HanxInvisible = (function()
 			end
 		end)
 
-		floatConns[#floatConns + 1] = UserInputService.InputChanged:Connect(function(input)
+		floatConns[#floatConns + 1] = HV.UserInputService.InputChanged:Connect(function(input)
 			if not dragging then return end
 			if input.UserInputType ~= Enum.UserInputType.MouseMovement and input.UserInputType ~= Enum.UserInputType.Touch then return end
 			local cur = Vector2.new(input.Position.X, input.Position.Y)
@@ -22007,7 +22008,7 @@ HanxInvisible = (function()
 			end
 		end)
 
-		floatConns[#floatConns + 1] = UserInputService.InputEnded:Connect(function(input)
+		floatConns[#floatConns + 1] = HV.UserInputService.InputEnded:Connect(function(input)
 			if not dragging then return end
 			if input.UserInputType ~= Enum.UserInputType.MouseButton1 and input.UserInputType ~= Enum.UserInputType.Touch then return end
 			local wasMoved = moved
@@ -22029,7 +22030,7 @@ HanxInvisible = (function()
 					tw:Play()
 				end)
 			else
-				if S.Master and isVipUnlocked() then
+				if S.Master and HV.isVipUnlocked() then
 					setActive(not S.Active)
 				end
 			end
@@ -22090,7 +22091,7 @@ HanxInvisible = (function()
 		destroyModels()
 		restoreCamera(LocalPlayer.Character)
 		genv.HanxInvisible = nil
-		if SharedEnv.HanxInvisible == API then SharedEnv.HanxInvisible = nil end
+		if HV.SharedEnv.HanxInvisible == API then HV.SharedEnv.HanxInvisible = nil end
 	end
 	API.RefreshFloat = function()
 		floatLastKey = nil
@@ -22142,60 +22143,60 @@ HanxInvisible = (function()
 	return API
 end)()
 
-Callbacks["Survivor / InvisVip"] = function(v)
-	FeatureState.InvisVipEnable = (v == true) and isVipUnlocked()
-	if HanxInvisible then HanxInvisible.Set(FeatureState.InvisVipEnable == true) end
+HV.Callbacks["Survivor / InvisVip"] = function(v)
+	HV.FeatureState.InvisVipEnable = (v == true) and HV.isVipUnlocked()
+	if HanxInvisible then HanxInvisible.Set(HV.FeatureState.InvisVipEnable == true) end
 end
-Callbacks["Survivor / InvisGhost"] = function(v)
-	FeatureState.InvisGhost = (v == true)
-	if HanxInvisible then HanxInvisible.SetGhost(FeatureState.InvisGhost) end
+HV.Callbacks["Survivor / InvisGhost"] = function(v)
+	HV.FeatureState.InvisGhost = (v == true)
+	if HanxInvisible then HanxInvisible.SetGhost(HV.FeatureState.InvisGhost) end
 end
-Callbacks["Survivor / InvisAlpha"] = function(v)
-	FeatureState.InvisAlpha = safeClamp(math.floor((tonumber(v) or 55) + 0.5), 0, 90)
-	if HanxInvisible then HanxInvisible.SetAlpha(FeatureState.InvisAlpha / 100) end
+HV.Callbacks["Survivor / InvisAlpha"] = function(v)
+	HV.FeatureState.InvisAlpha = HV.safeClamp(math.floor((tonumber(v) or 55) + 0.5), 0, 90)
+	if HanxInvisible then HanxInvisible.SetAlpha(HV.FeatureState.InvisAlpha / 100) end
 end
-Callbacks["Survivor / InvisSpeed"] = function(v)
-	FeatureState.InvisSpeed = safeClamp(math.floor((tonumber(v) or 110) + 0.5), 100, 200)
-	if HanxInvisible then HanxInvisible.SetSpeed(FeatureState.InvisSpeed / 100) end
+HV.Callbacks["Survivor / InvisSpeed"] = function(v)
+	HV.FeatureState.InvisSpeed = HV.safeClamp(math.floor((tonumber(v) or 110) + 0.5), 100, 200)
+	if HanxInvisible then HanxInvisible.SetSpeed(HV.FeatureState.InvisSpeed / 100) end
 end
-Callbacks["Survivor / InvisColor"] = function(c)
+HV.Callbacks["Survivor / InvisColor"] = function(c)
 	if typeof(c) == "Color3" and HanxInvisible then
 		if HanxInvisible.SetColor then HanxInvisible.SetColor(c) end
 	end
 end
-Callbacks["Survivor / InvisLock"] = function(v)
-	FeatureState.InvisLock = (v == true)
-	if HanxInvisible then HanxInvisible.SetLock(FeatureState.InvisLock) end
+HV.Callbacks["Survivor / InvisLock"] = function(v)
+	HV.FeatureState.InvisLock = (v == true)
+	if HanxInvisible then HanxInvisible.SetLock(HV.FeatureState.InvisLock) end
 end
 
-table.insert(TOFDowngradeHooks, function()
-	FeatureState.InvisVipEnable = false
+table.insert(HV.TOFDowngradeHooks, function()
+	HV.FeatureState.InvisVipEnable = false
 	if HanxInvisible then pcall(HanxInvisible.Set, false) end
 end)
-table.insert(TOFCleanupHooks, function()
+table.insert(HV.TOFCleanupHooks, function()
 	pcall(function()
 		if HanxInvisible then HanxInvisible.Destroy() end
 	end)
 end)
 
-Callbacks["Survivor / InvisFloat"] = function(v)
-	FeatureState.InvisFloat = (v == true)
+HV.Callbacks["Survivor / InvisFloat"] = function(v)
+	HV.FeatureState.InvisFloat = (v == true)
 	if HanxInvisible and HanxInvisible.RefreshFloat then HanxInvisible.RefreshFloat() end
 end
 
 -- Kartu Invisible Ghost (VIP) dipakai di kolom kiri dan kanan.
 function HanxBuildInvisCard(parentCol)
-	local sec = sectionCard(parentCol, "INVISIBLE GHOST (VIP)")
-	addFeatureRow(sec, {
+	local sec = HV.sectionCard(parentCol, "INVISIBLE GHOST (VIP)")
+	HV.addFeatureRow(sec, {
 		Title = "Invisible Ghost (VIP)",
 		Subtitle = "Hide underground + clean ghost clone • VIP",
 		Icon = "ghost",
 		Key = "Survivor / InvisVip",
 		Vip = true,
 		SyncKey = "InvisVipEnable",
-		GetState = function() return isVipUnlocked() and FeatureState.InvisVipEnable == true end,
+		GetState = function() return HV.isVipUnlocked() and HV.FeatureState.InvisVipEnable == true end,
 		OnToggle = function(v)
-			if HanxInvisible then HanxInvisible.Set((v == true) and isVipUnlocked()) end
+			if HanxInvisible then HanxInvisible.Set((v == true) and HV.isVipUnlocked()) end
 		end,
 		Controls = {
 			{
@@ -22203,7 +22204,7 @@ function HanxBuildInvisCard(parentCol)
 				Label = "Ghost Clone",
 				Default = true,
 				Key = "Survivor / InvisGhost",
-				GetState = function() return FeatureState.InvisGhost ~= false end,
+				GetState = function() return HV.FeatureState.InvisGhost ~= false end,
 			},
 			{
 				Type = "slider",
@@ -22213,7 +22214,7 @@ function HanxBuildInvisCard(parentCol)
 				Default = 55,
 				Suffix = " %",
 				Key = "Survivor / InvisAlpha",
-				GetState = function() return FeatureState.InvisAlpha or 55 end,
+				GetState = function() return HV.FeatureState.InvisAlpha or 55 end,
 			},
 			{
 				Type = "slider",
@@ -22223,21 +22224,21 @@ function HanxBuildInvisCard(parentCol)
 				Default = 110,
 				Suffix = " %",
 				Key = "Survivor / InvisSpeed",
-				GetState = function() return FeatureState.InvisSpeed or 110 end,
+				GetState = function() return HV.FeatureState.InvisSpeed or 110 end,
 			},
 			{
 				Type = "toggle",
 				Label = "Mode Lock (Diam)",
 				Default = false,
 				Key = "Survivor / InvisLock",
-				GetState = function() return FeatureState.InvisLock == true end,
+				GetState = function() return HV.FeatureState.InvisLock == true end,
 			},
 			{
 				Type = "toggle",
 				Label = "Floating Button (HP)",
 				Default = true,
 				Key = "Survivor / InvisFloat",
-				GetState = function() return FeatureState.InvisFloat ~= false end,
+				GetState = function() return HV.FeatureState.InvisFloat ~= false end,
 			},
 			{
 				Type = "color",
@@ -22258,201 +22259,201 @@ end
 -- -- SURVIVOR (TWIST OF FATE — FREE FOV-BOUND AIM & VIP 360° OMNI-AIM) --
 -- ============================================================================
 
-local function buildSurvivor()
+function HV.buildSurvivor()
 	local LP = LocalPlayer
 	local ReplicatedStorageRef = ReplicatedStorage
 	local ProximityPromptService = game:GetService("ProximityPromptService")
 	local rawSpawn = task.spawn
 
 	-- MOONWALK (Hanx) - di tab Survivor
-	local moveSec = sectionCard(GUIRefs.LeftColumn, "MOVEMENT")
-	addFeatureRow(moveSec, {
+	local moveSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "MOVEMENT")
+	HV.addFeatureRow(moveSec, {
 		Title = "Moonwalk V2",
 		Subtitle = "Moonwalk glitch V2 + floating button • FREE",
 		Icon = "fast-forward",
 		Key = "Survivor / MoonwalkV2",
 		Vip = false,
 		SyncKey = "MoonwalkV2",
-		GetState = function() return (HanxMoonwalk and HanxMoonwalk.V2 and HanxMoonwalk.V2.On == true) end,
+		GetState = function() return (HV.HanxMoonwalk and HV.HanxMoonwalk.V2 and HV.HanxMoonwalk.V2.On == true) end,
 		OnToggle = function(v)
-			if HanxMoonwalk then HanxMoonwalk.SetV2(v == true) end
+			if HV.HanxMoonwalk then HV.HanxMoonwalk.SetV2(v == true) end
 		end,
 		Controls = {
 			{ Type = "toggle", Label = "Show Floating Button V2", Key = "Survivor / MW2_Float", Default = false,
-			  GetState = function() return (HanxMoonwalk and HanxMoonwalk.V2 and HanxMoonwalk.V2.Float ~= nil) end },
+			  GetState = function() return (HV.HanxMoonwalk and HV.HanxMoonwalk.V2 and HV.HanxMoonwalk.V2.Float ~= nil) end },
 		},
 	})
-	addFeatureRow(moveSec, {
+	HV.addFeatureRow(moveSec, {
 		Title = "Moonwalk V1",
 		Subtitle = "Classic moonwalk (B key) • FREE",
 		Icon = "rotate-ccw",
 		Key = "Survivor / MoonwalkV1",
 		Vip = false,
 		SyncKey = "MoonwalkV1",
-		GetState = function() return (HanxMoonwalk and HanxMoonwalk.V1 and HanxMoonwalk.V1.On == true) end,
+		GetState = function() return (HV.HanxMoonwalk and HV.HanxMoonwalk.V1 and HV.HanxMoonwalk.V1.On == true) end,
 		OnToggle = function(v)
-			if HanxMoonwalk then HanxMoonwalk.SetV1(v == true) end
+			if HV.HanxMoonwalk then HV.HanxMoonwalk.SetV1(v == true) end
 		end,
 		Controls = {
 			{ Type = "toggle", Label = "Show Floating Button V1", Key = "Survivor / MW1_Float", Default = false,
-			  GetState = function() return (HanxMoonwalk and HanxMoonwalk.V1 and HanxMoonwalk.V1.Float ~= nil) end },
+			  GetState = function() return (HV.HanxMoonwalk and HV.HanxMoonwalk.V1 and HV.HanxMoonwalk.V1.Float ~= nil) end },
 			{ Type = "slider", Label = "V1 Spam Speed", Key = "Survivor / MW1_Spam", Min = 1, Max = 50, Default = 35, Suffix = "",
-			  GetState = function() return (HanxMoonwalk and HanxMoonwalk.V1 and HanxMoonwalk.V1.Spam) or 35 end },
+			  GetState = function() return (HV.HanxMoonwalk and HV.HanxMoonwalk.V1 and HV.HanxMoonwalk.V1.Spam) or 35 end },
 			{ Type = "slider", Label = "V1 Intensity", Key = "Survivor / MW1_Intensity", Min = 1, Max = 60, Default = 30, Suffix = "",
-			  GetState = function() return (HanxMoonwalk and HanxMoonwalk.V1 and HanxMoonwalk.V1.Intensity) or 30 end },
+			  GetState = function() return (HV.HanxMoonwalk and HV.HanxMoonwalk.V1 and HV.HanxMoonwalk.V1.Intensity) or 30 end },
 		},
 	})
 
-	Callbacks = Callbacks or {}
-	Callbacks["Survivor / MoonwalkV2"] = function(v)
-		if HanxMoonwalk then HanxMoonwalk.SetV2(v == true) end
+	HV.Callbacks = HV.Callbacks or {}
+	HV.Callbacks["Survivor / MoonwalkV2"] = function(v)
+		if HV.HanxMoonwalk then HV.HanxMoonwalk.SetV2(v == true) end
 	end
-	Callbacks["Survivor / MW2_Float"] = function(v)
-		if HanxMoonwalk then HanxMoonwalk.SetV2Float(v == true) end
+	HV.Callbacks["Survivor / MW2_Float"] = function(v)
+		if HV.HanxMoonwalk then HV.HanxMoonwalk.SetV2Float(v == true) end
 	end
-	Callbacks["Survivor / MoonwalkV1"] = function(v)
-		if HanxMoonwalk then HanxMoonwalk.SetV1(v == true) end
+	HV.Callbacks["Survivor / MoonwalkV1"] = function(v)
+		if HV.HanxMoonwalk then HV.HanxMoonwalk.SetV1(v == true) end
 	end
-	Callbacks["Survivor / MW1_Float"] = function(v)
-		if HanxMoonwalk then HanxMoonwalk.SetV1Float(v == true) end
+	HV.Callbacks["Survivor / MW1_Float"] = function(v)
+		if HV.HanxMoonwalk then HV.HanxMoonwalk.SetV1Float(v == true) end
 	end
-	Callbacks["Survivor / MW1_Spam"] = function(v)
-		if HanxMoonwalk then HanxMoonwalk.SetV1Spam(v) end
+	HV.Callbacks["Survivor / MW1_Spam"] = function(v)
+		if HV.HanxMoonwalk then HV.HanxMoonwalk.SetV1Spam(v) end
 	end
-	Callbacks["Survivor / MW1_Intensity"] = function(v)
-		if HanxMoonwalk then HanxMoonwalk.SetV1Intensity(v) end
+	HV.Callbacks["Survivor / MW1_Intensity"] = function(v)
+		if HV.HanxMoonwalk then HV.HanxMoonwalk.SetV1Intensity(v) end
 	end
 
-	Callbacks["Survivor / AutoParryFreeRing"] = function(v)
-		FeatureState.AutoParryFreeRing = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetRing(FeatureState.AutoParryFreeRing) end
+	HV.Callbacks["Survivor / AutoParryFreeRing"] = function(v)
+		HV.FeatureState.AutoParryFreeRing = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetRing(HV.FeatureState.AutoParryFreeRing) end
 	end
-	Callbacks["Survivor / AutoParryFreeRange"] = function(v)
-		FeatureState.AutoParryFreeRange = safeClamp(tonumber(v) or 9, 1, 30)
-		if HanxAutoParry then HanxAutoParry.SetFreeRange(FeatureState.AutoParryFreeRange) end
+	HV.Callbacks["Survivor / AutoParryFreeRange"] = function(v)
+		HV.FeatureState.AutoParryFreeRange = HV.safeClamp(tonumber(v) or 9, 1, 30)
+		if HanxAutoParry then HanxAutoParry.SetFreeRange(HV.FeatureState.AutoParryFreeRange) end
 	end
-	Callbacks["Survivor / AutoParryFreeRangeAuto"] = function(v)
-		FeatureState.AutoParryFreeRangeAuto = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetFreeRangeAuto(FeatureState.AutoParryFreeRangeAuto) end
+	HV.Callbacks["Survivor / AutoParryFreeRangeAuto"] = function(v)
+		HV.FeatureState.AutoParryFreeRangeAuto = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetFreeRangeAuto(HV.FeatureState.AutoParryFreeRangeAuto) end
 	end
-	Callbacks["Survivor / AutoParryFreeTiming"] = function(v)
-		FeatureState.AutoParryFreeTiming = safeClamp(tonumber(v) or 0, 0, 400)
-		if HanxAutoParry then HanxAutoParry.SetFreeTiming(FeatureState.AutoParryFreeTiming) end
+	HV.Callbacks["Survivor / AutoParryFreeTiming"] = function(v)
+		HV.FeatureState.AutoParryFreeTiming = HV.safeClamp(tonumber(v) or 0, 0, 400)
+		if HanxAutoParry then HanxAutoParry.SetFreeTiming(HV.FeatureState.AutoParryFreeTiming) end
 	end
-	Callbacks["Survivor / AutoParryFreeTimingAuto"] = function(v)
-		FeatureState.AutoParryFreeTimingAuto = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetFreeTimingAuto(FeatureState.AutoParryFreeTimingAuto) end
+	HV.Callbacks["Survivor / AutoParryFreeTimingAuto"] = function(v)
+		HV.FeatureState.AutoParryFreeTimingAuto = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetFreeTimingAuto(HV.FeatureState.AutoParryFreeTimingAuto) end
 	end
-	Callbacks["Survivor / AutoParryFree"] = function(v)
-		FeatureState.AutoParryFreeEnable = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetFree(FeatureState.AutoParryFreeEnable) end
+	HV.Callbacks["Survivor / AutoParryFree"] = function(v)
+		HV.FeatureState.AutoParryFreeEnable = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetFree(HV.FeatureState.AutoParryFreeEnable) end
 	end
-	Callbacks["Survivor / AutoParryVip"] = function(v)
-		FeatureState.AutoParryVipEnable = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetVip(FeatureState.AutoParryVipEnable) end
+	HV.Callbacks["Survivor / AutoParryVip"] = function(v)
+		HV.FeatureState.AutoParryVipEnable = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetVip(HV.FeatureState.AutoParryVipEnable) end
 	end
-	Callbacks["Survivor / AutoParryVipRange"] = function(v)
-		FeatureState.AutoParryVipRange = safeClamp(tonumber(v) or 9, 1, 30)
-		if HanxAutoParry then HanxAutoParry.SetVipRange(FeatureState.AutoParryVipRange) end
+	HV.Callbacks["Survivor / AutoParryVipRange"] = function(v)
+		HV.FeatureState.AutoParryVipRange = HV.safeClamp(tonumber(v) or 9, 1, 30)
+		if HanxAutoParry then HanxAutoParry.SetVipRange(HV.FeatureState.AutoParryVipRange) end
 	end
-	Callbacks["Survivor / AutoParryVipRangeAuto"] = function(v)
-		FeatureState.AutoParryVipRangeAuto = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetVipRangeAuto(FeatureState.AutoParryVipRangeAuto) end
+	HV.Callbacks["Survivor / AutoParryVipRangeAuto"] = function(v)
+		HV.FeatureState.AutoParryVipRangeAuto = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetVipRangeAuto(HV.FeatureState.AutoParryVipRangeAuto) end
 	end
-	Callbacks["Survivor / AutoParryVipTiming"] = function(v)
-		FeatureState.AutoParryVipTiming = safeClamp(tonumber(v) or 0, 0, 400)
-		if HanxAutoParry then HanxAutoParry.SetVipTiming(FeatureState.AutoParryVipTiming) end
+	HV.Callbacks["Survivor / AutoParryVipTiming"] = function(v)
+		HV.FeatureState.AutoParryVipTiming = HV.safeClamp(tonumber(v) or 0, 0, 400)
+		if HanxAutoParry then HanxAutoParry.SetVipTiming(HV.FeatureState.AutoParryVipTiming) end
 	end
-	Callbacks["Survivor / AutoParryVipTimingAuto"] = function(v)
-		FeatureState.AutoParryVipTimingAuto = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetVipTimingAuto(FeatureState.AutoParryVipTimingAuto) end
+	HV.Callbacks["Survivor / AutoParryVipTimingAuto"] = function(v)
+		HV.FeatureState.AutoParryVipTimingAuto = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetVipTimingAuto(HV.FeatureState.AutoParryVipTimingAuto) end
 	end
-	Callbacks["Survivor / AutoParryVipHitbox"] = function(v)
-		FeatureState.AutoParryVipHitbox = (v == true)
-		if HanxAutoParry then HanxAutoParry.SetVipHitbox(FeatureState.AutoParryVipHitbox) end
+	HV.Callbacks["Survivor / AutoParryVipHitbox"] = function(v)
+		HV.FeatureState.AutoParryVipHitbox = (v == true)
+		if HanxAutoParry then HanxAutoParry.SetVipHitbox(HV.FeatureState.AutoParryVipHitbox) end
 	end
-	Callbacks["Survivor / AutoParryVipMode"] = function(v)
-		FeatureState.AutoParryVipMode = tostring(v or "Seimbang")
-		if HanxAutoParry then HanxAutoParry.SetVipMode(FeatureState.AutoParryVipMode) end
+	HV.Callbacks["Survivor / AutoParryVipMode"] = function(v)
+		HV.FeatureState.AutoParryVipMode = tostring(v or "Seimbang")
+		if HanxAutoParry then HanxAutoParry.SetVipMode(HV.FeatureState.AutoParryVipMode) end
 	end
-	Callbacks["Survivor / AutoRun"] = function(v)
-		FeatureState.AutoRun = (v == true)
-		if HanxAutoRun then HanxAutoRun.Set(FeatureState.AutoRun) end
+	HV.Callbacks["Survivor / AutoRun"] = function(v)
+		HV.FeatureState.AutoRun = (v == true)
+		if HanxAutoRun then HanxAutoRun.Set(HV.FeatureState.AutoRun) end
 	end
-	Callbacks["Survivor / AutoDodgeCrouch"] = function(v)
-		FeatureState.AutoDodgeCrouch = (v == true)
-		if HanxAutoDodge then HanxAutoDodge.SetCrouch(FeatureState.AutoDodgeCrouch) end
+	HV.Callbacks["Survivor / AutoDodgeCrouch"] = function(v)
+		HV.FeatureState.AutoDodgeCrouch = (v == true)
+		if HanxAutoDodge then HanxAutoDodge.SetCrouch(HV.FeatureState.AutoDodgeCrouch) end
 	end
-	Callbacks["Survivor / AutoDodgeSpear"] = function(v)
-		FeatureState.AutoDodgeSpear = (v == true)
-		if HanxAutoDodge then HanxAutoDodge.SetSpear(FeatureState.AutoDodgeSpear) end
+	HV.Callbacks["Survivor / AutoDodgeSpear"] = function(v)
+		HV.FeatureState.AutoDodgeSpear = (v == true)
+		if HanxAutoDodge then HanxAutoDodge.SetSpear(HV.FeatureState.AutoDodgeSpear) end
 	end
-	Callbacks["Survivor / AutoDodgeCrouchRange"] = function(v)
-		FeatureState.AutoDodgeCrouchRange = safeClamp(tonumber(v) or 40, 5, 120)
-		if HanxAutoDodge then HanxAutoDodge.SetCrouchRange(FeatureState.AutoDodgeCrouchRange) end
+	HV.Callbacks["Survivor / AutoDodgeCrouchRange"] = function(v)
+		HV.FeatureState.AutoDodgeCrouchRange = HV.safeClamp(tonumber(v) or 40, 5, 120)
+		if HanxAutoDodge then HanxAutoDodge.SetCrouchRange(HV.FeatureState.AutoDodgeCrouchRange) end
 	end
-	Callbacks["Survivor / AutoDodgeCrouchHold"] = function(v)
-		FeatureState.AutoDodgeCrouchHold = safeClamp(tonumber(v) or 1.2, 0.2, 4)
-		if HanxAutoDodge then HanxAutoDodge.SetCrouchHold(FeatureState.AutoDodgeCrouchHold) end
+	HV.Callbacks["Survivor / AutoDodgeCrouchHold"] = function(v)
+		HV.FeatureState.AutoDodgeCrouchHold = HV.safeClamp(tonumber(v) or 1.2, 0.2, 4)
+		if HanxAutoDodge then HanxAutoDodge.SetCrouchHold(HV.FeatureState.AutoDodgeCrouchHold) end
 	end
-	Callbacks["Survivor / AutoDodgeSpearStep"] = function(v)
-		FeatureState.AutoDodgeSpearStep = safeClamp(tonumber(v) or 8, 3, 20)
-		if HanxAutoDodge then HanxAutoDodge.SetSpearStep(FeatureState.AutoDodgeSpearStep) end
+	HV.Callbacks["Survivor / AutoDodgeSpearStep"] = function(v)
+		HV.FeatureState.AutoDodgeSpearStep = HV.safeClamp(tonumber(v) or 8, 3, 20)
+		if HanxAutoDodge then HanxAutoDodge.SetSpearStep(HV.FeatureState.AutoDodgeSpearStep) end
 	end
-	Callbacks["Survivor / AutoDodgeSpearHold"] = function(v)
-		FeatureState.AutoDodgeSpearHold = safeClamp(tonumber(v) or 1, 0.3, 3)
-		if HanxAutoDodge then HanxAutoDodge.SetSpearHold(FeatureState.AutoDodgeSpearHold) end
+	HV.Callbacks["Survivor / AutoDodgeSpearHold"] = function(v)
+		HV.FeatureState.AutoDodgeSpearHold = HV.safeClamp(tonumber(v) or 1, 0.3, 3)
+		if HanxAutoDodge then HanxAutoDodge.SetSpearHold(HV.FeatureState.AutoDodgeSpearHold) end
 	end
-	Callbacks["Survivor / AntiSlowVault"] = function(v)
-		FeatureState.AntiSlowVault = (v == true)
-		if HanxAntiSlowVault then HanxAntiSlowVault.Set(FeatureState.AntiSlowVault) end
+	HV.Callbacks["Survivor / AntiSlowVault"] = function(v)
+		HV.FeatureState.AntiSlowVault = (v == true)
+		if HanxAntiSlowVault then HanxAntiSlowVault.Set(HV.FeatureState.AntiSlowVault) end
 	end
-	Callbacks["Survivor / NoFallDamage"] = function(v)
-		FeatureState.NoFallDamage = (v == true)
-		if HanxNoFallDamage then HanxNoFallDamage.Set(FeatureState.NoFallDamage) end
+	HV.Callbacks["Survivor / NoFallDamage"] = function(v)
+		HV.FeatureState.NoFallDamage = (v == true)
+		if HanxNoFallDamage then HanxNoFallDamage.Set(HV.FeatureState.NoFallDamage) end
 	end
 	local function fpSyncPerks()
 		if not HanxFakePerks then return end
-		if FeatureState.FakePerksEnable then HanxFakePerks.Set(true) end
-		HanxFakePerks.SetPerk("QuickRecovery", FeatureState.FakePerkQuickRecovery == true)
-		HanxFakePerks.SetPerk("PerfectLanding", FeatureState.FakePerkPerfectLanding == true)
-		HanxFakePerks.SetPerk("AdrenalineRush", FeatureState.FakePerkAdrenalineRush == true)
-		if not FeatureState.FakePerksEnable then HanxFakePerks.Set(false) end
+		if HV.FeatureState.FakePerksEnable then HanxFakePerks.Set(true) end
+		HanxFakePerks.SetPerk("QuickRecovery", HV.FeatureState.FakePerkQuickRecovery == true)
+		HanxFakePerks.SetPerk("PerfectLanding", HV.FeatureState.FakePerkPerfectLanding == true)
+		HanxFakePerks.SetPerk("AdrenalineRush", HV.FeatureState.FakePerkAdrenalineRush == true)
+		if not HV.FeatureState.FakePerksEnable then HanxFakePerks.Set(false) end
 	end
 	local function fpSubToggle(field, perk, v)
-		FeatureState[field] = isOn(v)
-		if FeatureState[field] then
-			FeatureState.FakePerksEnable = true
+		HV.FeatureState[field] = isOn(v)
+		if HV.FeatureState[field] then
+			HV.FeatureState.FakePerksEnable = true
 			if HanxFakePerks then HanxFakePerks.Set(true) end
 		end
-		if HanxFakePerks then HanxFakePerks.SetPerk(perk, FeatureState[field]) end
+		if HanxFakePerks then HanxFakePerks.SetPerk(perk, HV.FeatureState[field]) end
 	end
-	Callbacks["Survivor / FakePerks"] = function(v)
-		FeatureState.FakePerksEnable = isOn(v)
-		if not FeatureState.FakePerksEnable then
-			FeatureState.FakePerkQuickRecovery = false
-			FeatureState.FakePerkPerfectLanding = false
-			FeatureState.FakePerkAdrenalineRush = false
+	HV.Callbacks["Survivor / FakePerks"] = function(v)
+		HV.FeatureState.FakePerksEnable = isOn(v)
+		if not HV.FeatureState.FakePerksEnable then
+			HV.FeatureState.FakePerkQuickRecovery = false
+			HV.FeatureState.FakePerkPerfectLanding = false
+			HV.FeatureState.FakePerkAdrenalineRush = false
 		end
 		fpSyncPerks()
 	end
-	Callbacks["Survivor / FP_Cooldown"] = function(v)
-		FeatureState.FakePerkCooldown = safeClamp(tonumber(v) or 10, 0, 60)
-		if HanxFakePerks then HanxFakePerks.SetCooldown(FeatureState.FakePerkCooldown) end
+	HV.Callbacks["Survivor / FP_Cooldown"] = function(v)
+		HV.FeatureState.FakePerkCooldown = HV.safeClamp(tonumber(v) or 10, 0, 60)
+		if HanxFakePerks then HanxFakePerks.SetCooldown(HV.FeatureState.FakePerkCooldown) end
 	end
-	Callbacks["Survivor / FP_QuickRecovery"] = function(v)
+	HV.Callbacks["Survivor / FP_QuickRecovery"] = function(v)
 		fpSubToggle("FakePerkQuickRecovery", "QuickRecovery", v)
 	end
-	Callbacks["Survivor / FP_PerfectLanding"] = function(v)
+	HV.Callbacks["Survivor / FP_PerfectLanding"] = function(v)
 		fpSubToggle("FakePerkPerfectLanding", "PerfectLanding", v)
 	end
-	Callbacks["Survivor / FP_AdrenalineRush"] = function(v)
+	HV.Callbacks["Survivor / FP_AdrenalineRush"] = function(v)
 		fpSubToggle("FakePerkAdrenalineRush", "AdrenalineRush", v)
 	end
 
 	-- [HANX PATCH] status debug: baca getgenv().HanxHubV4_TofStatus kapan saja
-	SharedEnv.HanxHubV4_TofStatus = SharedEnv.HanxHubV4_TofStatus or {}
-	local tofStatus = SharedEnv.HanxHubV4_TofStatus
+	HV.SharedEnv.HanxHubV4_TofStatus = HV.SharedEnv.HanxHubV4_TofStatus or {}
+	local tofStatus = HV.SharedEnv.HanxHubV4_TofStatus
 	local function setTofStatus(k, v)
 		tofStatus[k] = v
 	end
@@ -22460,13 +22461,13 @@ local function buildSurvivor()
 	-- [HANX PATCH] pencari nama toleran (beda huruf besar/kecil, beda versi modul)
 	local function fuzzyChild(parent, wanted, recursive)
 		if not parent then return nil end
-		local direct = safeFind(parent, wanted, recursive)
+		local direct = HV.safeFind(parent, wanted, recursive)
 		if direct then return direct end
-		local lw = string.lower(safeToString(wanted, ""))
+		local lw = string.lower(HV.safeToString(wanted, ""))
 		local ok, kids = pcall(function() return parent:GetChildren() end)
 		if ok then
 			for _, c in ipairs(kids) do
-				local n = string.lower(safeToString(c.Name, ""))
+				local n = string.lower(HV.safeToString(c.Name, ""))
 				if n == lw or string.find(n, lw, 1, true) then return c end
 			end
 		end
@@ -22474,7 +22475,7 @@ local function buildSurvivor()
 			local okD, descs = pcall(function() return parent:GetDescendants() end)
 			if okD then
 				for _, d in ipairs(descs) do
-					local n = string.lower(safeToString(d.Name, ""))
+					local n = string.lower(HV.safeToString(d.Name, ""))
 					if string.find(n, lw, 1, true) then return d end
 				end
 			end
@@ -22483,11 +22484,11 @@ local function buildSurvivor()
 	end
 
 	local function findTofFolder()
-		local mods = safeFind(ReplicatedStorageRef, "Modules", false) or fuzzyChild(ReplicatedStorageRef, "modules", false)
-		local items = mods and (safeFind(mods, "Items", false) or fuzzyChild(mods, "items", false))
+		local mods = HV.safeFind(ReplicatedStorageRef, "Modules", false) or fuzzyChild(ReplicatedStorageRef, "modules", false)
+		local items = mods and (HV.safeFind(mods, "Items", false) or fuzzyChild(mods, "items", false))
 		if not items then return nil end
-		return safeFind(items, "TwistOfFate", false)
-			or safeFind(items, "Twistoffate", false)
+		return HV.safeFind(items, "TwistOfFate", false)
+			or HV.safeFind(items, "Twistoffate", false)
 			or fuzzyChild(items, "twist", false)
 			or fuzzyChild(items, "fate", false)
 	end
@@ -22498,12 +22499,12 @@ local function buildSurvivor()
 		if found and found:IsA("ModuleScript") then return found end
 		local ok, descs = pcall(function() return ReplicatedStorageRef:GetDescendants() end)
 		if not ok then return nil end
-		local lk = string.lower(safeToString(keyword, ""))
+		local lk = string.lower(HV.safeToString(keyword, ""))
 		for _, d in ipairs(descs) do
 			if d:IsA("ModuleScript") then
-				local n = string.lower(safeToString(d.Name, ""))
+				local n = string.lower(HV.safeToString(d.Name, ""))
 				if string.find(n, lk, 1, true) then
-					local fn = string.lower(safeToString(d:GetFullName(), ""))
+					local fn = string.lower(HV.safeToString(d:GetFullName(), ""))
 					if string.find(fn, "twist", 1, true) or string.find(fn, "fate", 1, true) then
 						return d
 					end
@@ -22516,17 +22517,17 @@ local function buildSurvivor()
 	-- [HANX PATCH] daftar RemoteEvent TOF yang arahnya boleh diubah (nama apa pun)
 	local tofRemoteSet = setmetatable({}, { __mode = "k" })
 	local function refreshTofRemoteSet()
-		local remotes = safeFind(ReplicatedStorageRef, "Remotes", false) or fuzzyChild(ReplicatedStorageRef, "remotes", false)
+		local remotes = HV.safeFind(ReplicatedStorageRef, "Remotes", false) or fuzzyChild(ReplicatedStorageRef, "remotes", false)
 		if not remotes then return end
 		local roots = {}
-		local items = safeFind(remotes, "Items", false) or fuzzyChild(remotes, "items", false)
+		local items = HV.safeFind(remotes, "Items", false) or fuzzyChild(remotes, "items", false)
 		if items then table.insert(roots, items) end
 		local tof = findTofFolder()
 		if tof then table.insert(roots, tof) end
 		local function consider(inst)
 			if not inst or not inst:IsA("RemoteEvent") then return end
-			local n = string.lower(safeToString(inst.Name, ""))
-			local fn = string.lower(safeToString(inst:GetFullName(), ""))
+			local n = string.lower(HV.safeToString(inst.Name, ""))
+			local fn = string.lower(HV.safeToString(inst:GetFullName(), ""))
 			if string.find(n, "twist", 1, true) or string.find(n, "fate", 1, true)
 				or string.find(n, "emperor", 1, true) or string.find(n, "cast", 1, true)
 				or string.find(fn, "twist", 1, true) or string.find(fn, "fate", 1, true) then
@@ -22547,7 +22548,7 @@ local function buildSurvivor()
 
 	local function isTofRemote(inst)
 		if tofRemoteSet[inst] then return true end
-		local n = string.lower(safeToString(inst.Name, ""))
+		local n = string.lower(HV.safeToString(inst.Name, ""))
 		if string.find(n, "twist", 1, true) or string.find(n, "fate", 1, true)
 			or string.find(n, "emperor", 1, true) or string.find(n, "castray", 1, true) then
 			tofRemoteSet[inst] = true
@@ -22561,21 +22562,21 @@ local function buildSurvivor()
 	end
 
 	-- Paksa semua toggle default OFF saat awal (SEKALI SAJA, jangan reset tiap ganti tab)
-	if not SharedEnv.HanxHubV4_SurvivorDefaultsSet then
-		SharedEnv.HanxHubV4_SurvivorDefaultsSet = true
-		FeatureState.TofFreeEnable = false
-		FeatureState.TofFreeZigZag = false
-		FeatureState.TofFreeShowCircle = false
-		FeatureState.TofFreeShowLaser = false
+	if not HV.SharedEnv.HanxHubV4_SurvivorDefaultsSet then
+		HV.SharedEnv.HanxHubV4_SurvivorDefaultsSet = true
+		HV.FeatureState.TofFreeEnable = false
+		HV.FeatureState.TofFreeZigZag = false
+		HV.FeatureState.TofFreeShowCircle = false
+		HV.FeatureState.TofFreeShowLaser = false
 
-		FeatureState.TofVipEnable = false
-		FeatureState.TofVipCamLock = false
-		FeatureState.TofVipIgnoreFov = false
-		FeatureState.TofVipZigZag = false
-		FeatureState.TofVipLaser = false
-		FeatureState.TofVipLaserOnlyAim = false
-		FeatureState.TofVipTargetBox = false
-		FeatureState.TofVipHitText = false
+		HV.FeatureState.TofVipEnable = false
+		HV.FeatureState.TofVipCamLock = false
+		HV.FeatureState.TofVipIgnoreFov = false
+		HV.FeatureState.TofVipZigZag = false
+		HV.FeatureState.TofVipLaser = false
+		HV.FeatureState.TofVipLaserOnlyAim = false
+		HV.FeatureState.TofVipTargetBox = false
+		HV.FeatureState.TofVipHitText = false
 
 	end
 
@@ -22625,7 +22626,7 @@ local function buildSurvivor()
 		if selfQueryWatching then return end
 		selfQueryWatching = true
 		task.spawn(function()
-			while os.clock() < selfQueryUntil and not unloaded do task.wait(0.05) end
+			while os.clock() < selfQueryUntil and not HV.unloaded do task.wait(0.05) end
 			for part in pairs(selfQueryOff) do
 				pcall(function() if part and part.Parent then part.CanQuery = true end end)
 				selfQueryOff[part] = nil
@@ -22637,7 +22638,7 @@ local function buildSurvivor()
 	-- Jika garis tembak dari moncong melewati badan sendiri, geser titik asal ke luar badan.
 	-- [HANX PATCH] SELALU AKTIF. Ini yang mencegah peluru kena diri sendiri saat nembak
 	-- ke samping/belakang: titik lahir peluru digeser sampai lewat seluruh bagian badan.
-	SharedEnv.HanxHubV4_SelfClear = function(origin, dir, targetPos)
+	HV.SharedEnv.HanxHubV4_SelfClear = function(origin, dir, targetPos)
 		local ch = LP.Character
 		if not ch or typeof(origin) ~= "Vector3" or typeof(dir) ~= "Vector3" then return origin end
 		if dir.Magnitude < 0.01 then return origin end
@@ -22675,31 +22676,31 @@ local function buildSurvivor()
 	local zzAt = 0
 
 	local function isFreeActive()
-		return (not unloaded) and isTokenValid() and isOn(FeatureState.TofFreeEnable)
+		return (not HV.unloaded) and HV.isTokenValid() and isOn(HV.FeatureState.TofFreeEnable)
 	end
 
 	local function isVipActive()
-		return (not unloaded) and isTokenValid() and isOn(FeatureState.TofVipEnable) and isVipUnlocked()
+		return (not HV.unloaded) and HV.isTokenValid() and isOn(HV.FeatureState.TofVipEnable) and HV.isVipUnlocked()
 	end
 
 	local function getVipRange()
-		return safeClamp(tonumber(FeatureState.TofVipRange) or 450, 50, 2000)
+		return HV.safeClamp(tonumber(HV.FeatureState.TofVipRange) or 450, 50, 2000)
 	end
 
 	local function getVipFov()
-		return safeClamp(tonumber(FeatureState.TofVipFov) or 180, 15, 180)
+		return HV.safeClamp(tonumber(HV.FeatureState.TofVipFov) or 180, 15, 180)
 	end
 
 	local function getFreeFov()
-		return safeClamp(tonumber(FeatureState.TofFreeFov) or 90, 15, 180)
+		return HV.safeClamp(tonumber(HV.FeatureState.TofFreeFov) or 90, 15, 180)
 	end
 
 	local function getLaserMaxLen()
-		return safeClamp(tonumber(FeatureState.TofVipLaserLen) or 550, 50, 1200)
+		return HV.safeClamp(tonumber(HV.FeatureState.TofVipLaserLen) or 550, 50, 1200)
 	end
 
 	local function getLaserThick()
-		return safeClamp((tonumber(FeatureState.TofVipLaserThick) or 16) / 100, 0.05, 0.6)
+		return HV.safeClamp((tonumber(HV.FeatureState.TofVipLaserThick) or 16) / 100, 0.05, 0.6)
 	end
 
 	local function getTOFTool(ch)
@@ -22708,7 +22709,7 @@ local function buildSurvivor()
 			if direct then return direct end
 			for _, d in ipairs(ch:GetChildren()) do
 				if d:IsA("Tool") then
-					local n = string.lower(safeToString(d.Name, ""))
+					local n = string.lower(HV.safeToString(d.Name, ""))
 					if string.find(n, "twist", 1, true) or string.find(n, "fate", 1, true) or string.find(n, "emperor", 1, true) then
 						return d
 					end
@@ -22719,7 +22720,7 @@ local function buildSurvivor()
 		if bp then
 			for _, d in ipairs(bp:GetChildren()) do
 				if d:IsA("Tool") then
-					local n = string.lower(safeToString(d.Name, ""))
+					local n = string.lower(HV.safeToString(d.Name, ""))
 					if string.find(n, "twist", 1, true) or string.find(n, "fate", 1, true) or string.find(n, "emperor", 1, true) then
 						return d
 					end
@@ -22734,14 +22735,14 @@ local function buildSurvivor()
 			if ch:FindFirstChild("Twist of Fate", true) then return true end
 			for _, d in ipairs(ch:GetChildren()) do
 				if d:IsA("Tool") then
-					local n = string.lower(safeToString(d.Name, ""))
+					local n = string.lower(HV.safeToString(d.Name, ""))
 					if string.find(n, "twist", 1, true) or string.find(n, "fate", 1, true) or string.find(n, "emperor", 1, true) then
 						return true
 					end
 				end
 			end
 		end
-		local eq = string.lower(safeToString(LP:GetAttribute("EquippedItem"), ""))
+		local eq = string.lower(HV.safeToString(LP:GetAttribute("EquippedItem"), ""))
 		if string.find(eq, "twist", 1, true) or string.find(eq, "fate", 1, true) then
 			return true
 		end
@@ -22803,7 +22804,7 @@ local function buildSurvivor()
 		local hum = char:FindFirstChildOfClass("Humanoid")
 		if hum and hum.Health <= 0 then return false end
 
-		local function txt(v) return string.lower(safeToString(v, "")) end
+		local function txt(v) return string.lower(HV.safeToString(v, "")) end
 		local function hasWord(t, w) return string.find(t, w, 1, true) ~= nil end
 		local function isKillerText(t)
 			return hasWord(t, "killer") or hasWord(t, "monster") or hasWord(t, "enemy") or hasWord(t, "zombie")
@@ -22904,13 +22905,13 @@ local function buildSurvivor()
 
 	-- Radius lingkaran FOV di layar (piksel). Dipakai untuk MENGGAMBAR dan untuk MENGUNCI,
 	-- supaya killer yang terlihat di dalam lingkaran pasti ikut terkunci.
-	SharedEnv.HanxHubV4_FovRadius = function(cam, fovDeg)
+	HV.SharedEnv.HanxHubV4_FovRadius = function(cam, fovDeg)
 		if not cam then return 0 end
-		local halfFov = math.rad(safeClamp(fovDeg * 0.5, 1, 85))
-		local halfV = math.rad(safeClamp(cam.FieldOfView * 0.5, 5, 60))
+		local halfFov = math.rad(HV.safeClamp(fovDeg * 0.5, 1, 85))
+		local halfV = math.rad(HV.safeClamp(cam.FieldOfView * 0.5, 5, 60))
 		local r = (cam.ViewportSize.Y * 0.5) * math.tan(halfFov) / math.tan(halfV)
 		local cap = math.max(16, math.min(cam.ViewportSize.X, cam.ViewportSize.Y) * 0.48)
-		return safeClamp(r, 12, cap)
+		return HV.safeClamp(r, 12, cap)
 	end
 
 	-- [HANX FIX] Cek FOV pakai lingkaran layar, bukan sudut kerucut kamera.
@@ -22920,7 +22921,7 @@ local function buildSurvivor()
 		if not cam or typeof(pos) ~= "Vector3" then return false end
 		local sp, onScreen = cam:WorldToViewportPoint(pos)
 		if not onScreen or sp.Z <= 0 then return false end
-		local r = SharedEnv.HanxHubV4_FovRadius(cam, fovDeg)
+		local r = HV.SharedEnv.HanxHubV4_FovRadius(cam, fovDeg)
 		if r <= 0 then return false end
 		local d = (Vector2.new(sp.X, sp.Y) - cam.ViewportSize * 0.5).Magnitude
 		return d <= r
@@ -23029,7 +23030,7 @@ local function buildSurvivor()
 	end
 
 	local function showHitTag(kc, hitPos)
-		if not (isVipActive() and isOn(FeatureState.TofVipHitText)) or not kc or not kc.Parent then return end
+		if not (isVipActive() and isOn(HV.FeatureState.TofVipHitText)) or not kc or not kc.Parent then return end
 		pcall(function()
 			local adornee = kc:FindFirstChild("Head") or kc:FindFirstChild("HumanoidRootPart") or kc:FindFirstChildWhichIsA("BasePart", true)
 			if not adornee then return end
@@ -23041,7 +23042,7 @@ local function buildSurvivor()
 				bb.Size = UDim2.fromOffset(110, 32)
 				bb.StudsOffset = Vector3.new(0, 3.2, 0)
 				bb.AlwaysOnTop = true
-				bb.MaxDistance = safeClamp(getVipRange() + 80, 150, 1200)
+				bb.MaxDistance = HV.safeClamp(getVipRange() + 80, 150, 1200)
 				bb.Adornee = adornee
 
 				local lbl = Instance.new("TextLabel")
@@ -23055,7 +23056,7 @@ local function buildSurvivor()
 				lbl.TextStrokeColor3 = Color3.fromRGB(20, 8, 35)
 				lbl.Parent = bb
 
-				local parent = GUIParent or LP:FindFirstChildOfClass("PlayerGui") or CoreGui
+				local parent = HV.GUIParent or LP:FindFirstChildOfClass("PlayerGui") or HV.CoreGui
 				if not parent then bb:Destroy(); return end
 				local okParent = pcall(function() bb.Parent = parent end)
 				if not okParent then
@@ -23084,8 +23085,8 @@ local function buildSurvivor()
 			task.spawn(function()
 				local t0 = os.clock()
 				while os.clock() - t0 < 0.7 do
-					if unloaded or not isTokenValid() or entry.seq ~= seq or not entry.gui or not entry.gui.Parent then return end
-					local a = safeClamp((os.clock() - t0) / 0.7, 0, 1)
+					if HV.unloaded or not HV.isTokenValid() or entry.seq ~= seq or not entry.gui or not entry.gui.Parent then return end
+					local a = HV.safeClamp((os.clock() - t0) / 0.7, 0, 1)
 					entry.gui.StudsOffset = Vector3.new(0, 3.2 + a * 1.3, 0)
 					entry.label.TextTransparency = a * 0.85
 					entry.label.TextStrokeTransparency = 0.15 + a * 0.7
@@ -23110,7 +23111,7 @@ local function buildSurvivor()
 	local boxGui, boxFrame, boxCorners
 	local function ensureBoxGui()
 		if boxGui and boxGui.Parent then return true end
-		local parent = GUIParent or LP:FindFirstChildOfClass("PlayerGui") or CoreGui
+		local parent = HV.GUIParent or LP:FindFirstChildOfClass("PlayerGui") or HV.CoreGui
 		if not parent then return false end
 
 		local sg = Instance.new("ScreenGui")
@@ -23134,7 +23135,7 @@ local function buildSurvivor()
 		local function mk(name)
 			local f = Instance.new("Frame")
 			f.Name = name
-			f.BackgroundColor3 = WHITE
+			f.BackgroundColor3 = HV.WHITE
 			f.BorderSizePixel = 0
 			f.Parent = sg
 			return f
@@ -23158,7 +23159,7 @@ local function buildSurvivor()
 	end
 
 	local function renderTargetBox(kc)
-		if not (isVipActive() and isOn(FeatureState.TofVipTargetBox)) or not kc or not kc.Parent then
+		if not (isVipActive() and isOn(HV.FeatureState.TofVipTargetBox)) or not kc or not kc.Parent then
 			hideBoxGui()
 			return
 		end
@@ -23200,14 +23201,14 @@ local function buildSurvivor()
 		end
 
 		local vp = cam.ViewportSize
-		minX = safeClamp(minX, 2, math.max(3, vp.X - 2))
-		minY = safeClamp(minY, 2, math.max(3, vp.Y - 2))
-		maxX = safeClamp(maxX, 2, math.max(3, vp.X - 2))
-		maxY = safeClamp(maxY, 2, math.max(3, vp.Y - 2))
+		minX = HV.safeClamp(minX, 2, math.max(3, vp.X - 2))
+		minY = HV.safeClamp(minY, 2, math.max(3, vp.Y - 2))
+		maxX = HV.safeClamp(maxX, 2, math.max(3, vp.X - 2))
+		maxY = HV.safeClamp(maxY, 2, math.max(3, vp.Y - 2))
 
-		local w = safeClamp(maxX - minX, 14, math.max(14, vp.X * 0.85))
-		local h = safeClamp(maxY - minY, 18, math.max(18, vp.Y * 0.92))
-		local arm = safeClamp(math.min(w, h) * 0.24, 8, 22)
+		local w = HV.safeClamp(maxX - minX, 14, math.max(14, vp.X * 0.85))
+		local h = HV.safeClamp(maxY - minY, 18, math.max(18, vp.Y * 0.92))
+		local arm = HV.safeClamp(math.min(w, h) * 0.24, 8, 22)
 		local t = 2
 
 		boxGui.Enabled = true
@@ -23228,7 +23229,7 @@ local function buildSurvivor()
 	local fovGui, fovCircle
 	local function ensureFovGui()
 		if fovGui and fovGui.Parent then return true end
-		local parent = GUIParent or LP:FindFirstChildOfClass("PlayerGui") or CoreGui
+		local parent = HV.GUIParent or LP:FindFirstChildOfClass("PlayerGui") or HV.CoreGui
 		if not parent then return false end
 
 		local sg = Instance.new("ScreenGui")
@@ -23250,7 +23251,7 @@ local function buildSurvivor()
 		c.Parent = f
 
 		local s = Instance.new("UIStroke")
-		s.Color = WHITE
+		s.Color = HV.WHITE
 		s.Thickness = 1.5
 		s.Transparency = 0.2
 		s.Parent = f
@@ -23266,16 +23267,16 @@ local function buildSurvivor()
 	end
 
 	local function renderFreeFov()
-		if not (isFreeActive() and not isVipActive() and isOn(FeatureState.TofFreeShowCircle)) then
+		if not (isFreeActive() and not isVipActive() and isOn(HV.FeatureState.TofFreeShowCircle)) then
 			hideFovGui()
 			return
 		end
 		local cam = workspace.CurrentCamera
 		if not cam or not ensureFovGui() then return end
 
-		local r = SharedEnv.HanxHubV4_FovRadius(cam, getFreeFov())
+		local r = HV.SharedEnv.HanxHubV4_FovRadius(cam, getFreeFov())
 		local cap = math.max(16, math.min(cam.ViewportSize.X, cam.ViewportSize.Y) * 0.48)
-		local diam = safeClamp(r * 2, 24, cap * 2)
+		local diam = HV.safeClamp(r * 2, 24, cap * 2)
 
 		fovGui.Enabled = true
 		fovCircle.Size = UDim2.fromOffset(diam, diam)
@@ -23313,7 +23314,7 @@ local function buildSurvivor()
 			toPos = fromPos + (delta.Unit * safeMax)
 			dist = safeMax
 		end
-		local safeThick = safeClamp(tonumber(thick) or 0.16, 0.05, 0.65)
+		local safeThick = HV.safeClamp(tonumber(thick) or 0.16, 0.05, 0.65)
 
 		pcall(function()
 			laserPart.Size = Vector3.new(safeThick, safeThick, dist)
@@ -23390,11 +23391,11 @@ local function buildSurvivor()
 	end
 
 	local lastTrackSample = 0
-	trackConn(RunService.Heartbeat:Connect(function()
-		if unloaded then return end
+	HV.trackConn(RunService.Heartbeat:Connect(function()
+		if HV.unloaded then return end
 		if not (isVipActive() or isFreeActive()) then return end
 		local now = os.clock()
-		if (now - lastTrackSample) < (FeatureState.SlowMode and 0.09 or 0.03) then return end
+		if (now - lastTrackSample) < (HV.FeatureState.SlowMode and 0.09 or 0.03) then return end
 		lastTrackSample = now
 		for _, p in ipairs(Players:GetPlayers()) do
 			local pc = p ~= LP and p.Character
@@ -23406,7 +23407,7 @@ local function buildSurvivor()
 	
 	-- ====== Pengaturan prediksi ======
 	local function getBulletSpeed()
-		return safeClamp(tonumber(FeatureState.TofVipBulletSpeed) or 800, 200, 3000)
+		return HV.safeClamp(tonumber(HV.FeatureState.TofVipBulletSpeed) or 800, 200, 3000)
 	end
 	
 	local pingCache, pingAt = 0, 0
@@ -23420,7 +23421,7 @@ local function buildSurvivor()
 			end)
 			pingCache = math.clamp((tonumber(ms) or 0) / 1000, 0, 0.6)
 		end
-		local comp = safeClamp(tonumber(FeatureState.TofVipPingComp) or 60, 0, 200) / 100
+		local comp = HV.safeClamp(tonumber(HV.FeatureState.TofVipPingComp) or 60, 0, 200) / 100
 		return pingCache * comp
 	end
 	
@@ -23446,7 +23447,7 @@ local function buildSurvivor()
 	-- [HANX FIX] ANTI MISS SAAT JALAN: moncong peluru ikut bergerak bersama pemain.
 	-- Server memakai posisi moncong saat paket sampai (terlambat sebesar ping),
 	-- jadi titik asal digeser searah gerak pemain selama ping itu.
-	SharedEnv.HanxHubV4_MoveComp = function(origin, ch)
+	HV.SharedEnv.HanxHubV4_MoveComp = function(origin, ch)
 		if typeof(origin) ~= "Vector3" then return origin end
 		local c = ch or LP.Character
 		local hrp = c and c:FindFirstChild("HumanoidRootPart")
@@ -23463,7 +23464,7 @@ local function buildSurvivor()
 	local function computeFreeAim(ch)
 		local origin = getOriginPos(ch)
 		if typeof(origin) ~= "Vector3" then return nil, nil, nil, origin end
-		origin = SharedEnv.HanxHubV4_MoveComp(origin, ch)
+		origin = HV.SharedEnv.HanxHubV4_MoveComp(origin, ch)
 	
 		local kc, anchorPos, dist = nil, nil, nil
 		local sp, spos = stickyAnchor(freeStickyTarget, true, getFreeFov(), origin)
@@ -23495,7 +23496,7 @@ local function buildSurvivor()
 			vel = fast
 			leadF = 0.6
 		end
-		if isOn(FeatureState.TofFreeZigZag) then leadF = leadF * 0.85 end
+		if isOn(HV.FeatureState.TofFreeZigZag) then leadF = leadF * 0.85 end
 		-- [HANX] Sama seperti VIP: jarak dekat bidik langsung, tanpa lead.
 		local aimPos
 		if dist and dist < 35 then
@@ -23511,10 +23512,10 @@ local function buildSurvivor()
 				zzSign = -zzSign
 			end
 			local side = Vector3.new(-vel.Unit.Z, 0, vel.Unit.X)
-			aimPos = aimPos + side * (safeClamp(dist * 0.012, 0.15, 1.4) * zzSign)
+			aimPos = aimPos + side * (HV.safeClamp(dist * 0.012, 0.15, 1.4) * zzSign)
 		end
 	
-		aimPos = Vector3.new(aimPos.X, safeClamp(aimPos.Y, anchorPos.Y - 0.6, anchorPos.Y + 1.0), aimPos.Z)
+		aimPos = Vector3.new(aimPos.X, HV.safeClamp(aimPos.Y, anchorPos.Y - 0.6, anchorPos.Y + 1.0), aimPos.Z)
 		freeSmoothOffset = (aimPos - anchorPos) -- [FREE FIX] tanpa smoothing, bidikan tidak tertinggal
 		aimPos = anchorPos + freeSmoothOffset
 	
@@ -23554,7 +23555,7 @@ local function buildSurvivor()
 
 		-- Naikkan titik asal sedikit agar ray tidak nembus torso sendiri saat pitch ekstrem
 		origin = origin + Vector3.new(0, 0.35, 0)
-		origin = SharedEnv.HanxHubV4_MoveComp(origin, ch)
+		origin = HV.SharedEnv.HanxHubV4_MoveComp(origin, ch)
 
 		local ignoreFov = true -- VIP selalu 360°
 		local kc, anchorPos, dist = nil, nil, nil
@@ -23583,9 +23584,9 @@ local function buildSurvivor()
 		end
 
 		vipStickyTarget = kc
-		setTofStatus("target", safeToString(kc.Name, "?"))
+		setTofStatus("target", HV.safeToString(kc.Name, "?"))
 		local vel = getSmoothedVel(kc)
-		local leadScale = safeClamp((tonumber(FeatureState.TofVipLeadScale) or 100) / 100, 0.3, 3.0)
+		local leadScale = HV.safeClamp((tonumber(HV.FeatureState.TofVipLeadScale) or 100) / 100, 0.3, 3.0)
 
 		-- [HANX FIX] ANTI ZIGZAG selalu aktif: killer yang banting arah / berhenti
 		-- mendadak langsung pakai kecepatan reaktif (jendela 0.10 s), bukan rata-rata lama.
@@ -23596,7 +23597,7 @@ local function buildSurvivor()
 			vel = fast
 			leadScale = leadScale * 0.6
 		end
-		if isOn(FeatureState.TofVipZigZag) then leadScale = leadScale * 0.85 end
+		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.85 end
 
 		-- [HANX] Jarak dekat: bidik langsung ke target. Lead bikin peluru lewat di jarak dekat.
 		local lockedPos
@@ -23609,13 +23610,13 @@ local function buildSurvivor()
 		-- Bidik pusat tubuh (bukan pure head-only), biarkan Y mengikuti target + lead (boleh beda jauh saat target loncat)
 		lockedPos = Vector3.new(
 			lockedPos.X,
-			safeClamp(lockedPos.Y, anchorPos.Y - 1.2, anchorPos.Y + 2.2),
+			HV.safeClamp(lockedPos.Y, anchorPos.Y - 1.2, anchorPos.Y + 2.2),
 			lockedPos.Z
 		)
 
 		-- [HANX PATCH] ANTI MISS JARAK JAUH: peluru game jatuh karena gravitasi.
 		-- Bidik sedikit di atas target sesuai waktu terbang peluru.
-		local dropPct = safeClamp(tonumber(FeatureState.TofVipDropComp) or 100, 0, 200) / 100
+		local dropPct = HV.safeClamp(tonumber(HV.FeatureState.TofVipDropComp) or 100, 0, 200) / 100
 		if dropPct > 0 then
 			local travel = math.max(0, (lockedPos - origin).Magnitude / getBulletSpeed())
 			lockedPos = lockedPos + Vector3.new(0, 0.5 * 196.2 * travel * travel * dropPct, 0)
@@ -23667,7 +23668,7 @@ local function buildSurvivor()
 	local tuningHooked = false
 	local function applyTuningBypass(tuning)
 		if type(tuning) ~= "table" or type(tuning.STEPS) ~= "table" then return false end
-		if not SharedEnv.HanxHubV4_TofStepsBackup then
+		if not HV.SharedEnv.HanxHubV4_TofStepsBackup then
 			local bak = {}
 			for i, step in ipairs(tuning.STEPS) do
 				bak[i] = {
@@ -23675,11 +23676,11 @@ local function buildSurvivor()
 					jam = step.jam, empty = step.empty,
 				}
 			end
-			SharedEnv.HanxHubV4_TofStepsBackup = bak
-			SharedEnv.HanxHubV4_TofJamLockBackup = tuning.JAM_LOCK
-			SharedEnv.HanxHubV4_TofStepsCount = #tuning.STEPS
+			HV.SharedEnv.HanxHubV4_TofStepsBackup = bak
+			HV.SharedEnv.HanxHubV4_TofJamLockBackup = tuning.JAM_LOCK
+			HV.SharedEnv.HanxHubV4_TofStepsCount = #tuning.STEPS
 		end
-		local bak = SharedEnv.HanxHubV4_TofStepsBackup
+		local bak = HV.SharedEnv.HanxHubV4_TofStepsBackup
 		local want = false -- [HANX PATCH] skip charge dimatikan: penyebab tembakan ditolak server
 		if want then
 			for i, step in ipairs(tuning.STEPS) do
@@ -23700,8 +23701,8 @@ local function buildSurvivor()
 					step.empty = bak[i].empty
 				end
 			end
-			if SharedEnv.HanxHubV4_TofJamLockBackup ~= nil then
-				tuning.JAM_LOCK = SharedEnv.HanxHubV4_TofJamLockBackup
+			if HV.SharedEnv.HanxHubV4_TofJamLockBackup ~= nil then
+				tuning.JAM_LOCK = HV.SharedEnv.HanxHubV4_TofJamLockBackup
 			end
 		end
 		return true
@@ -23715,7 +23716,7 @@ local function buildSurvivor()
 			if not ok or not applyTuningBypass(tuning) then return end
 			tuningHooked = true
 			setTofStatus("tuning", tuningMod:GetFullName())
-			Callbacks["TOF / VipAntiJam_Tuning"] = function() pcall(applyTuningBypass, tuning) end
+			HV.Callbacks["TOF / VipAntiJam_Tuning"] = function() pcall(applyTuningBypass, tuning) end
 		end)
 	end
 
@@ -23772,7 +23773,7 @@ local function buildSurvivor()
 				end
 
 				e.aimDirection = function(character, camCF)
-					if unloaded or not isTokenValid() then
+					if HV.unloaded or not HV.isTokenValid() then
 						return oldFn(character, camCF)
 					end
 
@@ -23809,7 +23810,7 @@ local function buildSurvivor()
 				end
 
 				tofEffects, origAimDir = e, oldFn
-				setTofStatus("aimHook", "hooked: " .. safeToString(fxMod:GetFullName(), "?"))
+				setTofStatus("aimHook", "hooked: " .. HV.safeToString(fxMod:GetFullName(), "?"))
 			end)
 			installingHook = false
 		end)
@@ -23856,8 +23857,8 @@ local function buildSurvivor()
 
 	-- Hook RemoteEvent tembakan VIP agar arah peluru juga diarahkan 360° ke killer
 	local lastTofRefresh = 0
-	trackConn(RunService.Heartbeat:Connect(function()
-		if unloaded then return end
+	HV.trackConn(RunService.Heartbeat:Connect(function()
+		if HV.unloaded then return end
 		if os.clock() - lastTofRefresh > 45 then
 			lastTofRefresh = os.clock()
 			pcall(refreshTofRemoteSet)
@@ -23870,7 +23871,7 @@ local function buildSurvivor()
 
 	local remoteHooked = false
 	local function installVipRemoteHook()
-		if remoteHooked or SharedEnv.HanxHubV4_TofVipRemoteHook then
+		if remoteHooked or HV.SharedEnv.HanxHubV4_TofVipRemoteHook then
 			remoteHooked = true
 			return
 		end
@@ -23888,17 +23889,17 @@ local function buildSurvivor()
 		-- [ARCEUS FIX] badan hook dipakai untuk dua jalur pemasangan di bawah.
 		local function ncHook(self, ...)
 				-- Jalur cepat: saat hook tidak aktif / VIP mati, langsung teruskan tanpa pcall.
-				if not hookActive or busy or unloaded or not isVipActive() then
+				if not hookActive or busy or HV.unloaded or not isVipActive() then
 					return callOld(self, getnamecallmethod(), ...)
 				end
 				local mOk, method = pcall(getnamecallmethod) -- [FIX] ditangkap paling awal
-				if not isTokenValid() then
+				if not HV.isTokenValid() then
 					return callOld(self, method, ...)
 				end
 
 				if mOk and (method == "FireServer" or method == "InvokeServer") and typeof(self) == "Instance" and self:IsA("RemoteEvent") then
-					local rn = string.lower(safeToString(self.Name, ""))
-					local fn = string.lower(safeToString(self:GetFullName(), ""))
+					local rn = string.lower(HV.safeToString(self.Name, ""))
+					local fn = string.lower(HV.safeToString(self:GetFullName(), ""))
 					-- [VIP FIX] remote reload jangan pernah ikut diubah arahnya
 					if string.find(rn, "reload", 1, true) or string.find(fn, "reload", 1, true) then
 						return callOld(self, method, ...)
@@ -23917,7 +23918,7 @@ local function buildSurvivor()
 							local origArgs = table.pack(...)
 							local safeOrigin, shotDir = aimOrigin, dir.Unit
 							pcall(function()
-								safeOrigin = SharedEnv.HanxHubV4_SelfClear(aimOrigin, dir.Unit, aimPos)
+								safeOrigin = HV.SharedEnv.HanxHubV4_SelfClear(aimOrigin, dir.Unit, aimPos)
 								if safeOrigin ~= aimOrigin then
 									local d2 = aimPos - safeOrigin
 									-- arah hanya diganti kalau masih menuju target (tidak berbalik)
@@ -23957,7 +23958,7 @@ local function buildSurvivor()
 								end
 							end
 							end)
-							if SharedEnv and SharedEnv.HANX_TOF_DEBUG then
+							if HV.SharedEnv and HV.SharedEnv.HANX_TOF_DEBUG then
 								pcall(function()
 									print("[HANX TOF] remote:", self:GetFullName())
 									print("[HANX TOF] muzzle:", dbgFmt(aimOrigin), "aimPos:", dbgFmt(aimPos), "dir:", dbgFmt(dir))
@@ -23988,7 +23989,7 @@ local function buildSurvivor()
 
 		local function markHooked()
 			remoteHooked = true
-			SharedEnv.HanxHubV4_TofVipRemoteHook = true
+			HV.SharedEnv.HanxHubV4_TofVipRemoteHook = true
 		end
 
 		local ok = pcall(function()
@@ -24049,7 +24050,7 @@ local function buildSurvivor()
 		end
 		if restored then
 			remoteHooked = false
-			SharedEnv.HanxHubV4_TofVipRemoteHook = nil
+			HV.SharedEnv.HanxHubV4_TofVipRemoteHook = nil
 			callOld = nil
 		else
 			-- Executor menolak melepas hook: jangan coba lagi tiap tick, biarkan jalur cepat yang murah.
@@ -24075,7 +24076,7 @@ local function buildSurvivor()
 	-- Dipasang setelah GUI tampil supaya execute di HP tidak terasa lama.
 	task.spawn(function()
 		task.wait(1.5)
-		if unloaded then return end
+		if HV.unloaded then return end
 		pcall(installTofHook)
 		-- [FIX LAG BESAR] installVipRemoteHook tidak dipanggil di sini; dipasang saat TOF VIP dinyalakan.
 		pcall(wrapTofFireRemote)
@@ -24085,12 +24086,12 @@ local function buildSurvivor()
 
 	local tofVisAt = 0
 	local tofVisHidden = false
-	trackConn(RunService.RenderStepped:Connect(function()
-		if unloaded or not isTokenValid() then return end
+	HV.trackConn(RunService.RenderStepped:Connect(function()
+		if HV.unloaded or not HV.isTokenValid() then return end
 		-- [FIX LAG2] Gambar kotak target/laser TOF cukup 30 fps (20 fps saat SlowMode).
 		-- Arah bidikan tetap dihitung ulang saat menembak lewat hook remote.
 		local nowTof = os.clock()
-		if (nowTof - tofVisAt) < (FeatureState.SlowMode and 0.08 or 0.033) then return end
+		if (nowTof - tofVisAt) < (HV.FeatureState.SlowMode and 0.08 or 0.033) then return end
 		tofVisAt = nowTof
 
 		local vipOn = isVipActive()
@@ -24131,7 +24132,7 @@ local function buildSurvivor()
 			local dir, aimPos, kc, origin = computeVipAim(ch)
 			if dir and typeof(origin) == "Vector3" then
 				-- [HANX PATCH] CAMERA LOCK OPSIONAL (default OFF, halus, hanya sekitar tembakan).
-				if isOn(FeatureState.TofVipCamLock) and cam and typeof(aimPos) == "Vector3"
+				if isOn(HV.FeatureState.TofVipCamLock) and cam and typeof(aimPos) == "Vector3"
 					and (os.clock() - lastShotAt) < 0.6 then
 					pcall(function()
 						local cp = cam.CFrame.Position
@@ -24144,13 +24145,13 @@ local function buildSurvivor()
 				renderTargetBox(kc)
 				local aiming = false
 				pcall(function()
-					aiming = UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-						or UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-						or UserInputService:IsKeyDown(Enum.KeyCode.F)
+					aiming = HV.UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
+						or HV.UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+						or HV.UserInputService:IsKeyDown(Enum.KeyCode.F)
 				end)
 				local wantLaser = hasTof
-					and isOn(FeatureState.TofVipLaser)
-					and ((not isOn(FeatureState.TofVipLaserOnlyAim)) or aiming)
+					and isOn(HV.FeatureState.TofVipLaser)
+					and ((not isOn(HV.FeatureState.TofVipLaserOnlyAim)) or aiming)
 				if wantLaser then
 					renderLaser(origin, aimPos or (origin + dir * getLaserMaxLen()), getLaserThick(), getLaserMaxLen())
 				else
@@ -24167,7 +24168,7 @@ local function buildSurvivor()
 		hideBoxGui()
 		renderFreeFov()
 
-		if not hasTof or not isOn(FeatureState.TofFreeShowLaser) then
+		if not hasTof or not isOn(HV.FeatureState.TofFreeShowLaser) then
 			hideLaser()
 			return
 		end
@@ -24183,21 +24184,21 @@ local function buildSurvivor()
 		end
 	end))
 
-	table.insert(TOFDowngradeHooks, function()
-		FeatureState.TofVipEnable = false
+	table.insert(HV.TOFDowngradeHooks, function()
+		HV.FeatureState.TofVipEnable = false
 		hideBoxGui()
 		hideLaser()
 	end)
 
-	table.insert(TOFCleanupHooks, function()
-		FeatureState.TofFreeEnable = false
-		FeatureState.TofVipEnable = false
+	table.insert(HV.TOFCleanupHooks, function()
+		HV.FeatureState.TofFreeEnable = false
+		HV.FeatureState.TofVipEnable = false
 		destroyVisuals()
 	end)
 
 	-- Callbacks TOF
-	Callbacks["TOF / FreeEnable"] = function(v)
-		FeatureState.TofFreeEnable = isOn(v)
+	HV.Callbacks["TOF / FreeEnable"] = function(v)
+		HV.FeatureState.TofFreeEnable = isOn(v)
 		if isOn(v) then
 			installTofHook()
 			pcall(wrapTofFireRemote)
@@ -24205,25 +24206,25 @@ local function buildSurvivor()
 		end
 		if not isFreeActive() and not isVipActive() then cleanupVisuals() end
 	end
-	Callbacks["TOF / FreeFOV"] = function(v)
-		FeatureState.TofFreeFov = safeClamp(tonumber(v) or 90, 15, 180)
+	HV.Callbacks["TOF / FreeFOV"] = function(v)
+		HV.FeatureState.TofFreeFov = HV.safeClamp(tonumber(v) or 90, 15, 180)
 	end
-	Callbacks["TOF / FreeZigZag"] = function(v)
-		FeatureState.TofFreeZigZag = isOn(v)
+	HV.Callbacks["TOF / FreeZigZag"] = function(v)
+		HV.FeatureState.TofFreeZigZag = isOn(v)
 	end
-	Callbacks["TOF / FreeShowCircle"] = function(v)
-		FeatureState.TofFreeShowCircle = isOn(v)
+	HV.Callbacks["TOF / FreeShowCircle"] = function(v)
+		HV.FeatureState.TofFreeShowCircle = isOn(v)
 	end
-	Callbacks["TOF / FreeShowLaser"] = function(v)
-		FeatureState.TofFreeShowLaser = isOn(v)
+	HV.Callbacks["TOF / FreeShowLaser"] = function(v)
+		HV.FeatureState.TofFreeShowLaser = isOn(v)
 	end
 
-	Callbacks["TOF / VipEnable"] = function(v)
-		if not isVipUnlocked() then
-			FeatureState.TofVipEnable = false
+	HV.Callbacks["TOF / VipEnable"] = function(v)
+		if not HV.isVipUnlocked() then
+			HV.FeatureState.TofVipEnable = false
 			return
 		end
-		FeatureState.TofVipEnable = isOn(v)
+		HV.FeatureState.TofVipEnable = isOn(v)
 		if isOn(v) then
 			installTofHook()
 			installVipRemoteHook()
@@ -24234,347 +24235,347 @@ local function buildSurvivor()
 			hideLaser()
 		end
 	end
-	Callbacks["TOF / VipCamLock"] = function(v)
-		FeatureState.TofVipCamLock = isOn(v)
+	HV.Callbacks["TOF / VipCamLock"] = function(v)
+		HV.FeatureState.TofVipCamLock = isOn(v)
 	end
-	Callbacks["TOF / VipRange"] = function(v)
-		FeatureState.TofVipRange = safeClamp(tonumber(v) or 450, 50, 2000)
+	HV.Callbacks["TOF / VipRange"] = function(v)
+		HV.FeatureState.TofVipRange = HV.safeClamp(tonumber(v) or 450, 50, 2000)
 	end
-	Callbacks["TOF / VipFov"] = function(v)
-		FeatureState.TofVipFov = safeClamp(tonumber(v) or 180, 15, 180)
+	HV.Callbacks["TOF / VipFov"] = function(v)
+		HV.FeatureState.TofVipFov = HV.safeClamp(tonumber(v) or 180, 15, 180)
 	end
-	Callbacks["TOF / VipIgnoreFov"] = function(v)
-		FeatureState.TofVipIgnoreFov = isOn(v)
+	HV.Callbacks["TOF / VipIgnoreFov"] = function(v)
+		HV.FeatureState.TofVipIgnoreFov = isOn(v)
 	end
-	Callbacks["TOF / VipLeadScale"] = function(v)
-		FeatureState.TofVipLeadScale = safeClamp(tonumber(v) or 100, 30, 300)
+	HV.Callbacks["TOF / VipLeadScale"] = function(v)
+		HV.FeatureState.TofVipLeadScale = HV.safeClamp(tonumber(v) or 100, 30, 300)
 	end
-	Callbacks["TOF / VipLineSmooth"] = function(v)
-		FeatureState.TofVipLineSmooth = safeClamp(tonumber(v) or 70, 0, 100)
+	HV.Callbacks["TOF / VipLineSmooth"] = function(v)
+		HV.FeatureState.TofVipLineSmooth = HV.safeClamp(tonumber(v) or 70, 0, 100)
 	end
-	Callbacks["TOF / VipZigZag"] = function(v)
-		FeatureState.TofVipZigZag = isOn(v)
+	HV.Callbacks["TOF / VipZigZag"] = function(v)
+		HV.FeatureState.TofVipZigZag = isOn(v)
 	end
-	Callbacks["TOF / VipShowLaser"] = function(v)
-		FeatureState.TofVipLaser = isOn(v)
+	HV.Callbacks["TOF / VipShowLaser"] = function(v)
+		HV.FeatureState.TofVipLaser = isOn(v)
 	end
-	Callbacks["TOF / VipLaserOnlyAim"] = function(v)
-		FeatureState.TofVipLaserOnlyAim = isOn(v)
+	HV.Callbacks["TOF / VipLaserOnlyAim"] = function(v)
+		HV.FeatureState.TofVipLaserOnlyAim = isOn(v)
 	end
-	Callbacks["TOF / VipLaserLen"] = function(v)
-		FeatureState.TofVipLaserLen = safeClamp(tonumber(v) or 550, 50, 1200)
+	HV.Callbacks["TOF / VipLaserLen"] = function(v)
+		HV.FeatureState.TofVipLaserLen = HV.safeClamp(tonumber(v) or 550, 50, 1200)
 	end
-	Callbacks["TOF / VipLaserThick"] = function(v)
-		FeatureState.TofVipLaserThick = safeClamp(tonumber(v) or 16, 5, 60)
+	HV.Callbacks["TOF / VipLaserThick"] = function(v)
+		HV.FeatureState.TofVipLaserThick = HV.safeClamp(tonumber(v) or 16, 5, 60)
 	end
-	Callbacks["TOF / VipTargetBox"] = function(v)
-		FeatureState.TofVipTargetBox = isOn(v)
+	HV.Callbacks["TOF / VipTargetBox"] = function(v)
+		HV.FeatureState.TofVipTargetBox = isOn(v)
 	end
-	Callbacks["TOF / VipBulletSpeed"] = function(v)
-		FeatureState.TofVipBulletSpeed = safeClamp(tonumber(v) or 800, 200, 3000)
+	HV.Callbacks["TOF / VipBulletSpeed"] = function(v)
+		HV.FeatureState.TofVipBulletSpeed = HV.safeClamp(tonumber(v) or 800, 200, 3000)
 	end
-	Callbacks["TOF / VipDropComp"] = function(v)
-		FeatureState.TofVipDropComp = safeClamp(tonumber(v) or 100, 0, 200)
+	HV.Callbacks["TOF / VipDropComp"] = function(v)
+		HV.FeatureState.TofVipDropComp = HV.safeClamp(tonumber(v) or 100, 0, 200)
 	end
-	Callbacks["TOF / VipPingComp"] = function(v)
-		FeatureState.TofVipPingComp = safeClamp(tonumber(v) or 60, 0, 200)
+	HV.Callbacks["TOF / VipPingComp"] = function(v)
+		HV.FeatureState.TofVipPingComp = HV.safeClamp(tonumber(v) or 60, 0, 200)
 	end
-	Callbacks["TOF / VipHitText"] = function(v)
-		FeatureState.TofVipHitText = isOn(v)
+	HV.Callbacks["TOF / VipHitText"] = function(v)
+		HV.FeatureState.TofVipHitText = isOn(v)
 	end
 
 
 	-- UI Cards (semua default OFF, kolom kiri = FREE, kolom kanan = VIP)
-	local apVipSec = sectionCard(GUIRefs.RightColumn, "AUTO PARRY (VIP)")
-	addFeatureRow(apVipSec, {
+	local apVipSec = HV.sectionCard(HV.GUIRefs.RightColumn, "AUTO PARRY (VIP)")
+	HV.addFeatureRow(apVipSec, {
 		Title = "Auto Parry (VIP)",
 		Subtitle = "Learned timing • hitbox detect • VIP only",
 		Icon = "shield",
 		Key = "Survivor / AutoParryVip",
 		Vip = true,
 		SyncKey = "AutoParryVipEnable",
-		GetState = function() return isVipUnlocked() and FeatureState.AutoParryVipEnable == true end,
+		GetState = function() return HV.isVipUnlocked() and HV.FeatureState.AutoParryVipEnable == true end,
 		OnToggle = function(v)
-			FeatureState.AutoParryVipEnable = (v == true)
-			if HanxAutoParry then HanxAutoParry.SetVip(FeatureState.AutoParryVipEnable) end
+			HV.FeatureState.AutoParryVipEnable = (v == true)
+			if HanxAutoParry then HanxAutoParry.SetVip(HV.FeatureState.AutoParryVipEnable) end
 		end,
 		Controls = {
 			{ Type = "slider", Label = "Parry Range", Min = 1, Max = 30, Default = 9, Suffix = " studs",
-			  Key = "Survivor / AutoParryVipRange", GetState = function() return FeatureState.AutoParryVipRange or 9 end },
+			  Key = "Survivor / AutoParryVipRange", GetState = function() return HV.FeatureState.AutoParryVipRange or 9 end },
 			{ Type = "toggle", Label = "Auto Range (Ping)", Default = true, Key = "Survivor / AutoParryVipRangeAuto",
-			  GetState = function() return FeatureState.AutoParryVipRangeAuto ~= false end },
+			  GetState = function() return HV.FeatureState.AutoParryVipRangeAuto ~= false end },
 			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 0, Suffix = " ms",
-			  Key = "Survivor / AutoParryVipTiming", GetState = function() return FeatureState.AutoParryVipTiming or 0 end },
+			  Key = "Survivor / AutoParryVipTiming", GetState = function() return HV.FeatureState.AutoParryVipTiming or 0 end },
 			{ Type = "toggle", Label = "Auto Timing (Ping)", Default = true, Key = "Survivor / AutoParryVipTimingAuto",
-			  GetState = function() return FeatureState.AutoParryVipTimingAuto ~= false end },
+			  GetState = function() return HV.FeatureState.AutoParryVipTimingAuto ~= false end },
 			{ Type = "toggle", Label = "Hitbox Detect", Default = false, Key = "Survivor / AutoParryVipHitbox",
-			  GetState = function() return FeatureState.AutoParryVipHitbox == true end },
+			  GetState = function() return HV.FeatureState.AutoParryVipHitbox == true end },
 			{ Type = "choice", Label = "Mode", Default = "Seimbang", Key = "Survivor / AutoParryVipMode",
 			  Options = {
 				{ Label = "Safe", Value = "Aman" },
 				{ Label = "Balanced", Value = "Seimbang" },
 				{ Label = "Aggressive", Value = "Agresif" },
 			  },
-			  GetState = function() return FeatureState.AutoParryVipMode or "Seimbang" end },
+			  GetState = function() return HV.FeatureState.AutoParryVipMode or "Seimbang" end },
 		},
 	})
 
-	local apFreeSec = sectionCard(GUIRefs.LeftColumn, "AUTO PARRY (FREE)")
-	addFeatureRow(apFreeSec, {
+	local apFreeSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "AUTO PARRY (FREE)")
+	HV.addFeatureRow(apFreeSec, {
 		Title = "Auto Parry (Free)",
 		Subtitle = "Auto parry when killer attacks • animation scanner",
 		Icon = "shield",
 		Key = "Survivor / AutoParryFree",
 		Vip = false,
 		SyncKey = "AutoParryFreeEnable",
-		GetState = function() return FeatureState.AutoParryFreeEnable == true end,
+		GetState = function() return HV.FeatureState.AutoParryFreeEnable == true end,
 		OnToggle = function(v)
-			FeatureState.AutoParryFreeEnable = (v == true)
-			if HanxAutoParry then HanxAutoParry.SetFree(FeatureState.AutoParryFreeEnable) end
+			HV.FeatureState.AutoParryFreeEnable = (v == true)
+			if HanxAutoParry then HanxAutoParry.SetFree(HV.FeatureState.AutoParryFreeEnable) end
 		end,
 		Controls = {
 			{ Type = "toggle", Label = "Ring Visual", Default = true, Key = "Survivor / AutoParryFreeRing",
-			  GetState = function() return FeatureState.AutoParryFreeRing ~= false end },
+			  GetState = function() return HV.FeatureState.AutoParryFreeRing ~= false end },
 			{ Type = "slider", Label = "Parry Range", Min = 1, Max = 30, Default = 9, Suffix = " studs",
-			  Key = "Survivor / AutoParryFreeRange", GetState = function() return FeatureState.AutoParryFreeRange or 9 end },
+			  Key = "Survivor / AutoParryFreeRange", GetState = function() return HV.FeatureState.AutoParryFreeRange or 9 end },
 			{ Type = "toggle", Label = "Auto Range (Ping)", Default = true, Key = "Survivor / AutoParryFreeRangeAuto",
-			  GetState = function() return FeatureState.AutoParryFreeRangeAuto ~= false end },
+			  GetState = function() return HV.FeatureState.AutoParryFreeRangeAuto ~= false end },
 			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 0, Suffix = " ms",
-			  Key = "Survivor / AutoParryFreeTiming", GetState = function() return FeatureState.AutoParryFreeTiming or 0 end },
+			  Key = "Survivor / AutoParryFreeTiming", GetState = function() return HV.FeatureState.AutoParryFreeTiming or 0 end },
 			{ Type = "toggle", Label = "Auto Timing (Ping)", Default = true, Key = "Survivor / AutoParryFreeTimingAuto",
-			  GetState = function() return FeatureState.AutoParryFreeTimingAuto ~= false end },
+			  GetState = function() return HV.FeatureState.AutoParryFreeTimingAuto ~= false end },
 		},
 	})
 
-	local freeSec = sectionCard(GUIRefs.LeftColumn, "TWIST OF FATE (FREE)")
-	addFeatureRow(freeSec, {
+	local freeSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "TWIST OF FATE (FREE)")
+	HV.addFeatureRow(freeSec, {
 		Title = "TOF FOV Aim",
 		Subtitle = "Target killer in FOV • FREE",
 		Icon = "crosshair",
 		Key = "TOF / FreeEnable",
 		Vip = false,
 		SyncKey = "TofFreeEnable",
-		GetState = function() return isOn(FeatureState.TofFreeEnable) end,
+		GetState = function() return isOn(HV.FeatureState.TofFreeEnable) end,
 		Controls = {
 			{
 				Type = "slider",
 				Label = "Aim FOV",
 				Min = 15,
 				Max = 180,
-				Default = FeatureState.TofFreeFov or 90,
+				Default = HV.FeatureState.TofFreeFov or 90,
 				Suffix = "°",
 				Key = "TOF / FreeFOV",
-				GetState = function() return FeatureState.TofFreeFov end,
+				GetState = function() return HV.FeatureState.TofFreeFov end,
 			},
 			{
 				Type = "toggle",
 				Label = "Zig-Zag Dodge",
 				Default = false,
 				Key = "TOF / FreeZigZag",
-				GetState = function() return isOn(FeatureState.TofFreeZigZag) end,
+				GetState = function() return isOn(HV.FeatureState.TofFreeZigZag) end,
 			},
 			{
 				Type = "toggle",
 				Label = "Show FOV Circle",
 				Default = false,
 				Key = "TOF / FreeShowCircle",
-				GetState = function() return isOn(FeatureState.TofFreeShowCircle) end,
+				GetState = function() return isOn(HV.FeatureState.TofFreeShowCircle) end,
 			},
 			{
 				Type = "toggle",
 				Label = "Show Aim Laser",
 				Default = false,
 				Key = "TOF / FreeShowLaser",
-				GetState = function() return isOn(FeatureState.TofFreeShowLaser) end,
+				GetState = function() return isOn(HV.FeatureState.TofFreeShowLaser) end,
 			},
 		},
 	})
 
-	addFeatureRow(moveSec, {
+	HV.addFeatureRow(moveSec, {
 		Title = "Auto Run (PC Only)",
 		Subtitle = "PC only: hold LeftShift. Not for mobile — do not turn on on phone. • FREE",
 		Icon = "footprints",
 		Key = "Survivor / AutoRun",
 		Vip = false,
 		SyncKey = "AutoRun",
-		GetState = function() return FeatureState.AutoRun == true end,
+		GetState = function() return HV.FeatureState.AutoRun == true end,
 		OnToggle = function(v)
-			FeatureState.AutoRun = (v == true)
-			if HanxAutoRun then HanxAutoRun.Set(FeatureState.AutoRun) end
+			HV.FeatureState.AutoRun = (v == true)
+			if HanxAutoRun then HanxAutoRun.Set(HV.FeatureState.AutoRun) end
 		end,
 	})
 
-	local autoDodgeCrouchSec = sectionCard(GUIRefs.LeftColumn, "AUTO DODGE CROUCH")
-	addFeatureRow(autoDodgeCrouchSec, {
+	local autoDodgeCrouchSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "AUTO DODGE CROUCH")
+	HV.addFeatureRow(autoDodgeCrouchSec, {
 		Title = "Auto Dodge Crouch",
 		Subtitle = "Auto crouch when killer plays attack animation • FREE",
 		Icon = "shield",
 		Key = "Survivor / AutoDodgeCrouch",
 		Vip = false,
 		SyncKey = "AutoDodgeCrouch",
-		GetState = function() return FeatureState.AutoDodgeCrouch == true end,
+		GetState = function() return HV.FeatureState.AutoDodgeCrouch == true end,
 		OnToggle = function(v)
-			FeatureState.AutoDodgeCrouch = (v == true)
-			if HanxAutoDodge then HanxAutoDodge.SetCrouch(FeatureState.AutoDodgeCrouch) end
+			HV.FeatureState.AutoDodgeCrouch = (v == true)
+			if HanxAutoDodge then HanxAutoDodge.SetCrouch(HV.FeatureState.AutoDodgeCrouch) end
 		end,
 		Controls = {
-			{ Type = "slider", Label = "Crouch Range", Min = 5, Max = 120, Default = 40, Suffix = " studs", Key = "Survivor / AutoDodgeCrouchRange", GetState = function() return FeatureState.AutoDodgeCrouchRange or 40 end },
-			{ Type = "slider", Label = "Crouch Hold", Min = 0.2, Max = 4, Decimals = 1, Default = 1.2, Suffix = " s", Key = "Survivor / AutoDodgeCrouchHold", GetState = function() return FeatureState.AutoDodgeCrouchHold or 1.2 end },
+			{ Type = "slider", Label = "Crouch Range", Min = 5, Max = 120, Default = 40, Suffix = " studs", Key = "Survivor / AutoDodgeCrouchRange", GetState = function() return HV.FeatureState.AutoDodgeCrouchRange or 40 end },
+			{ Type = "slider", Label = "Crouch Hold", Min = 0.2, Max = 4, Decimals = 1, Default = 1.2, Suffix = " s", Key = "Survivor / AutoDodgeCrouchHold", GetState = function() return HV.FeatureState.AutoDodgeCrouchHold or 1.2 end },
 		},
 	})
 
-	local autoDodgeSpearSec = sectionCard(GUIRefs.LeftColumn, "AUTO DODGE SPEAR")
-	addFeatureRow(autoDodgeSpearSec, {
+	local autoDodgeSpearSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "AUTO DODGE SPEAR")
+	HV.addFeatureRow(autoDodgeSpearSec, {
 		Title = "Auto Dodge Spear",
 		Subtitle = "Auto side step when Veil spear aims at you • FREE",
 		Icon = "zap",
 		Key = "Survivor / AutoDodgeSpear",
 		Vip = false,
 		SyncKey = "AutoDodgeSpear",
-		GetState = function() return FeatureState.AutoDodgeSpear == true end,
+		GetState = function() return HV.FeatureState.AutoDodgeSpear == true end,
 		OnToggle = function(v)
-			FeatureState.AutoDodgeSpear = (v == true)
-			if HanxAutoDodge then HanxAutoDodge.SetSpear(FeatureState.AutoDodgeSpear) end
+			HV.FeatureState.AutoDodgeSpear = (v == true)
+			if HanxAutoDodge then HanxAutoDodge.SetSpear(HV.FeatureState.AutoDodgeSpear) end
 		end,
 		Controls = {
-			{ Type = "slider", Label = "Spear Step", Min = 3, Max = 20, Default = 8, Suffix = " studs", Key = "Survivor / AutoDodgeSpearStep", GetState = function() return FeatureState.AutoDodgeSpearStep or 8 end },
-			{ Type = "slider", Label = "Spear Hold", Min = 0.3, Max = 3, Decimals = 1, Default = 1, Suffix = " s", Key = "Survivor / AutoDodgeSpearHold", GetState = function() return FeatureState.AutoDodgeSpearHold or 1 end },
+			{ Type = "slider", Label = "Spear Step", Min = 3, Max = 20, Default = 8, Suffix = " studs", Key = "Survivor / AutoDodgeSpearStep", GetState = function() return HV.FeatureState.AutoDodgeSpearStep or 8 end },
+			{ Type = "slider", Label = "Spear Hold", Min = 0.3, Max = 3, Decimals = 1, Default = 1, Suffix = " s", Key = "Survivor / AutoDodgeSpearHold", GetState = function() return HV.FeatureState.AutoDodgeSpearHold or 1 end },
 		},
 	})
 
-	local antiSlowSec = sectionCard(GUIRefs.LeftColumn, "ANTI SLOW VAULT")
-	addFeatureRow(antiSlowSec, {
+	local antiSlowSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "ANTI SLOW VAULT")
+	HV.addFeatureRow(antiSlowSec, {
 		Title = "Anti Slow Vault",
 		Subtitle = "Remove slow vault effect, vault is always fast • FREE",
 		Icon = "wind",
 		Key = "Survivor / AntiSlowVault",
 		Vip = false,
 		SyncKey = "AntiSlowVault",
-		GetState = function() return FeatureState.AntiSlowVault == true end,
+		GetState = function() return HV.FeatureState.AntiSlowVault == true end,
 		OnToggle = function(v)
-			FeatureState.AntiSlowVault = (v == true)
-			if HanxAntiSlowVault then HanxAntiSlowVault.Set(FeatureState.AntiSlowVault) end
+			HV.FeatureState.AntiSlowVault = (v == true)
+			if HanxAntiSlowVault then HanxAntiSlowVault.Set(HV.FeatureState.AntiSlowVault) end
 		end,
 	})
 
-	local noFallSec = sectionCard(GUIRefs.LeftColumn, "NO FALL DAMAGE")
-	addFeatureRow(noFallSec, {
+	local noFallSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "NO FALL DAMAGE")
+	HV.addFeatureRow(noFallSec, {
 		Title = "No Fall Damage",
 		Subtitle = "Block fall damage (health stays full) • FREE",
 		Icon = "shield",
 		Key = "Survivor / NoFallDamage",
 		Vip = false,
 		SyncKey = "NoFallDamage",
-		GetState = function() return FeatureState.NoFallDamage == true end,
+		GetState = function() return HV.FeatureState.NoFallDamage == true end,
 		OnToggle = function(v)
-			FeatureState.NoFallDamage = (v == true)
-			if HanxNoFallDamage then HanxNoFallDamage.Set(FeatureState.NoFallDamage) end
+			HV.FeatureState.NoFallDamage = (v == true)
+			if HanxNoFallDamage then HanxNoFallDamage.Set(HV.FeatureState.NoFallDamage) end
 		end,
 	})
 
-	local fakePerkSec = sectionCard(GUIRefs.LeftColumn, "FAKE PERKS")
-	addFeatureRow(fakePerkSec, {
+	local fakePerkSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "FAKE PERKS")
+	HV.addFeatureRow(fakePerkSec, {
 		Title = "Fake Perks",
 		Subtitle = "Simulate perk effects (cooldown + speed buff) • FREE",
 		Icon = "zap",
 		Key = "Survivor / FakePerks",
 		Vip = false,
 		SyncKey = "FakePerksEnable",
-		GetState = function() return FeatureState.FakePerksEnable == true end,
+		GetState = function() return HV.FeatureState.FakePerksEnable == true end,
 		OnToggle = function(v)
-			FeatureState.FakePerksEnable = (v == true)
-			if not FeatureState.FakePerksEnable then
-				FeatureState.FakePerkQuickRecovery = false
-				FeatureState.FakePerkPerfectLanding = false
-				FeatureState.FakePerkAdrenalineRush = false
+			HV.FeatureState.FakePerksEnable = (v == true)
+			if not HV.FeatureState.FakePerksEnable then
+				HV.FeatureState.FakePerkQuickRecovery = false
+				HV.FeatureState.FakePerkPerfectLanding = false
+				HV.FeatureState.FakePerkAdrenalineRush = false
 			end
 			if HanxFakePerks then
-				if FeatureState.FakePerksEnable then
+				if HV.FeatureState.FakePerksEnable then
 					HanxFakePerks.Set(true)
-					HanxFakePerks.SetPerk("QuickRecovery", FeatureState.FakePerkQuickRecovery == true)
-					HanxFakePerks.SetPerk("PerfectLanding", FeatureState.FakePerkPerfectLanding == true)
-					HanxFakePerks.SetPerk("AdrenalineRush", FeatureState.FakePerkAdrenalineRush == true)
+					HanxFakePerks.SetPerk("QuickRecovery", HV.FeatureState.FakePerkQuickRecovery == true)
+					HanxFakePerks.SetPerk("PerfectLanding", HV.FeatureState.FakePerkPerfectLanding == true)
+					HanxFakePerks.SetPerk("AdrenalineRush", HV.FeatureState.FakePerkAdrenalineRush == true)
 				else
 					HanxFakePerks.Set(false)
 				end
 			end
 		end,
 		Controls = {
-			{ Type = "slider", Label = "Perk Cooldown", Min = 0, Max = 60, Default = 10, Suffix = " s", Key = "Survivor / FP_Cooldown", GetState = function() return FeatureState.FakePerkCooldown or 10 end },
-			{ Type = "toggle", Label = "Quick Recovery", Default = false, Key = "Survivor / FP_QuickRecovery", GetState = function() return FeatureState.FakePerkQuickRecovery == true end },
-			{ Type = "toggle", Label = "Perfect Landing", Default = false, Key = "Survivor / FP_PerfectLanding", GetState = function() return FeatureState.FakePerkPerfectLanding == true end },
-			{ Type = "toggle", Label = "Adrenaline Rush", Default = false, Key = "Survivor / FP_AdrenalineRush", GetState = function() return FeatureState.FakePerkAdrenalineRush == true end },
+			{ Type = "slider", Label = "Perk Cooldown", Min = 0, Max = 60, Default = 10, Suffix = " s", Key = "Survivor / FP_Cooldown", GetState = function() return HV.FeatureState.FakePerkCooldown or 10 end },
+			{ Type = "toggle", Label = "Quick Recovery", Default = false, Key = "Survivor / FP_QuickRecovery", GetState = function() return HV.FeatureState.FakePerkQuickRecovery == true end },
+			{ Type = "toggle", Label = "Perfect Landing", Default = false, Key = "Survivor / FP_PerfectLanding", GetState = function() return HV.FeatureState.FakePerkPerfectLanding == true end },
+			{ Type = "toggle", Label = "Adrenaline Rush", Default = false, Key = "Survivor / FP_AdrenalineRush", GetState = function() return HV.FeatureState.FakePerkAdrenalineRush == true end },
 		},
 	})
 
-	local vaultSec = sectionCard(GUIRefs.LeftColumn, "FAST VAULT")
-	addFeatureRow(vaultSec, {
+	local vaultSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "FAST VAULT")
+	HV.addFeatureRow(vaultSec, {
 		Title = "Fast Vault",
 		Subtitle = "Fast • Always • Unlimited",
 		Icon = "zap",
 		Key = "Survivor / VaultFast",
 		Vip = false,
 		SyncKey = "VaultEnabled",
-		GetState = function() return FeatureState.VaultEnabled == true end,
+		GetState = function() return HV.FeatureState.VaultEnabled == true end,
 		Controls = {
 			{
 				Type = "toggle",
 				Label = "Mode Fast (No Anim)",
 				Default = true,
 				Key = "Survivor / VaultModeFast",
-				GetState = function() return (FeatureState.VaultMode or "Fast") == "Fast" end,
+				GetState = function() return (HV.FeatureState.VaultMode or "Fast") == "Fast" end,
 			},
 			{
 				Type = "toggle",
 				Label = "Mode Always Vault",
 				Default = false,
 				Key = "Survivor / VaultModeAlways",
-				GetState = function() return FeatureState.VaultMode == "Always" end,
+				GetState = function() return HV.FeatureState.VaultMode == "Always" end,
 			},
 			{
 				Type = "toggle",
 				Label = "Unlimited Vault",
 				Default = false,
 				Key = "Survivor / VaultUnlimited",
-				GetState = function() return FeatureState.VaultUnlimited == true end,
+				GetState = function() return HV.FeatureState.VaultUnlimited == true end,
 			},
 		},
 	})
 
-	local genFreeSec = sectionCard(GUIRefs.LeftColumn, "SKILL CHECK GENERATOR")
-	addFeatureRow(genFreeSec, {
+	local genFreeSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "SKILL CHECK GENERATOR")
+	HV.addFeatureRow(genFreeSec, {
 		Title = "Auto SkillCheck Generator",
 		Subtitle = "Normal • Legit • Instant • FREE",
 		Icon = "wrench",
 		Key = "Survivor / GenSkill",
 		Vip = false,
 		SyncKey = "GenSkill",
-		GetState = function() return FeatureState.GenSkill == true end,
+		GetState = function() return HV.FeatureState.GenSkill == true end,
 		Controls = {
 			{
 				Type = "toggle",
 				Label = "Mode Normal",
 				Default = false,
 				Key = "Survivor / GenNormal",
-				GetState = function() return FeatureState.GenSkillMode == "Normal" end,
+				GetState = function() return HV.FeatureState.GenSkillMode == "Normal" end,
 			},
 			{
 				Type = "toggle",
 				Label = "Mode Legit",
 				Default = true,
 				Key = "Survivor / GenLegit",
-				GetState = function() return FeatureState.GenSkillMode ~= "Normal" and FeatureState.GenSkillMode ~= "Instant" end,
+				GetState = function() return HV.FeatureState.GenSkillMode ~= "Normal" and HV.FeatureState.GenSkillMode ~= "Instant" end,
 			},
 			{
 				Type = "toggle",
 				Label = "Mode Instant",
 				Default = false,
 				Key = "Survivor / GenInstant",
-				GetState = function() return FeatureState.GenSkillMode == "Instant" end,
+				GetState = function() return HV.FeatureState.GenSkillMode == "Instant" end,
 			},
 		},
 	})
-	addFeatureRow(genFreeSec, {
+	HV.addFeatureRow(genFreeSec, {
 		Title = "Skillcheck Sound",
 		Subtitle = "Ori or DBD • FREE",
 		Icon = "wrench",
@@ -24591,20 +24592,20 @@ local function buildSurvivor()
 					{ Label = "Ori", Value = "Normal" },
 					{ Label = "DBD", Value = "DBD" },
 				},
-				GetState = function() return FeatureState.GenSoundMode == "Normal" and "Normal" or "DBD" end,
+				GetState = function() return HV.FeatureState.GenSoundMode == "Normal" and "Normal" or "DBD" end,
 			},
 		},
 	})
 
-	local palletSec = sectionCard(GUIRefs.LeftColumn, "AUTO PALLET")
-	addFeatureRow(palletSec, {
+	local palletSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "AUTO PALLET")
+	HV.addFeatureRow(palletSec, {
 		Title = "Auto Pallet",
 		Subtitle = "Drop instantly when killer enters pallet area • FREE",
 		Icon = "shield",
 		Key = "Survivor / AutoPallet",
 		Vip = false,
 		SyncKey = "AutoPallet",
-		GetState = function() return FeatureState.AutoPallet == true end,
+		GetState = function() return HV.FeatureState.AutoPallet == true end,
 		Controls = {
 			{
 				Type = "slider",
@@ -24614,193 +24615,193 @@ local function buildSurvivor()
 				Default = 9,
 				Suffix = " studs",
 				Key = "Survivor / AutoPalletDistance",
-				GetState = function() return FeatureState.AutoPalletDistance or 9 end,
+				GetState = function() return HV.FeatureState.AutoPalletDistance or 9 end,
 			},
 		},
 	})
 
-	local trapSec = sectionCard(GUIRefs.RightColumn, "SKILL CHECK TRAPS")
-	addFeatureRow(trapSec, {
+	local trapSec = HV.sectionCard(HV.GUIRefs.RightColumn, "SKILL CHECK TRAPS")
+	HV.addFeatureRow(trapSec, {
 		Title = "Auto Skill Check Trap",
 		Subtitle = "Auto escape bear trap skillchecks • FREE",
 		Icon = "wrench",
 		Key = "Survivor / TrapSkill",
 		Vip = false,
 		SyncKey = "TrapSkill",
-		GetState = function() return FeatureState.TrapSkill == true end,
+		GetState = function() return HV.FeatureState.TrapSkill == true end,
 		Controls = {
 			{
 				Type = "toggle",
 				Label = "Mode Legit",
 				Default = true,
 				Key = "Survivor / TrapLegit",
-				GetState = function() return (FeatureState.TrapSkillMode or "Legit") == "Legit" end,
+				GetState = function() return (HV.FeatureState.TrapSkillMode or "Legit") == "Legit" end,
 			},
 			{
 				Type = "toggle",
 				Label = "Mode Instant",
 				Default = false,
 				Key = "Survivor / TrapInstant",
-				GetState = function() return FeatureState.TrapSkillMode == "Instant" end,
+				GetState = function() return HV.FeatureState.TrapSkillMode == "Instant" end,
 			},
 		},
 	})
 
-	local vipSec = sectionCard(GUIRefs.RightColumn, "TWIST OF FATE (VIP)")
-	addFeatureRow(vipSec, {
+	local vipSec = HV.sectionCard(HV.GUIRefs.RightColumn, "TWIST OF FATE (VIP)")
+	HV.addFeatureRow(vipSec, {
 		Title = "TOF VIP Omni-Aim",
 		Subtitle = "Omni 360° + killer precision",
 		Icon = "target",
 		Key = "TOF / VipEnable",
 		Vip = true,
 		SyncKey = "TofVipEnable",
-		GetState = function() return isOn(FeatureState.TofVipEnable) and isVipUnlocked() end,
+		GetState = function() return isOn(HV.FeatureState.TofVipEnable) and HV.isVipUnlocked() end,
 		Controls = {
 			{
 				Type = "toggle",
 				Label = "Camera Lock (Optional)",
 				Default = false,
 				Key = "TOF / VipCamLock",
-				GetState = function() return isOn(FeatureState.TofVipCamLock) end,
+				GetState = function() return isOn(HV.FeatureState.TofVipCamLock) end,
 			},
 			{
 				Type = "slider",
 				Label = "Max Lock Range",
 				Min = 50,
 				Max = 2000,
-				Default = FeatureState.TofVipRange or 450,
+				Default = HV.FeatureState.TofVipRange or 450,
 				Suffix = "m",
 				Key = "TOF / VipRange",
-				GetState = function() return FeatureState.TofVipRange end,
+				GetState = function() return HV.FeatureState.TofVipRange end,
 			},
 			{
 				Type = "slider",
 				Label = "Aim FOV",
 				Min = 15,
 				Max = 180,
-				Default = FeatureState.TofVipFov or 180,
+				Default = HV.FeatureState.TofVipFov or 180,
 				Suffix = "°",
 				Key = "TOF / VipFov",
-				GetState = function() return FeatureState.TofVipFov end,
+				GetState = function() return HV.FeatureState.TofVipFov end,
 			},
 			{
 				Type = "toggle",
 				Label = "Ignore FOV (360° Omni)",
 				Default = false,
 				Key = "TOF / VipIgnoreFov",
-				GetState = function() return isOn(FeatureState.TofVipIgnoreFov) end,
+				GetState = function() return isOn(HV.FeatureState.TofVipIgnoreFov) end,
 			},
 			{
 				Type = "slider",
 				Label = "Lead Scale",
 				Min = 30,
 				Max = 300,
-				Default = FeatureState.TofVipLeadScale or 100,
+				Default = HV.FeatureState.TofVipLeadScale or 100,
 				Suffix = "%",
 				Key = "TOF / VipLeadScale",
-				GetState = function() return FeatureState.TofVipLeadScale end,
+				GetState = function() return HV.FeatureState.TofVipLeadScale end,
 			},
 			{
 				Type = "slider",
 				Label = "Line Smooth",
 				Min = 0,
 				Max = 100,
-				Default = FeatureState.TofVipLineSmooth or 70,
+				Default = HV.FeatureState.TofVipLineSmooth or 70,
 				Suffix = "%",
 				Key = "TOF / VipLineSmooth",
-				GetState = function() return FeatureState.TofVipLineSmooth end,
+				GetState = function() return HV.FeatureState.TofVipLineSmooth end,
 			},
 			{
 				Type = "slider",
 				Label = "Bullet Speed",
 				Min = 200,
 				Max = 3000,
-				Default = FeatureState.TofVipBulletSpeed or 800,
+				Default = HV.FeatureState.TofVipBulletSpeed or 800,
 				Suffix = "",
 				Key = "TOF / VipBulletSpeed",
-				GetState = function() return FeatureState.TofVipBulletSpeed end,
+				GetState = function() return HV.FeatureState.TofVipBulletSpeed end,
 			},
 			{
 				Type = "slider",
 				Label = "Ping Comp",
 				Min = 0,
 				Max = 200,
-				Default = FeatureState.TofVipPingComp or 60,
+				Default = HV.FeatureState.TofVipPingComp or 60,
 				Suffix = "%",
 				Key = "TOF / VipPingComp",
-				GetState = function() return FeatureState.TofVipPingComp end,
+				GetState = function() return HV.FeatureState.TofVipPingComp end,
 			},
 			{
 				Type = "toggle",
 				Label = "Zig-Zag Dodge",
 				Default = false,
 				Key = "TOF / VipZigZag",
-				GetState = function() return isOn(FeatureState.TofVipZigZag) end,
+				GetState = function() return isOn(HV.FeatureState.TofVipZigZag) end,
 			},
 			{
 				Type = "toggle",
 				Label = "Show Aim Laser",
 				Default = false,
 				Key = "TOF / VipShowLaser",
-				GetState = function() return isOn(FeatureState.TofVipLaser) end,
+				GetState = function() return isOn(HV.FeatureState.TofVipLaser) end,
 			},
 			{
 				Type = "toggle",
 				Label = "Laser Only When Aim",
 				Default = false,
 				Key = "TOF / VipLaserOnlyAim",
-				GetState = function() return isOn(FeatureState.TofVipLaserOnlyAim) end,
+				GetState = function() return isOn(HV.FeatureState.TofVipLaserOnlyAim) end,
 			},
 			{
 				Type = "slider",
 				Label = "Laser Length",
 				Min = 50,
 				Max = 1200,
-				Default = FeatureState.TofVipLaserLen or 550,
+				Default = HV.FeatureState.TofVipLaserLen or 550,
 				Suffix = "m",
 				Key = "TOF / VipLaserLen",
-				GetState = function() return FeatureState.TofVipLaserLen end,
+				GetState = function() return HV.FeatureState.TofVipLaserLen end,
 			},
 			{
 				Type = "slider",
 				Label = "Laser Thickness",
 				Min = 5,
 				Max = 60,
-				Default = FeatureState.TofVipLaserThick or 16,
+				Default = HV.FeatureState.TofVipLaserThick or 16,
 				Suffix = "",
 				Key = "TOF / VipLaserThick",
-				GetState = function() return FeatureState.TofVipLaserThick end,
+				GetState = function() return HV.FeatureState.TofVipLaserThick end,
 			},
 			{
 				Type = "toggle",
 				Label = "Target Box ESP",
 				Default = false,
 				Key = "TOF / VipTargetBox",
-				GetState = function() return isOn(FeatureState.TofVipTargetBox) end,
+				GetState = function() return isOn(HV.FeatureState.TofVipTargetBox) end,
 			},
 			{
 				Type = "toggle",
 				Label = "HIT! Floating Tag",
 				Default = false,
 				Key = "TOF / VipHitText",
-				GetState = function() return isOn(FeatureState.TofVipHitText) end,
+				GetState = function() return isOn(HV.FeatureState.TofVipHitText) end,
 			},
 		},
 	})
 
 
-	local invisSecR = HanxBuildInvisCard(GUIRefs.RightColumn)
+	local invisSecR = HanxBuildInvisCard(HV.GUIRefs.RightColumn)
 
 	-- Baris berpasangan: FREE kiri, VIP kanan. Fitur tanpa pasangan ditaruh di baris terakhir.
-	addModuleRow({ apFreeSec }, { apVipSec })
-	addModuleRow({ freeSec }, { vipSec })
-	addModuleRow({ autoDodgeCrouchSec }, { autoDodgeSpearSec })
-	addModuleRow({ antiSlowSec }, { vaultSec })
-	addModuleRow({}, { invisSecR }) -- Invis hanya di kolom kanan, di atas FAKE PERKS
-	addModuleRow({ noFallSec }, { fakePerkSec })
-	addModuleRow({ genFreeSec }, { palletSec })
-	addModuleRow({}, { trapSec })
-	addModuleRow({ moveSec }, {})
+	HV.addModuleRow({ apFreeSec }, { apVipSec })
+	HV.addModuleRow({ freeSec }, { vipSec })
+	HV.addModuleRow({ autoDodgeCrouchSec }, { autoDodgeSpearSec })
+	HV.addModuleRow({ antiSlowSec }, { vaultSec })
+	HV.addModuleRow({}, { invisSecR }) -- Invis hanya di kolom kanan, di atas FAKE PERKS
+	HV.addModuleRow({ noFallSec }, { fakePerkSec })
+	HV.addModuleRow({ genFreeSec }, { palletSec })
+	HV.addModuleRow({}, { trapSec })
+	HV.addModuleRow({ moveSec }, {})
 end
 
 -- Navigasi + UI floating + event runtime dibungkus fungsi sendiri agar local register
@@ -24809,22 +24810,22 @@ end
 -- ============================================================================
 -- -- NAVIGASI HALAMAN --
 -- ============================================================================
-GUIRefs.Pages = {
-	{ Name = "Home",     Subtitle = "Script information, links & redeem key",        Icon = "home",     Color = Color3.fromRGB(150, 142, 190), Build = buildHome },
-	{ Name = "Survivor", Subtitle = "Twist of Fate • Skill Check", Icon = "shield",   Color = Color3.fromRGB(116, 152, 178), Build = buildSurvivor },
-	{ Name = "Visuals",  Subtitle = "Player, killer & object ESP",                   Icon = "eye",      Color = Color3.fromRGB(104, 144, 172), Build = buildVisuals },
-	{ Name = "Killer",   Subtitle = "Combat & killer tracking tools",                Icon = "flame",    Color = Color3.fromRGB(168, 128, 132), Build = buildKiller },
-	{ Name = "Misc",     Subtitle = "Server settings, FPS booster & anti AFK",        Icon = "layers",   Color = Color3.fromRGB(160, 148, 122), Build = buildMisc },
-	{ Name = "Music",    Subtitle = "Asset ID music player & playlist", Icon = "music", Color = Color3.fromRGB(186, 156, 130), Build = HanxTrendingMusic.BuildMusicPage },
-	{ Name = "Config",   Subtitle = "Save presets, multi load & auto load",          Icon = "settings", Color = Color3.fromRGB(118, 160, 142), Build = buildConfig },
+HV.GUIRefs.Pages = {
+	{ Name = "Home",     Subtitle = "Script information, links & redeem key",        Icon = "home",     Color = Color3.fromRGB(150, 142, 190), Build = HV.buildHome },
+	{ Name = "Survivor", Subtitle = "Twist of Fate • Skill Check", Icon = "shield",   Color = Color3.fromRGB(116, 152, 178), Build = HV.buildSurvivor },
+	{ Name = "Visuals",  Subtitle = "Player, killer & object ESP",                   Icon = "eye",      Color = Color3.fromRGB(104, 144, 172), Build = HV.buildVisuals },
+	{ Name = "Killer",   Subtitle = "Combat & killer tracking tools",                Icon = "flame",    Color = Color3.fromRGB(168, 128, 132), Build = HV.buildKiller },
+	{ Name = "Misc",     Subtitle = "Server settings, FPS booster & anti AFK",        Icon = "layers",   Color = Color3.fromRGB(160, 148, 122), Build = HV.buildMisc },
+	{ Name = "Music",    Subtitle = "Asset ID music player & playlist", Icon = "music", Color = Color3.fromRGB(186, 156, 130), Build = HV.HanxTrendingMusic.BuildMusicPage },
+	{ Name = "Config",   Subtitle = "Save presets, multi load & auto load",          Icon = "settings", Color = Color3.fromRGB(118, 160, 142), Build = HV.buildConfig },
 }
 
-local NAV_TEXT = Color3.fromRGB(234, 236, 242)
+HV.NAV_TEXT = Color3.fromRGB(234, 236, 242)
 
-GUIRefs.navButtons = {}
-GUIRefs.activePageName = nil
+HV.GUIRefs.navButtons = {}
+HV.GUIRefs.activePageName = nil
 
-local function playPageTransition(layout)
+function HV.playPageTransition(layout)
 	if not layout then return end
 	local targets = {}
 	for _, t in ipairs({ layout.scroll, layout.stage, layout.leftScroll, layout.rightScroll, layout.left, layout.right }) do
@@ -24833,11 +24834,11 @@ local function playPageTransition(layout)
 	for _, t in ipairs(targets) do
 		local basePos = t.Position
 		t.Position = basePos + UDim2.fromOffset(16, 0)
-		tween(t, { Position = basePos }, 0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+		HV.tween(t, { Position = basePos }, 0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 	end
-	local oldVeil = GUIRefs.Columns:FindFirstChild("HanxPageFade")
+	local oldVeil = HV.GUIRefs.Columns:FindFirstChild("HanxPageFade")
 	if oldVeil then pcall(function() oldVeil:Destroy() end) end
-	local veil = make("Frame", {
+	local veil = HV.make("Frame", {
 		Name = "HanxPageFade",
 		BackgroundColor3 = Color3.fromRGB(10, 7, 22),
 		BackgroundTransparency = 0.62,
@@ -24845,125 +24846,125 @@ local function playPageTransition(layout)
 		Size = UDim2.new(1, 0, 1, 0),
 		Position = UDim2.new(0, 0, 0, 0),
 		ZIndex = 40,
-	}, GUIRefs.Columns)
+	}, HV.GUIRefs.Columns)
 	corner(veil, 16)
-	tween(veil, { BackgroundTransparency = 1 }, 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+	HV.tween(veil, { BackgroundTransparency = 1 }, 0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
 	task.delay(0.34, function()
 		if veil and veil.Parent then pcall(function() veil:Destroy() end) end
 	end)
 end
 
-local function selectPage(page)
-	if not page or GUIRefs.activePageName == page.Name then return end
-	GUIRefs.activePageName = page.Name
-	GUIRefs.PageTitle.Text = page.Name
-	GUIRefs.PageSubTitle.Text = page.Subtitle
-	GUIRefs.pageColor = page.Color or Color3.fromRGB(234, 236, 242)
-	clearColumns()
-	local layout = setupPageLayout(page.Name)
+function HV.selectPage(page)
+	if not page or HV.GUIRefs.activePageName == page.Name then return end
+	HV.GUIRefs.activePageName = page.Name
+	HV.GUIRefs.PageTitle.Text = page.Name
+	HV.GUIRefs.PageSubTitle.Text = page.Subtitle
+	HV.GUIRefs.pageColor = page.Color or Color3.fromRGB(234, 236, 242)
+	HV.clearColumns()
+	local layout = HV.setupPageLayout(page.Name)
 	local ok, err = pcall(page.Build)
 	if not ok then
-		warn("Page build failed [" .. safeToString(page.Name, "?") .. "]:", safeToString(err, "unknown"))
+		warn("Page build failed [" .. HV.safeToString(page.Name, "?") .. "]:", HV.safeToString(err, "unknown"))
 	end
-	finishPageLayout()
-	for _, fn in ipairs(PageSyncHooks) do
+	HV.finishPageLayout()
+	for _, fn in ipairs(HV.PageSyncHooks) do
 		pcall(fn)
 	end
-	tickVipState()
-	pcall(playPageTransition, layout)
+	HV.tickVipState()
+	pcall(HV.playPageTransition, layout)
 
-	for name, entry in pairs(GUIRefs.navButtons) do
+	for name, entry in pairs(HV.GUIRefs.navButtons) do
 		local selected = (name == page.Name)
-		tween(entry.button, {
-			BackgroundColor3 = WHITE,
+		HV.tween(entry.button, {
+			BackgroundColor3 = HV.WHITE,
 			BackgroundTransparency = selected and 0.85 or 1,
 		}, 0.2)
-		entry.stroke.Color = WHITE
+		entry.stroke.Color = HV.WHITE
 		entry.stroke.Transparency = selected and 0.75 or 0.92
-		entry.label.TextColor3 = selected and WHITE or NAV_TEXT
-		setIconGlyph(entry.icon, entry.iconName, 15, selected and WHITE or NAV_TEXT)
+		entry.label.TextColor3 = selected and HV.WHITE or HV.NAV_TEXT
+		HV.setIconGlyph(entry.icon, entry.iconName, 15, selected and HV.WHITE or HV.NAV_TEXT)
 	end
-	GUIRefs.PageSubTitle.TextColor3 = NAV_TEXT
+	HV.GUIRefs.PageSubTitle.TextColor3 = HV.NAV_TEXT
 end
-GUIRefs.SelectPage = selectPage
+HV.GUIRefs.SelectPage = HV.selectPage
 
-local navGap = 10
-local navRowHeight = UDim2.new(1, 0, 1 / #GUIRefs.Pages, -((#GUIRefs.Pages - 1) * navGap + navGap) / #GUIRefs.Pages)
+HV.navGap = 10
+HV.navRowHeight = UDim2.new(1, 0, 1 / #HV.GUIRefs.Pages, -((#HV.GUIRefs.Pages - 1) * HV.navGap + HV.navGap) / #HV.GUIRefs.Pages)
 
 -- Dibuat dalam fungsi terpisah supaya local register main chunk tidak bocor lewat loop UI.
-local function buildNavButton(page, idx, rowHeight)
-	local navBtn = make("TextButton", {
+function HV.buildNavButton(page, idx, rowHeight)
+	local navBtn = HV.make("TextButton", {
 		Name = "Nav_" .. page.Name,
 		LayoutOrder = idx,
 		AutoButtonColor = false,
-		BackgroundColor3 = WHITE,
+		BackgroundColor3 = HV.WHITE,
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		Size = rowHeight,
 		Text = "",
-	}, GUIRefs.NavScroll)
+	}, HV.GUIRefs.NavScroll)
 	corner(navBtn, 12)
-	local nStroke = stroke(navBtn, WHITE, 1.15, 0.92)
-	local navScale = make("UIScale", { Scale = 1 }, navBtn)
+	local nStroke = HV.stroke(navBtn, HV.WHITE, 1.15, 0.92)
+	local navScale = HV.make("UIScale", { Scale = 1 }, navBtn)
 
-	local icon = addIcon(navBtn, page.Icon, 15, NAV_TEXT, UDim2.new(0, 12, 0.5, 0), Vector2.new(0, 0.5))
-	local label = make("TextLabel", {
+	local icon = HV.addIcon(navBtn, page.Icon, 15, HV.NAV_TEXT, UDim2.new(0, 12, 0.5, 0), Vector2.new(0, 0.5))
+	local label = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(34, 0),
 		Size = UDim2.new(1, -40, 1, 0),
 		Text = page.Name,
-		TextColor3 = NAV_TEXT,
-		TextSize = fsz(11.5),
+		TextColor3 = HV.NAV_TEXT,
+		TextSize = HV.fsz(11.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, navBtn)
 
-	GUIRefs.navButtons[page.Name] = {
+	HV.GUIRefs.navButtons[page.Name] = {
 		button = navBtn,
 		stroke = nStroke,
 		icon = icon,
 		iconName = page.Icon,
 		label = label,
-		color = NAV_TEXT,
+		color = HV.NAV_TEXT,
 	}
 
-	trackConn(navBtn.MouseEnter:Connect(function()
-		if GUIRefs.activePageName ~= page.Name then
-			tween(navBtn, { BackgroundColor3 = WHITE, BackgroundTransparency = 0.94 }, 0.16)
+	HV.trackConn(navBtn.MouseEnter:Connect(function()
+		if HV.GUIRefs.activePageName ~= page.Name then
+			HV.tween(navBtn, { BackgroundColor3 = HV.WHITE, BackgroundTransparency = 0.94 }, 0.16)
 		end
 	end))
-	trackConn(navBtn.MouseLeave:Connect(function()
-		if GUIRefs.activePageName ~= page.Name then
-			tween(navBtn, { BackgroundColor3 = WHITE, BackgroundTransparency = 1 }, 0.2)
+	HV.trackConn(navBtn.MouseLeave:Connect(function()
+		if HV.GUIRefs.activePageName ~= page.Name then
+			HV.tween(navBtn, { BackgroundColor3 = HV.WHITE, BackgroundTransparency = 1 }, 0.2)
 		end
-		pcall(function() tween(navScale, { Scale = 1 }, 0.16) end)
+		pcall(function() HV.tween(navScale, { Scale = 1 }, 0.16) end)
 	end))
-	trackConn(navBtn.InputBegan:Connect(function(inp)
+	HV.trackConn(navBtn.InputBegan:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			pcall(function() tween(navScale, { Scale = 0.96 }, 0.06) end)
+			pcall(function() HV.tween(navScale, { Scale = 0.96 }, 0.06) end)
 		end
 	end))
-	trackConn(navBtn.InputEnded:Connect(function(inp)
+	HV.trackConn(navBtn.InputEnded:Connect(function(inp)
 		if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-			pcall(function() tween(navScale, { Scale = 1 }, 0.16) end)
+			pcall(function() HV.tween(navScale, { Scale = 1 }, 0.16) end)
 		end
 	end))
-	trackConn(navBtn.MouseButton1Click:Connect(function()
-		if GUIRefs.playNavClick then GUIRefs.playNavClick() end
-		selectPage(page)
+	HV.trackConn(navBtn.MouseButton1Click:Connect(function()
+		if HV.GUIRefs.playNavClick then HV.GUIRefs.playNavClick() end
+		HV.selectPage(page)
 	end))
 end
 
-for idx, page in ipairs(GUIRefs.Pages) do
-	buildNavButton(page, idx, navRowHeight)
+for idx, page in ipairs(HV.GUIRefs.Pages) do
+	HV.buildNavButton(page, idx, HV.navRowHeight)
 end
 
-local function applySearchFilter(rawQuery)
-	local q = string.lower(string.match(safeToString(rawQuery, ""), "^%s*(.-)%s*$") or "")
+function HV.applySearchFilter(rawQuery)
+	local q = string.lower(string.match(HV.safeToString(rawQuery, ""), "^%s*(.-)%s*$") or "")
 	local firstMatchPage = nil
 
-	for _, page in ipairs(GUIRefs.Pages) do
-		local entry = GUIRefs.navButtons[page.Name]
+	for _, page in ipairs(HV.GUIRefs.Pages) do
+		local entry = HV.GUIRefs.navButtons[page.Name]
 		if entry then
 			local match = (q == "") or string.find(string.lower(page.Name), q, 1, true) ~= nil
 			entry.button.Visible = match
@@ -24973,22 +24974,22 @@ local function applySearchFilter(rawQuery)
 		end
 	end
 
-	if q ~= "" and firstMatchPage and GUIRefs.activePageName ~= firstMatchPage.Name then
-		selectPage(firstMatchPage)
-	elseif q == "" and not GUIRefs.activePageName then
-		selectPage(GUIRefs.Pages[1])
+	if q ~= "" and firstMatchPage and HV.GUIRefs.activePageName ~= firstMatchPage.Name then
+		HV.selectPage(firstMatchPage)
+	elseif q == "" and not HV.GUIRefs.activePageName then
+		HV.selectPage(HV.GUIRefs.Pages[1])
 	end
 
-	local layout = ActiveLayout
-	for _, sec in ipairs(GUIRefs.Columns:GetDescendants()) do
+	local layout = HV.ActiveLayout
+	for _, sec in ipairs(HV.GUIRefs.Columns:GetDescendants()) do
 		if sec:IsA("Frame") and string.sub(sec.Name, 1, 8) == "Section_" then
 			local anyItemVisible = false
 			for _, child in ipairs(sec:GetChildren()) do
 				if child:IsA("GuiObject") and child.LayoutOrder > 0 then
 					local lbl = child:FindFirstChildWhichIsA("TextLabel", true)
 					local itemMatch = (q == "")
-						or (lbl and string.find(string.lower(safeToString(lbl.Text, "")), q, 1, true) ~= nil)
-						or string.find(string.lower(safeToString(sec.Name, "")), q, 1, true) ~= nil
+						or (lbl and string.find(string.lower(HV.safeToString(lbl.Text, "")), q, 1, true) ~= nil)
+						or string.find(string.lower(HV.safeToString(sec.Name, "")), q, 1, true) ~= nil
 					child.Visible = itemMatch == true
 					if child.Visible then anyItemVisible = true end
 				end
@@ -25015,7 +25016,7 @@ local function applySearchFilter(rawQuery)
 			pair.leftSlot.Visible = (not hl) or al
 			pair.rightSlot.Visible = (not hr) or ar
 		end
-		scheduleSyncLayout(layout)
+		HV.scheduleSyncLayout(layout)
 	elseif layout and layout.mode == "single" and layout.scroll then
 		for _, slot in ipairs(layout.scroll:GetChildren()) do
 			if slot:IsA("Frame") and string.sub(slot.Name, 1, 5) == "MRow_" then
@@ -25033,32 +25034,32 @@ local function applySearchFilter(rawQuery)
 	end
 end
 
-trackConn(GUIRefs.SearchInput:GetPropertyChangedSignal("Text"):Connect(function()
-	applySearchFilter(GUIRefs.SearchInput.Text)
+HV.trackConn(HV.GUIRefs.SearchInput:GetPropertyChangedSignal("Text"):Connect(function()
+	HV.applySearchFilter(HV.GUIRefs.SearchInput.Text)
 end))
 
 -- ============================================================================
 -- -- FLOATING ICON DRAGGABLE + DRAG WINDOW + MINIMIZE / EXPAND / CLOSE --
 -- ============================================================================
-GUIRefs.FloatButton = make("TextButton", {
+HV.GUIRefs.FloatButton = HV.make("TextButton", {
 	Name = "HanxHubV4_FloatingIcon",
 	AutoButtonColor = false,
 	AnchorPoint = Vector2.new(0, 0),
 	Position = UDim2.fromOffset(18, 86),
 	Size = UDim2.fromOffset(118, 48),
-	BackgroundColor3 = Theme.Sidebar,
+	BackgroundColor3 = HV.Theme.Sidebar,
 	BackgroundTransparency = 0.06,
 	BorderSizePixel = 0,
 	Text = "",
 	Visible = false,
 	ZIndex = 60,
-}, GUIRefs.ScreenGui)
-corner(GUIRefs.FloatButton, 14)
-GUIRefs.floatStroke = stroke(GUIRefs.FloatButton, Theme.Stroke, 1.2, 0.25)
-attachStaticRoundedBg(GUIRefs.FloatButton, 0.52, 14)
+}, HV.GUIRefs.ScreenGui)
+corner(HV.GUIRefs.FloatButton, 14)
+HV.GUIRefs.floatStroke = HV.stroke(HV.GUIRefs.FloatButton, HV.Theme.Stroke, 1.2, 0.25)
+HV.attachStaticRoundedBg(HV.GUIRefs.FloatButton, 0.52, 14)
 
 -- Kiri: logo bulat. Ini area KETUK (buka GUI).
-local floatLogoCard = make("Frame", {
+HV.floatLogoCard = HV.make("Frame", {
 	Name = "FloatLogoCard",
 	BackgroundColor3 = Color3.fromRGB(15, 14, 28),
 	BackgroundTransparency = 0.02,
@@ -25066,53 +25067,53 @@ local floatLogoCard = make("Frame", {
 	Position = UDim2.fromOffset(6, 6),
 	Size = UDim2.fromOffset(36, 36),
 	ZIndex = 61,
-}, GUIRefs.FloatButton)
-corner(floatLogoCard, 11)
-stroke(floatLogoCard, Theme.Stroke, 1, 0.45)
+}, HV.GUIRefs.FloatButton)
+corner(HV.floatLogoCard, 11)
+HV.stroke(HV.floatLogoCard, HV.Theme.Stroke, 1, 0.45)
 
-GUIRefs.floatLogo = make("ImageLabel", {
+HV.GUIRefs.floatLogo = HV.make("ImageLabel", {
 	Name = "FloatLogo",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
 	Size = UDim2.new(1, -6, 1, -6),
 	BackgroundTransparency = 1,
-	Image = HANX_ASSETS.minisize_logo_id,
+	Image = HV.HANX_ASSETS.minisize_logo_id,
 	ScaleType = Enum.ScaleType.Fit,
 	ZIndex = 62,
-}, floatLogoCard)
-corner(GUIRefs.floatLogo, 8)
+}, HV.floatLogoCard)
+corner(HV.GUIRefs.floatLogo, 8)
 
 -- Tengah: nama + petunjuk ketuk.
-local floatTitle = make("TextLabel", {
+HV.floatTitle = HV.make("TextLabel", {
 	Name = "FloatTitle",
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(48, 9),
 	Size = UDim2.fromOffset(46, 14),
 	Text = "HANX HUB",
-	TextColor3 = WHITE,
-	TextSize = fsz(9.5),
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(9.5),
 	Font = Enum.Font.GothamBlack,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextTruncate = Enum.TextTruncate.AtEnd,
 	ZIndex = 62,
-}, GUIRefs.FloatButton)
+}, HV.GUIRefs.FloatButton)
 
-local floatHint = make("TextLabel", {
+HV.floatHint = HV.make("TextLabel", {
 	Name = "FloatHint",
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(48, 24),
 	Size = UDim2.fromOffset(46, 12),
 	Text = "Tap to open",
-	TextColor3 = Theme.Muted,
-	TextSize = fsz(7.4),
+	TextColor3 = HV.Theme.Muted,
+	TextSize = HV.fsz(7.4),
 	Font = Enum.Font.GothamSemibold,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextTruncate = Enum.TextTruncate.AtEnd,
 	ZIndex = 62,
-}, GUIRefs.FloatButton)
+}, HV.GUIRefs.FloatButton)
 
 -- Kanan: gagang geser (titik-titik). Ini area GESER.
-local floatGrip = make("Frame", {
+HV.floatGrip = HV.make("Frame", {
 	Name = "FloatGrip",
 	BackgroundColor3 = Color3.fromRGB(36, 34, 62),
 	BackgroundTransparency = 0.1,
@@ -25120,13 +25121,13 @@ local floatGrip = make("Frame", {
 	Position = UDim2.new(1, -22, 0, 5),
 	Size = UDim2.fromOffset(17, 38),
 	ZIndex = 61,
-}, GUIRefs.FloatButton)
-corner(floatGrip, 8)
-stroke(floatGrip, Theme.Stroke, 1, 0.5)
+}, HV.GUIRefs.FloatButton)
+corner(HV.floatGrip, 8)
+HV.stroke(HV.floatGrip, HV.Theme.Stroke, 1, 0.5)
 
 for col = 0, 1 do
 	for row = 0, 2 do
-		local dot = make("Frame", {
+		local dot = HV.make("Frame", {
 			Name = "GripDot",
 			BackgroundColor3 = Color3.fromRGB(196, 192, 226),
 			BackgroundTransparency = 0.15,
@@ -25135,32 +25136,32 @@ for col = 0, 1 do
 			Position = UDim2.new(0.5, (col == 0) and -3 or 3, 0.5, (row - 1) * 6),
 			Size = UDim2.fromOffset(3, 3),
 			ZIndex = 63,
-		}, floatGrip)
+		}, HV.floatGrip)
 		corner(dot, 99)
 	end
 end
 
-GUIRefs.isExpanded = false
-GUIRefs.savedPreExpandSize = GUIRefs.Root.Size
-GUIRefs.savedPreExpandPos = GUIRefs.Root.Position
+HV.GUIRefs.isExpanded = false
+HV.GUIRefs.savedPreExpandSize = HV.GUIRefs.Root.Size
+HV.GUIRefs.savedPreExpandPos = HV.GUIRefs.Root.Position
 
-local function setMainVisible(visible)
-	if unloaded then return end
+function HV.setMainVisible(visible)
+	if HV.unloaded then return end
 	if visible then
-		lockRootInsideScreen()
-		GUIRefs.Root.Visible = true
-		GUIRefs.FloatButton.Visible = false
+		HV.lockRootInsideScreen()
+		HV.GUIRefs.Root.Visible = true
+		HV.GUIRefs.FloatButton.Visible = false
 	else
-		GUIRefs.Root.Visible = false
-		GUIRefs.FloatButton.Visible = true
-		lockFloatInsideScreen()
+		HV.GUIRefs.Root.Visible = false
+		HV.GUIRefs.FloatButton.Visible = true
+		HV.lockFloatInsideScreen()
 		-- Minimize GUI tidak menghentikan musik. Musik tetap jalan.
 	end
 end
 
 -- Saat tombol "+" (perbesar) dipakai, ukuran teks ikut membesar.
-GUIRefs.expandFontFactor = 1
-local function applyFontScaleTo(inst, factor)
+HV.GUIRefs.expandFontFactor = 1
+function HV.applyFontScaleTo(inst, factor)
 	if inst:IsA("TextLabel") or inst:IsA("TextButton") or inst:IsA("TextBox") then
 		if not inst:GetAttribute("HanxBaseTextSize") then
 			inst:SetAttribute("HanxBaseTextSize", inst.TextSize)
@@ -25177,150 +25178,150 @@ local function applyFontScaleTo(inst, factor)
 		if inst.MaxTextSize ~= newMax then inst.MaxTextSize = newMax end
 	end
 end
-local function applyExpandedFontScale(factor)
-	GUIRefs.expandFontFactor = factor or 1
-	if not GUIRefs.Root then return end
-	for _, d in ipairs(GUIRefs.Root:GetDescendants()) do
-		pcall(applyFontScaleTo, d, GUIRefs.expandFontFactor)
+function HV.applyExpandedFontScale(factor)
+	HV.GUIRefs.expandFontFactor = factor or 1
+	if not HV.GUIRefs.Root then return end
+	for _, d in ipairs(HV.GUIRefs.Root:GetDescendants()) do
+		pcall(HV.applyFontScaleTo, d, HV.GUIRefs.expandFontFactor)
 	end
 end
-if GUIRefs.Root then
-	GUIRefs.Root.DescendantAdded:Connect(function(d)
-		local f = GUIRefs.expandFontFactor or 1
+if HV.GUIRefs.Root then
+	HV.GUIRefs.Root.DescendantAdded:Connect(function(d)
+		local f = HV.GUIRefs.expandFontFactor or 1
 		if f > 1 then
 			task.defer(function()
-				if d and d.Parent then pcall(applyFontScaleTo, d, GUIRefs.expandFontFactor or 1) end
+				if d and d.Parent then pcall(HV.applyFontScaleTo, d, HV.GUIRefs.expandFontFactor or 1) end
 			end)
 		end
 	end)
 end
 
-local function toggleExpand()
-	if not GUIRefs.Root or not GUIRefs.Root.Parent then return end
+function HV.toggleExpand()
+	if not HV.GUIRefs.Root or not HV.GUIRefs.Root.Parent then return end
 	local cam = workspace.CurrentCamera
 	local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
-	local sc = math.max(GUIRefs.UIScale.Scale or 1, 0.05)
+	local sc = math.max(HV.GUIRefs.UIScale.Scale or 1, 0.05)
 
-	if not GUIRefs.isExpanded then
-		GUIRefs.savedPreExpandSize = GUIRefs.Root.Size
-		GUIRefs.savedPreExpandPos = GUIRefs.Root.Position
-		GUIRefs.isExpanded = true
+	if not HV.GUIRefs.isExpanded then
+		HV.GUIRefs.savedPreExpandSize = HV.GUIRefs.Root.Size
+		HV.GUIRefs.savedPreExpandPos = HV.GUIRefs.Root.Position
+		HV.GUIRefs.isExpanded = true
 
-		local baseW = math.max(tonumber(GUIRefs.savedPreExpandSize.X.Offset) or GUIRefs.baseWidth, 1)
-		local targetW = math.floor(((vp.X - GUIRefs.screenMargin * 2) / sc))
-		local targetH = math.floor(((vp.Y - GUIRefs.screenMargin * 2) / sc))
-		GUIRefs.Root.Size = UDim2.fromOffset(math.max(420, targetW), math.max(300, targetH))
-		GUIRefs.Root.Position = UDim2.fromScale(0.5, 0.5)
+		local baseW = math.max(tonumber(HV.GUIRefs.savedPreExpandSize.X.Offset) or HV.GUIRefs.baseWidth, 1)
+		local targetW = math.floor(((vp.X - HV.GUIRefs.screenMargin * 2) / sc))
+		local targetH = math.floor(((vp.Y - HV.GUIRefs.screenMargin * 2) / sc))
+		HV.GUIRefs.Root.Size = UDim2.fromOffset(math.max(420, targetW), math.max(300, targetH))
+		HV.GUIRefs.Root.Position = UDim2.fromScale(0.5, 0.5)
 		-- Teks ikut membesar sebanding pelebaran panel (dibatasi supaya tetap enak dibaca).
-		local fontFactor = safeClamp((tonumber(GUIRefs.Root.Size.X.Offset) or targetW) / baseW, 1.05, 1.35)
-		applyExpandedFontScale(fontFactor)
-		lockRootInsideScreen()
+		local fontFactor = HV.safeClamp((tonumber(HV.GUIRefs.Root.Size.X.Offset) or targetW) / baseW, 1.05, 1.35)
+		HV.applyExpandedFontScale(fontFactor)
+		HV.lockRootInsideScreen()
 	else
-		GUIRefs.isExpanded = false
-		GUIRefs.Root.Size = GUIRefs.savedPreExpandSize
-		GUIRefs.Root.Position = GUIRefs.savedPreExpandPos
-		applyExpandedFontScale(1)
-		lockRootInsideScreen()
+		HV.GUIRefs.isExpanded = false
+		HV.GUIRefs.Root.Size = HV.GUIRefs.savedPreExpandSize
+		HV.GUIRefs.Root.Position = HV.GUIRefs.savedPreExpandPos
+		HV.applyExpandedFontScale(1)
+		HV.lockRootInsideScreen()
 	end
 end
 
-trackConn(GUIRefs.ExpandBtn.MouseButton1Click:Connect(function()
-	toggleExpand()
+HV.trackConn(HV.GUIRefs.ExpandBtn.MouseButton1Click:Connect(function()
+	HV.toggleExpand()
 end))
 
-trackConn(GUIRefs.Minimize.MouseButton1Click:Connect(function()
-	setMainVisible(false)
+HV.trackConn(HV.GUIRefs.Minimize.MouseButton1Click:Connect(function()
+	HV.setMainVisible(false)
 end))
 
 -- Buka / tutup GUI + Free Cursor pakai tombol Shift Kanan (satu tombol).
-trackConn(UserInputService.InputBegan:Connect(function(input, gp)
-	if gp or unloaded then return end
+HV.trackConn(HV.UserInputService.InputBegan:Connect(function(input, gp)
+	if gp or HV.unloaded then return end
 	if input.KeyCode == Enum.KeyCode.RightShift then
-		setMainVisible(not (GUIRefs.Root.Visible == true))
-		local cb = Callbacks["Misc / CamDBDFreeCursor"]
-		if type(cb) == "function" then cb(not (FeatureState.CamDBDFreeCursor == true)) else FeatureState.CamDBDFreeCursor = not (FeatureState.CamDBDFreeCursor == true) end
-		pcall(refreshToggleVisuals)
+		HV.setMainVisible(not (HV.GUIRefs.Root.Visible == true))
+		local cb = HV.Callbacks["Misc / CamDBDFreeCursor"]
+		if type(cb) == "function" then cb(not (HV.FeatureState.CamDBDFreeCursor == true)) else HV.FeatureState.CamDBDFreeCursor = not (HV.FeatureState.CamDBDFreeCursor == true) end
+		pcall(HV.refreshToggleVisuals)
 	end
 end))
 
-GUIRefs.floatDragging = false
-GUIRefs.floatDragStartInput = Vector2.zero
-GUIRefs.floatDragStartPos = Vector2.zero
-GUIRefs.floatMoved = false
+HV.GUIRefs.floatDragging = false
+HV.GUIRefs.floatDragStartInput = Vector2.zero
+HV.GUIRefs.floatDragStartPos = Vector2.zero
+HV.GUIRefs.floatMoved = false
 
-trackConn(GUIRefs.FloatButton.InputBegan:Connect(function(input)
+HV.trackConn(HV.GUIRefs.FloatButton.InputBegan:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		GUIRefs.floatDragging = true
-		GUIRefs.floatMoved = false
-		GUIRefs.floatDragStartInput = Vector2.new(input.Position.X, input.Position.Y)
-		GUIRefs.floatDragStartPos = Vector2.new(GUIRefs.FloatButton.Position.X.Offset, GUIRefs.FloatButton.Position.Y.Offset)
-		tween(GUIRefs.FloatButton, { BackgroundColor3 = Theme.Hover }, 0.12)
-		tween(GUIRefs.floatStroke, { Color = Color3.fromRGB(150, 140, 220), Transparency = 0.05 }, 0.12)
+		HV.GUIRefs.floatDragging = true
+		HV.GUIRefs.floatMoved = false
+		HV.GUIRefs.floatDragStartInput = Vector2.new(input.Position.X, input.Position.Y)
+		HV.GUIRefs.floatDragStartPos = Vector2.new(HV.GUIRefs.FloatButton.Position.X.Offset, HV.GUIRefs.FloatButton.Position.Y.Offset)
+		HV.tween(HV.GUIRefs.FloatButton, { BackgroundColor3 = HV.Theme.Hover }, 0.12)
+		HV.tween(HV.GUIRefs.floatStroke, { Color = Color3.fromRGB(150, 140, 220), Transparency = 0.05 }, 0.12)
 	end
 end))
 
-trackConn(UserInputService.InputChanged:Connect(function(input)
-	if not GUIRefs.floatDragging or not GUIRefs.FloatButton.Visible then return end
+HV.trackConn(HV.UserInputService.InputChanged:Connect(function(input)
+	if not HV.GUIRefs.floatDragging or not HV.GUIRefs.FloatButton.Visible then return end
 	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-		local delta = Vector2.new(input.Position.X, input.Position.Y) - GUIRefs.floatDragStartInput
+		local delta = Vector2.new(input.Position.X, input.Position.Y) - HV.GUIRefs.floatDragStartInput
 		if delta.Magnitude > 5 then
-			GUIRefs.floatMoved = true
+			HV.GUIRefs.floatMoved = true
 		end
-		GUIRefs.FloatButton.Position = UDim2.fromOffset(
-			math.floor(GUIRefs.floatDragStartPos.X + delta.X + 0.5),
-			math.floor(GUIRefs.floatDragStartPos.Y + delta.Y + 0.5)
+		HV.GUIRefs.FloatButton.Position = UDim2.fromOffset(
+			math.floor(HV.GUIRefs.floatDragStartPos.X + delta.X + 0.5),
+			math.floor(HV.GUIRefs.floatDragStartPos.Y + delta.Y + 0.5)
 		)
-		lockFloatInsideScreen()
+		HV.lockFloatInsideScreen()
 	end
 end))
 
-trackConn(UserInputService.InputEnded:Connect(function(input)
+HV.trackConn(HV.UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		if GUIRefs.floatDragging then
-			GUIRefs.floatDragging = false
-			lockFloatInsideScreen()
-			tween(GUIRefs.FloatButton, { BackgroundColor3 = Theme.Sidebar }, 0.16)
-			tween(GUIRefs.floatStroke, { Color = Theme.Stroke, Transparency = 0.25 }, 0.16)
-			if not GUIRefs.floatMoved then
-				setMainVisible(true)
+		if HV.GUIRefs.floatDragging then
+			HV.GUIRefs.floatDragging = false
+			HV.lockFloatInsideScreen()
+			HV.tween(HV.GUIRefs.FloatButton, { BackgroundColor3 = HV.Theme.Sidebar }, 0.16)
+			HV.tween(HV.GUIRefs.floatStroke, { Color = HV.Theme.Stroke, Transparency = 0.25 }, 0.16)
+			if not HV.GUIRefs.floatMoved then
+				HV.setMainVisible(true)
 			end
 		end
 	end
 end))
 
-GUIRefs.winDragging = false
-GUIRefs.winDragStartInput = Vector2.zero
-GUIRefs.winDragStartOffset = Vector2.zero
+HV.GUIRefs.winDragging = false
+HV.GUIRefs.winDragStartInput = Vector2.zero
+HV.GUIRefs.winDragStartOffset = Vector2.zero
 
-local function beginWinDrag(input)
-	if GUIRefs.isExpanded or not GUIRefs.Root.Visible then return end
+function HV.beginWinDrag(input)
+	if HV.GUIRefs.isExpanded or not HV.GUIRefs.Root.Visible then return end
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		GUIRefs.winDragging = true
-		GUIRefs.winDragStartInput = Vector2.new(input.Position.X, input.Position.Y)
-		GUIRefs.winDragStartOffset = Vector2.new(GUIRefs.Root.Position.X.Offset, GUIRefs.Root.Position.Y.Offset)
+		HV.GUIRefs.winDragging = true
+		HV.GUIRefs.winDragStartInput = Vector2.new(input.Position.X, input.Position.Y)
+		HV.GUIRefs.winDragStartOffset = Vector2.new(HV.GUIRefs.Root.Position.X.Offset, HV.GUIRefs.Root.Position.Y.Offset)
 	end
 end
 
-trackConn(GUIRefs.DragHeaderStrip.InputBegan:Connect(beginWinDrag))
+HV.trackConn(HV.GUIRefs.DragHeaderStrip.InputBegan:Connect(HV.beginWinDrag))
 
-trackConn(UserInputService.InputChanged:Connect(function(input)
-	if not GUIRefs.winDragging or GUIRefs.isExpanded or not GUIRefs.Root.Visible then return end
+HV.trackConn(HV.UserInputService.InputChanged:Connect(function(input)
+	if not HV.GUIRefs.winDragging or HV.GUIRefs.isExpanded or not HV.GUIRefs.Root.Visible then return end
 	if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then
-		local sc = math.max(GUIRefs.UIScale.Scale or 1, 0.05)
-		local delta = (Vector2.new(input.Position.X, input.Position.Y) - GUIRefs.winDragStartInput) / sc
-		GUIRefs.Root.Position = UDim2.new(
-			0.5, math.floor(GUIRefs.winDragStartOffset.X + delta.X + 0.5),
-			0.5, math.floor(GUIRefs.winDragStartOffset.Y + delta.Y + 0.5)
+		local sc = math.max(HV.GUIRefs.UIScale.Scale or 1, 0.05)
+		local delta = (Vector2.new(input.Position.X, input.Position.Y) - HV.GUIRefs.winDragStartInput) / sc
+		HV.GUIRefs.Root.Position = UDim2.new(
+			0.5, math.floor(HV.GUIRefs.winDragStartOffset.X + delta.X + 0.5),
+			0.5, math.floor(HV.GUIRefs.winDragStartOffset.Y + delta.Y + 0.5)
 		)
-		lockRootInsideScreen()
+		HV.lockRootInsideScreen()
 	end
 end))
 
-trackConn(UserInputService.InputEnded:Connect(function(input)
+HV.trackConn(HV.UserInputService.InputEnded:Connect(function(input)
 	if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-		if GUIRefs.winDragging then
-			GUIRefs.winDragging = false
-			lockRootInsideScreen()
+		if HV.GUIRefs.winDragging then
+			HV.GUIRefs.winDragging = false
+			HV.lockRootInsideScreen()
 		end
 	end
 end))
@@ -25328,7 +25329,7 @@ end))
 -- ============================================================================
 -- -- KONFIRMASI CLOSE --
 -- ============================================================================
-GUIRefs.ConfirmBackdrop = make("Frame", {
+HV.GUIRefs.ConfirmBackdrop = HV.make("Frame", {
 	Name = "CloseConfirmBackdrop",
 	Size = UDim2.fromScale(1, 1),
 	Position = UDim2.fromScale(0, 0),
@@ -25337,111 +25338,111 @@ GUIRefs.ConfirmBackdrop = make("Frame", {
 	BorderSizePixel = 0,
 	Visible = false,
 	ZIndex = 40,
-}, GUIRefs.Root)
-corner(GUIRefs.ConfirmBackdrop, GUIRefs.panelRadius)
+}, HV.GUIRefs.Root)
+corner(HV.GUIRefs.ConfirmBackdrop, HV.GUIRefs.panelRadius)
 
-GUIRefs.ConfirmBox = make("Frame", {
+HV.GUIRefs.ConfirmBox = HV.make("Frame", {
 	Name = "CloseConfirmBox",
 	AnchorPoint = Vector2.new(0.5, 0.5),
 	Position = UDim2.fromScale(0.5, 0.5),
 	Size = UDim2.fromOffset(310, 148),
-	BackgroundColor3 = Theme.Sidebar,
+	BackgroundColor3 = HV.Theme.Sidebar,
 	BackgroundTransparency = 0.14,
 	BorderSizePixel = 0,
 	ZIndex = 41,
-}, GUIRefs.ConfirmBackdrop)
-corner(GUIRefs.ConfirmBox, 18)
-stroke(GUIRefs.ConfirmBox, WHITE, 1.25, 0.25)
-attachStaticRoundedBg(GUIRefs.ConfirmBox, 0.58, 18)
+}, HV.GUIRefs.ConfirmBackdrop)
+corner(HV.GUIRefs.ConfirmBox, 18)
+HV.stroke(HV.GUIRefs.ConfirmBox, HV.WHITE, 1.25, 0.25)
+HV.attachStaticRoundedBg(HV.GUIRefs.ConfirmBox, 0.58, 18)
 
-addIcon(GUIRefs.ConfirmBox, "alert-triangle", 18, WHITE, UDim2.fromOffset(16, 16))
+HV.addIcon(HV.GUIRefs.ConfirmBox, "alert-triangle", 18, HV.WHITE, UDim2.fromOffset(16, 16))
 
-make("TextLabel", {
+HV.make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(42, 14),
 	Size = UDim2.new(1, -56, 0, 22),
 	Text = "Close HANX HUB?",
-	TextColor3 = WHITE,
-	TextSize = fsz(13.5),
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(13.5),
 	Font = Enum.Font.GothamBold,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	ZIndex = 42,
-}, GUIRefs.ConfirmBox)
+}, HV.GUIRefs.ConfirmBox)
 
-make("TextLabel", {
+HV.make("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(16, 42),
 	Size = UDim2.new(1, -32, 0, 38),
 	Text = "All active features and GUI will be unloaded.",
-	TextColor3 = Theme.Muted,
-	TextSize = fsz(10.5),
+	TextColor3 = HV.Theme.Muted,
+	TextSize = HV.fsz(10.5),
 	Font = Enum.Font.Gotham,
 	TextXAlignment = Enum.TextXAlignment.Left,
 	TextWrapped = true,
 	ZIndex = 42,
-}, GUIRefs.ConfirmBox)
+}, HV.GUIRefs.ConfirmBox)
 
-GUIRefs.YesCloseBtn = make("TextButton", {
+HV.GUIRefs.YesCloseBtn = HV.make("TextButton", {
 	AutoButtonColor = false,
-	BackgroundColor3 = Theme.Accent,
+	BackgroundColor3 = HV.Theme.Accent,
 	Position = UDim2.fromOffset(16, 94),
 	Size = UDim2.new(0.5, -22, 0, 34),
 	Text = "Yes, Close",
-	TextColor3 = WHITE,
-	TextSize = fsz(11),
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(11),
 	Font = Enum.Font.GothamBold,
 	ZIndex = 42,
-}, GUIRefs.ConfirmBox)
-corner(GUIRefs.YesCloseBtn, 10)
-stroke(GUIRefs.YesCloseBtn, WHITE, 1, 0.3)
+}, HV.GUIRefs.ConfirmBox)
+corner(HV.GUIRefs.YesCloseBtn, 10)
+HV.stroke(HV.GUIRefs.YesCloseBtn, HV.WHITE, 1, 0.3)
 
-GUIRefs.NoKeepBtn = make("TextButton", {
+HV.GUIRefs.NoKeepBtn = HV.make("TextButton", {
 	AutoButtonColor = false,
-	BackgroundColor3 = Theme.Control,
+	BackgroundColor3 = HV.Theme.Control,
 	Position = UDim2.new(0.5, 6, 0, 94),
 	Size = UDim2.new(0.5, -22, 0, 34),
 	Text = "No, Keep",
-	TextColor3 = WHITE,
-	TextSize = fsz(11),
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(11),
 	Font = Enum.Font.GothamBold,
 	ZIndex = 42,
-}, GUIRefs.ConfirmBox)
-corner(GUIRefs.NoKeepBtn, 10)
-stroke(GUIRefs.NoKeepBtn, Theme.Stroke, 1, 0.35)
+}, HV.GUIRefs.ConfirmBox)
+corner(HV.GUIRefs.NoKeepBtn, 10)
+HV.stroke(HV.GUIRefs.NoKeepBtn, HV.Theme.Stroke, 1, 0.35)
 
-trackConn(GUIRefs.Close.MouseButton1Click:Connect(function()
-	if unloaded then return end
-	GUIRefs.ConfirmBackdrop.Visible = true
+HV.trackConn(HV.GUIRefs.Close.MouseButton1Click:Connect(function()
+	if HV.unloaded then return end
+	HV.GUIRefs.ConfirmBackdrop.Visible = true
 end))
 
-trackConn(GUIRefs.NoKeepBtn.MouseButton1Click:Connect(function()
-	GUIRefs.ConfirmBackdrop.Visible = false
+HV.trackConn(HV.GUIRefs.NoKeepBtn.MouseButton1Click:Connect(function()
+	HV.GUIRefs.ConfirmBackdrop.Visible = false
 end))
 
-trackConn(GUIRefs.YesCloseBtn.MouseButton1Click:Connect(function()
-	if unloaded then return end
-	unloaded = true
+HV.trackConn(HV.GUIRefs.YesCloseBtn.MouseButton1Click:Connect(function()
+	if HV.unloaded then return end
+	HV.unloaded = true
 	pcall(function()
-		if SharedEnv.HanxGenSkillStop then SharedEnv.HanxGenSkillStop() end
-			if SharedEnv.HanxAutoPalletStop then SharedEnv.HanxAutoPalletStop() end
-		if SharedEnv.HanxTrap and SharedEnv.HanxTrap.Stop then SharedEnv.HanxTrap.Stop() end
+		if HV.SharedEnv.HanxGenSkillStop then HV.SharedEnv.HanxGenSkillStop() end
+			if HV.SharedEnv.HanxAutoPalletStop then HV.SharedEnv.HanxAutoPalletStop() end
+		if HV.SharedEnv.HanxTrap and HV.SharedEnv.HanxTrap.Stop then HV.SharedEnv.HanxTrap.Stop() end
 	end)
-	GUIRefs.winDragging = false
-	GUIRefs.floatDragging = false
-	GUIRefs.ConfirmBackdrop.Visible = false
-	clearAllEsp()
-	if TrackerBillboard then pcall(function() TrackerBillboard:Destroy() end) end
-	for _, fn in ipairs(TOFCleanupHooks) do pcall(fn) end
-	for _, conn in ipairs(_VisualConnections) do pcall(function() conn:Disconnect() end) end
-	table.clear(_VisualConnections)
-	clearPlayerESP()
-	clearGeneratorESP()
-	clearAllBearTrapESP()
-	for obj in pairs(HanxFullVisuals.ESPObjects) do removeESP(obj) end
-	for model in pairs(HanxFullVisuals.WindowObjects) do removeWindowESP(model) end
-	for _, conn in ipairs(Connections) do pcall(function() conn:Disconnect() end) end
-	table.clear(Connections)
-	if GUIRefs.ScreenGui then pcall(function() GUIRefs.ScreenGui:Destroy() end) end
+	HV.GUIRefs.winDragging = false
+	HV.GUIRefs.floatDragging = false
+	HV.GUIRefs.ConfirmBackdrop.Visible = false
+	HV.clearAllEsp()
+	if HV.TrackerBillboard then pcall(function() HV.TrackerBillboard:Destroy() end) end
+	for _, fn in ipairs(HV.TOFCleanupHooks) do pcall(fn) end
+	for _, conn in ipairs(HV._VisualConnections) do pcall(function() conn:Disconnect() end) end
+	table.clear(HV._VisualConnections)
+	HV.clearPlayerESP()
+	HV.clearGeneratorESP()
+	HV.clearAllBearTrapESP()
+	for obj in pairs(HV.HanxFullVisuals.ESPObjects) do HV.removeESP(obj) end
+	for model in pairs(HV.HanxFullVisuals.WindowObjects) do HV.removeWindowESP(model) end
+	for _, conn in ipairs(HV.Connections) do pcall(function() conn:Disconnect() end) end
+	table.clear(HV.Connections)
+	if HV.GUIRefs.ScreenGui then pcall(function() HV.GUIRefs.ScreenGui:Destroy() end) end
 end))
 
 -- Ikon diunduh setelah GUI tampil, jadi layar tidak menunggu unduhan.
@@ -25449,41 +25450,41 @@ task.spawn(function()
 	-- Pastikan GUI tetap tampil walau ada bagian inisialisasi yang error.
 	-- GUI dibuka lewat alur loading di bawah, splash ditutup di sana.
 	task.wait(3) -- beri napas dulu: game selesai load sebelum unduh ikon
-	loadLucideLibrary()
-	refreshAllIcons()
+	HV.loadLucideLibrary()
+	HV.refreshAllIcons()
 end)
 
 -- ============================================================================
 -- -- INISIALISASI & LOOP REALTIME --
 -- ============================================================================
-lockRootInsideScreen()
-lockFloatInsideScreen()
-selectPage(GUIRefs.Pages[1])
+HV.lockRootInsideScreen()
+HV.lockFloatInsideScreen()
+HV.selectPage(HV.GUIRefs.Pages[1])
 -- GUI hub tetap tersembunyi selama loading screen jalan, lalu splash fade out dan GUI muncul.
-if GUIRefs.ScreenGui then GUIRefs.ScreenGui.Enabled = false end
+if HV.GUIRefs.ScreenGui then HV.GUIRefs.ScreenGui.Enabled = false end
 task.spawn(function()
 	task.wait(2.0)
-	if unloaded then
-		if HanxSplashCloseApi then pcall(HanxSplashCloseApi) end
+	if HV.unloaded then
+		if HV.HanxSplashCloseApi then pcall(HV.HanxSplashCloseApi) end
 		return
 	end
-	if GUIRefs.ScreenGui then GUIRefs.ScreenGui.Enabled = true end
-	if HanxSplashCloseApi then pcall(HanxSplashCloseApi) end
+	if HV.GUIRefs.ScreenGui then HV.GUIRefs.ScreenGui.Enabled = true end
+	if HV.HanxSplashCloseApi then pcall(HV.HanxSplashCloseApi) end
 end)
 
-local autoLoadSlot
-GUIRefs.autoLoadOn, autoLoadSlot = ConfigManager.ReadAutoLoadState()
-if GUIRefs.autoLoadOn then
+HV.autoLoadSlot = nil
+HV.GUIRefs.autoLoadOn, HV.autoLoadSlot = HV.ConfigManager.ReadAutoLoadState()
+if HV.GUIRefs.autoLoadOn then
 	-- Ditunda 2 detik supaya semua fitur tersimpan tidak dinyalakan bersamaan dengan load game.
 	task.delay(2, function()
-		if unloaded then return end
-		local ok, msg = ConfigManager.LoadSlot(autoLoadSlot)
+		if HV.unloaded then return end
+		local ok, msg = HV.ConfigManager.LoadSlot(HV.autoLoadSlot)
 		if ok then
-			State.StatusMsg = safeToString(msg, State.StatusMsg)
+			HV.State.StatusMsg = HV.safeToString(msg, HV.State.StatusMsg)
 			task.defer(function()
-				local t = SharedEnv.HanxLangTranslate
-				if t and GUIRefs and GUIRefs.StatusToastLabel then
-					pcall(function() GUIRefs.StatusToastLabel.Text = t(State.StatusMsg) end)
+				local t = HV.SharedEnv.HanxLangTranslate
+				if t and HV.GUIRefs and HV.GUIRefs.StatusToastLabel then
+					pcall(function() HV.GUIRefs.StatusToastLabel.Text = t(HV.State.StatusMsg) end)
 				end
 			end)
 		end
@@ -25492,25 +25493,25 @@ end
 
 -- Auto Play: musik otomatis nyala saat hub dibuka (kalau toggle Auto Play aktif).
 task.delay(2.5, function()
-	if unloaded then return end
-	if FeatureState.MusicAutoPlay == true and not FeatureState.MusicEnabled then
+	if HV.unloaded then return end
+	if HV.FeatureState.MusicAutoPlay == true and not HV.FeatureState.MusicEnabled then
 		invokeCallback("Misc / Music", true)
 	end
 end)
 
 task.spawn(function()
 	task.wait(2) -- GUI tampil dulu, baru cek VIP ke server
-	if unloaded then return end
-	runAutoActivate()
+	if HV.unloaded then return end
+	HV.runAutoActivate()
 end)
-tickVipState()
+HV.tickVipState()
 
 -- ===== [WELCOME TOAST] Notifikasi modern saat hub dibuka (tidak menutup layar) =====
-local function showWelcomeToast(isVip)
-	if unloaded then return end
+function HV.showWelcomeToast(isVip)
+	if HV.unloaded then return end
 	local pg = LP:FindFirstChildOfClass("PlayerGui")
 	if not pg then return end
-	local host = GUIParent or pg
+	local host = HV.GUIParent or pg
 	for _, c in ipairs({ host, pg }) do
 		local old = c:FindFirstChild("HanxWelcomeToast")
 		if old then pcall(function() old:Destroy() end) end
@@ -25591,7 +25592,7 @@ local function showWelcomeToast(isVip)
 	local badgeTxt = Instance.new("ImageLabel")
 	badgeTxt.Size = UDim2.fromScale(1, 1)
 	badgeTxt.BackgroundTransparency = 1
-	badgeTxt.Image = HANX_ASSETS.logo_id
+	badgeTxt.Image = HV.HANX_ASSETS.logo_id
 	badgeTxt.ImageColor3 = Color3.fromRGB(255, 255, 255)
 	badgeTxt.ScaleType = Enum.ScaleType.Fit
 	badgeTxt.Parent = badge
@@ -25672,7 +25673,7 @@ local function showWelcomeToast(isVip)
 	btn.MouseButton1Click:Connect(function()
 		if not isVip then
 			pcall(function()
-				if setclipboard then setclipboard(HANX_ENDPOINTS.website) end
+				if setclipboard then setclipboard(HV.HANX_ENDPOINTS.website) end
 			end)
 			btn.Text = "Copied"
 			task.delay(1.2, dismiss)
@@ -25745,57 +25746,57 @@ end
 
 -- Tunggu loading screen selesai + cek VIP (auto-activate), lalu tampilkan notifikasi.
 task.delay(2.6, function()
-	if unloaded then return end
-	if State.IsVip == true then
-		showWelcomeToast(true)
+	if HV.unloaded then return end
+	if HV.State.IsVip == true then
+		HV.showWelcomeToast(true)
 	else
 		task.delay(2.0, function()
-			if unloaded then return end
-			showWelcomeToast(State.IsVip == true)
+			if HV.unloaded then return end
+			HV.showWelcomeToast(HV.State.IsVip == true)
 		end)
 	end
 end)
 
-GUIRefs.lastStatsUpdate = 0
-GUIRefs.frameCount = 0
-GUIRefs.fpsAccumulator = 0
-GUIRefs.currentFps = 60
+HV.GUIRefs.lastStatsUpdate = 0
+HV.GUIRefs.frameCount = 0
+HV.GUIRefs.fpsAccumulator = 0
+HV.GUIRefs.currentFps = 60
 
-trackConn(RunService.RenderStepped:Connect(function(dt)
-	if unloaded or not isTokenValid() then return end
-	GUIRefs.frameCount += 1
-	GUIRefs.fpsAccumulator += dt
-	if GUIRefs.fpsAccumulator >= 0.5 then
-		GUIRefs.currentFps = math.clamp(math.floor((GUIRefs.frameCount / GUIRefs.fpsAccumulator) + 0.5), 1, 999)
-		GUIRefs.frameCount = 0
-		GUIRefs.fpsAccumulator = 0
+HV.trackConn(RunService.RenderStepped:Connect(function(dt)
+	if HV.unloaded or not HV.isTokenValid() then return end
+	HV.GUIRefs.frameCount += 1
+	HV.GUIRefs.fpsAccumulator += dt
+	if HV.GUIRefs.fpsAccumulator >= 0.5 then
+		HV.GUIRefs.currentFps = math.clamp(math.floor((HV.GUIRefs.frameCount / HV.GUIRefs.fpsAccumulator) + 0.5), 1, 999)
+		HV.GUIRefs.frameCount = 0
+		HV.GUIRefs.fpsAccumulator = 0
 		-- [SLOW MODE OTOMATIS] HP berat / script terobfuscate (LuaProtect, dll):
 		-- FPS di bawah 30 -> semua loop scan diperlambat supaya FPS naik lagi ke 30+.
-		if GUIRefs.currentFps > 0 and GUIRefs.currentFps < 30 then
-			FeatureState.SlowMode = true
-		elseif GUIRefs.currentFps >= 36 then
-			FeatureState.SlowMode = false
+		if HV.GUIRefs.currentFps > 0 and HV.GUIRefs.currentFps < 30 then
+			HV.FeatureState.SlowMode = true
+		elseif HV.GUIRefs.currentFps >= 36 then
+			HV.FeatureState.SlowMode = false
 		end
 	end
 
 	local now = os.clock()
-	local uiVisible = (GUIRefs.ScreenGui == nil or GUIRefs.ScreenGui.Enabled)
+	local uiVisible = (HV.GUIRefs.ScreenGui == nil or HV.GUIRefs.ScreenGui.Enabled)
 	-- Efek dekoratif hanya jalan saat panel terlihat dan dibatasi 30 fps (hemat saat fitur banyak nyala).
-	if uiVisible and (now - (GUIRefs.lastDecorUpdate or 0)) >= 0.033 then
-		GUIRefs.lastDecorUpdate = now
-		if GUIRefs.ProfileGlowGrads then
+	if uiVisible and (now - (HV.GUIRefs.lastDecorUpdate or 0)) >= 0.033 then
+		HV.GUIRefs.lastDecorUpdate = now
+		if HV.GUIRefs.ProfileGlowGrads then
 			local hue = 0.72 + (0.03 * math.sin(now * 0.7))
 			local ringCol = Color3.fromHSV(hue % 1, 0.3, 0.86)
-			if GUIRefs.ProfileStroke then GUIRefs.ProfileStroke.Color = ringCol end
-			if GUIRefs.ProfileGlowUpdate then GUIRefs.ProfileGlowUpdate(now, ringCol) end
+			if HV.GUIRefs.ProfileStroke then HV.GUIRefs.ProfileStroke.Color = ringCol end
+			if HV.GUIRefs.ProfileGlowUpdate then HV.GUIRefs.ProfileGlowUpdate(now, ringCol) end
 		end
 		local shine = math.sin(now * 1.9) * 0.55
-		if GUIRefs.TitleGradient then GUIRefs.TitleGradient.Offset = Vector2.new(shine, 0) end
-		if GUIRefs.HeroTitleGradient then GUIRefs.HeroTitleGradient.Offset = Vector2.new(shine, 0) end
+		if HV.GUIRefs.TitleGradient then HV.GUIRefs.TitleGradient.Offset = Vector2.new(shine, 0) end
+		if HV.GUIRefs.HeroTitleGradient then HV.GUIRefs.HeroTitleGradient.Offset = Vector2.new(shine, 0) end
 	end
-	if now - GUIRefs.lastStatsUpdate >= (FeatureState.SlowMode and 1.3 or 0.45) then
-		GUIRefs.lastStatsUpdate = now
-		GUIRefs.FpsLabel.Text = "FPS: " .. tostring(GUIRefs.currentFps)
+	if now - HV.GUIRefs.lastStatsUpdate >= (HV.FeatureState.SlowMode and 1.3 or 0.45) then
+		HV.GUIRefs.lastStatsUpdate = now
+		HV.GUIRefs.FpsLabel.Text = "FPS: " .. tostring(HV.GUIRefs.currentFps)
 
 		local pingMs = 0
 		pcall(function()
@@ -25809,13 +25810,13 @@ trackConn(RunService.RenderStepped:Connect(function(dt)
 			end
 		end)
 		local pingText = tostring(pingMs)
-		GUIRefs.PingLabel.Text = "PING: " .. pingText .. "ms"
+		HV.GUIRefs.PingLabel.Text = "PING: " .. pingText .. "ms"
 
-		local lastHiddenVipTick = GUIRefs.lastHiddenVipTick or 0
+		local lastHiddenVipTick = HV.GUIRefs.lastHiddenVipTick or 0
 		local vipTickDue = (now - lastHiddenVipTick) >= 2
 		if uiVisible or vipTickDue then
-			GUIRefs.lastHiddenVipTick = now
-			tickVipState()
+			HV.GUIRefs.lastHiddenVipTick = now
+			HV.tickVipState()
 		end
 	end
 end))
@@ -25823,9 +25824,9 @@ end)()
 
 ;(function()
 	-- garland lampu natal di atas panel. visual doang.
-	local root = GUIRefs and GUIRefs.Root
+	local root = HV.GUIRefs and HV.GUIRefs.Root
 	if not root then return end
-	local layer = make("Frame", {
+	local layer = HV.make("Frame", {
 		Name = "XmasLayer",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -25836,7 +25837,7 @@ end)()
 	}, root)
 	local bulbColors = { Color3.fromRGB(205, 55, 65), Color3.fromRGB(55, 165, 95), Color3.fromRGB(240, 190, 80) }
 	for i = 1, 14 do
-		local bulb = make("Frame", {
+		local bulb = HV.make("Frame", {
 			Name = "Bulb",
 			BackgroundColor3 = bulbColors[((i - 1) % #bulbColors) + 1],
 			BorderSizePixel = 0,
@@ -25845,19 +25846,19 @@ end)()
 			Active = false,
 			ZIndex = 51,
 		}, layer)
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, bulb)
+		HV.make("UICorner", { CornerRadius = UDim.new(1, 0) }, bulb)
 	end
 end)()
 
 ;(function()
 	-- salju kecil rapi jatuh dari titik yang dipencet. satu Heartbeat, tanpa Tween, tanpa instance baru tiap tap.
-	local screen = GUIRefs and GUIRefs.ScreenGui
-	local panel = GUIRefs and GUIRefs.Root
+	local screen = HV.GUIRefs and HV.GUIRefs.ScreenGui
+	local panel = HV.GUIRefs and HV.GUIRefs.Root
 	if not screen or not panel then return end
 	local UIS = game:GetService("UserInputService")
 	local RunService = game:GetService("RunService")
 
-	local layer = make("Frame", {
+	local layer = HV.make("Frame", {
 		Name = "PressSnowLayer",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -25870,7 +25871,7 @@ end)()
 	local PER_TAP = 4
 	local pool = {}
 	for i = 1, POOL_SIZE do
-		local f = make("Frame", {
+		local f = HV.make("Frame", {
 			Name = "Flake",
 			BackgroundColor3 = Color3.fromRGB(245, 250, 255),
 			BackgroundTransparency = 1,
@@ -25880,7 +25881,7 @@ end)()
 			Active = false,
 			ZIndex = 200,
 		}, layer)
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
+		HV.make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
 		pool[i] = f
 	end
 	local nextIdx = 1
@@ -25960,7 +25961,7 @@ end)()
 		clicks[i] = s
 	end
 	local clickIdx = 1
-	GUIRefs.playNavClick = function()
+	HV.GUIRefs.playNavClick = function()
 		pcall(function()
 			local s = clicks[clickIdx]
 			clickIdx = clickIdx % SOUND_POOL + 1
@@ -25971,13 +25972,13 @@ end)()
 
 ;(function()
 	-- salju turun pelan di panel + garland berkedip + pohon emoji nempel di luar panel. visual doang.
-	local root = GUIRefs and GUIRefs.Root
-	local screen = GUIRefs and GUIRefs.ScreenGui
+	local root = HV.GUIRefs and HV.GUIRefs.Root
+	local screen = HV.GUIRefs and HV.GUIRefs.ScreenGui
 	if not root or not screen then return end
 	local TweenService = game:GetService("TweenService")
 	local RunService = game:GetService("RunService")
 
-	local snowLayer = make("Frame", {
+	local snowLayer = HV.make("Frame", {
 		Name = "AmbientSnow",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
@@ -25989,7 +25990,7 @@ end)()
 	local flakes = {}
 	for i = 1, 16 do
 		local size = math.random(2, 5)
-		local f = make("Frame", {
+		local f = HV.make("Frame", {
 			Name = "Flake",
 			BackgroundColor3 = Color3.fromRGB(245, 250, 255),
 			BackgroundTransparency = 0.25 + math.random() * 0.35,
@@ -25998,7 +25999,7 @@ end)()
 			Active = false,
 			ZIndex = 48,
 		}, snowLayer)
-		make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
+		HV.make("UICorner", { CornerRadius = UDim.new(1, 0) }, f)
 		flakes[i] = {
 			f = f,
 			x = math.random(),
@@ -26009,7 +26010,7 @@ end)()
 		}
 	end
 
-	local close = GUIRefs.Close
+	local close = HV.GUIRefs.Close
 	if not close then return end
 	root.ClipsDescendants = false
 	local anc = close.Parent
@@ -26017,7 +26018,7 @@ end)()
 		if anc:IsA("GuiObject") then anc.ClipsDescendants = false end
 		anc = anc.Parent
 	end
-	local tree = make("TextLabel", {
+	local tree = HV.make("TextLabel", {
 		Name = "XmasTreeOuter",
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
