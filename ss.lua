@@ -1734,9 +1734,9 @@ do
 			local c7 = toCol(viz.BearTrapColor); if c7 then invokeCallback("Visuals / C_BearTrap", c7) end
 			invokeCallback("Visuals / NameDist", viz.ShowNameDist == true)
 			invokeCallback("Visuals / StatusHooks", viz.ShowStatusHooks == true)
-			invokeCallback("Visuals / OutlineOnly", viz.OutlineOnly ~= false)
+			invokeCallback("Visuals / OutlineOnly", viz.OutlineOnly == true)
 			invokeCallback("Visuals / ShowGenProgress", viz.ShowGenProgress == true)
-			invokeCallback("Visuals / GeneratorESP", true)
+			invokeCallback("Visuals / GeneratorESP", viz.GeneratorEsp == true)
 			invokeCallback("Visuals / PalletESP", viz.Pallet == true)
 			invokeCallback("Visuals / VaultESP", viz.Vault == true)
 			invokeCallback("Visuals / SCPESP", viz.SCP == true)
@@ -12066,14 +12066,14 @@ HV.Workspace = workspace
 HV.HanxFullVisuals = {
 	SurvivorEsp     = false,
 	KillerEsp       = false,
-	ShowNameDist    = true,
+	ShowNameDist    = false,
 	ShowStatusHooks = false,
-	OutlineOnly     = true,
+	OutlineOnly     = false,
 	PlayerMaxDist   = 500,
 	SurvivorColor   = Color3.fromRGB(64, 224, 208),
 	KillerColor     = Color3.fromRGB(255, 55, 55),
 
-	GeneratorEsp    = true,
+	GeneratorEsp    = false,
 	ShowGenProgress = false,
 	GenColor        = Color3.fromRGB(255, 255, 255),
 
@@ -14156,6 +14156,15 @@ function HV.buildVisuals()
 				HV.clearGeneratorESP()
 			end
 		end,
+	})
+	HV.addFeatureRow(vGen, {
+		Title = "Gen Progress %",
+		Subtitle = "Label persen di generator",
+		Icon = "eye",
+		Key = "Visuals / ShowGenProgress",
+		Vip = false,
+		GetState = function() return HV.HanxFullVisuals.ShowGenProgress == true end,
+		OnToggle = function(v) HV.Callbacks["Visuals / ShowGenProgress"](v == true) end,
 	})
 	HV.addSpectrumBoxColorControl(vGen, {
 		Title = "Generator Color",
