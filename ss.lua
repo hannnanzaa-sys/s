@@ -1878,6 +1878,36 @@ function HV.supabaseRpc(fnName, bodyTable)
 	return false, nil
 end
 
+--=====CATAT EKSEKUSI SCRIPT (statistik total eksekusi di website)======----
+local runLogged = false
+function HV.logScriptRun(scriptName)
+	if runLogged then return end
+	runLogged = true
+	local uname = nil
+	pcall(function() uname = LocalPlayer.Name end)
+	local placeId = nil
+	pcall(function() placeId = game.PlaceId end)
+	task.spawn(function()
+		local ok, data = HV.supabaseRpc("hanx_log_run", {
+			p_script = tostring(scriptName or "unknown"),
+			p_username = uname,
+			p_place_id = placeId,
+		})
+		if not ok or type(data) ~= "table" or data.ok ~= true then
+			-- satu kali coba ulang kalau koneksi sedang gagal
+			if not (HV.SharedEnv and HV.SharedEnv.HanxHubV4_RunRetryDone) then
+				HV.SharedEnv.HanxHubV4_RunRetryDone = true
+				task.wait(5)
+				HV.supabaseRpc("hanx_log_run", {
+					p_script = tostring(scriptName or "unknown"),
+					p_username = uname,
+					p_place_id = placeId,
+				})
+			end
+		end
+	end)
+end
+
 function HV.extractExpiryClock(data)
 	if type(data) ~= "table" then return nil end
 	if data.expired == true or string.lower(HV.safeToString(data.status, "")) == "expired" then return -1 end
@@ -26277,3 +26307,6 @@ end)()
 		if tree.Parent then pcall(function() tree:Destroy() end) end
 	end)
 end)()
+
+--=====LAPOR SATU EKSEKUSI KE SERVER (sekali tiap script dijalankan)======----
+pcall(function() HV.logScriptRun("Violence District") end)
