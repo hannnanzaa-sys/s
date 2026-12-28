@@ -163,22 +163,49 @@ HV.HanxSplashCloseApi = nil
 pcall(function()
 	if not HV.GUIParent then return end
 	local TweenService = game:GetService("TweenService")
-	local BG = Color3.fromRGB(4, 4, 9)
-	local TOP = Color3.fromRGB(34, 30, 60)
-	local BOT = Color3.fromRGB(12, 11, 22)
-	local CONTROL = Color3.fromRGB(52, 47, 88)
-	local TRACK = Color3.fromRGB(64, 58, 104)
-	local STROKE = Color3.fromRGB(150, 138, 230)
+	local BG = Color3.fromRGB(4, 4, 10)
+	local CARD_TOP = Color3.fromRGB(32, 28, 62)
+	local CARD_BOT = Color3.fromRGB(11, 10, 22)
+	local CONTROL = Color3.fromRGB(48, 44, 86)
+	local TRACK = Color3.fromRGB(27, 25, 50)
 	local ACCENT = Color3.fromRGB(128, 116, 220)
-	local ACCENT_HI = Color3.fromRGB(176, 158, 255)
+	local ACCENT_HI = Color3.fromRGB(186, 170, 255)
 	local ACCENT_DEEP = Color3.fromRGB(88, 76, 170)
-	local MUTED = Color3.fromRGB(200, 196, 235)
-	local DIM = Color3.fromRGB(150, 146, 196)
+	local MUTED = Color3.fromRGB(200, 196, 238)
+	local DIM = Color3.fromRGB(148, 144, 196)
 	local WHITE_C = Color3.fromRGB(255, 255, 255)
-	local CW, CH = 320, 232
+	local CW, CH = 360, 232
 
-	local function tw(obj, info, props)
-		return TweenService:Create(obj, info, props)
+	local function tw(obj, dur, style, dir, props)
+		local info = TweenInfo.new(dur or 0.25, style or Enum.EasingStyle.Quad, dir or Enum.EasingDirection.Out)
+		local ok, t = pcall(function() return TweenService:Create(obj, info, props) end)
+		if ok and t then t:Play() end
+	end
+
+	local function addCorner(parent, radius)
+		local c = Instance.new("UICorner")
+		c.CornerRadius = UDim.new(1, 0)
+		if type(radius) == "number" then c.CornerRadius = UDim.new(0, radius) end
+		c.Parent = parent
+		return c
+	end
+
+	local function addStroke(parent, color, thickness, transparency)
+		local st = Instance.new("UIStroke")
+		st.Color = color or STROKE
+		st.Thickness = thickness or 1
+		st.Transparency = transparency or 0.4
+		st.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+		st.Parent = parent
+		return st
+	end
+
+	local function addGradient(parent, c1, c2, rotation)
+		local g = Instance.new("UIGradient")
+		g.Color = ColorSequence.new(c1, c2)
+		g.Rotation = rotation or 90
+		g.Parent = parent
+		return g
 	end
 
 	local sg = Instance.new("ScreenGui")
@@ -186,14 +213,52 @@ pcall(function()
 	sg.IgnoreGuiInset = true
 	sg.ResetOnSpawn = false
 	sg.DisplayOrder = 1000
+	sg.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 
-	local root = Instance.new("CanvasGroup")
+	-- Pakai Frame biasa (bukan CanvasGroup) supaya teks dan logo tetap tajam, tidak blur.
+	local root = Instance.new("Frame")
 	root.Size = UDim2.fromScale(1, 1)
 	root.BackgroundColor3 = BG
-	root.BackgroundTransparency = 0.12
+	root.BackgroundTransparency = 1
 	root.BorderSizePixel = 0
-	root.GroupTransparency = 1
 	root.Parent = sg
+
+	local function fadeAllOut(container)
+		for _, d in ipairs(container:GetDescendants()) do
+			if d:IsA("TextLabel") or d:IsA("TextButton") then
+				tw(d, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { TextTransparency = 1 })
+			elseif d:IsA("ImageLabel") or d:IsA("ImageButton") then
+				tw(d, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { ImageTransparency = 1 })
+			elseif d:IsA("Frame") then
+				if d.BackgroundTransparency < 1 then
+					tw(d, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { BackgroundTransparency = 1 })
+				end
+			elseif d:IsA("UIStroke") then
+				tw(d, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Transparency = 1 })
+			end
+		end
+	end
+
+	-- Glow lembut di belakang kartu (ringan, aman untuk HP).
+	local topGlow = Instance.new("Frame")
+	topGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+	topGlow.Position = UDim2.new(0.5, 0, 0.5, -150)
+	topGlow.Size = UDim2.fromOffset(640, 320)
+	topGlow.BackgroundColor3 = Color3.fromRGB(88, 72, 178)
+	topGlow.BackgroundTransparency = 0.9
+	topGlow.BorderSizePixel = 0
+	topGlow.Parent = root
+	addCorner(topGlow, 999)
+
+	local botGlow = Instance.new("Frame")
+	botGlow.AnchorPoint = Vector2.new(0.5, 0.5)
+	botGlow.Position = UDim2.new(0.5, 0, 0.5, 170)
+	botGlow.Size = UDim2.fromOffset(560, 260)
+	botGlow.BackgroundColor3 = Color3.fromRGB(46, 44, 132)
+	botGlow.BackgroundTransparency = 0.93
+	botGlow.BorderSizePixel = 0
+	botGlow.Parent = root
+	addCorner(botGlow, 999)
 
 	local holder = Instance.new("Frame")
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -205,269 +270,365 @@ pcall(function()
 	fitScale.Parent = holder
 	local function fitToScreen()
 		local cam = workspace.CurrentCamera
-		local vp = cam and cam.ViewportSize or Vector2.new(800, 600)
-		local s = math.min(vp.X * 0.7 / CW, vp.Y * 0.5 / CH, 1)
-		fitScale.Scale = math.clamp(s, 0.6, 1)
+		local vp = (cam and cam.ViewportSize) or Vector2.new(900, 600)
+		local s = math.min((vp.X * 0.86) / CW, (vp.Y * 0.64) / CH, 1.05)
+		fitScale.Scale = math.clamp(s, 0.5, 1.05)
 	end
 	fitToScreen()
-	if workspace.CurrentCamera then
-		workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitToScreen)
-	end
+	pcall(function()
+		if workspace.CurrentCamera then
+			workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(fitToScreen)
+		end
+	end)
+
+	local aura = Instance.new("Frame")
+	aura.AnchorPoint = Vector2.new(0.5, 0.5)
+	aura.Position = UDim2.fromScale(0.5, 0.5)
+	aura.Size = UDim2.new(1, 18, 1, 18)
+	aura.BackgroundColor3 = Color3.fromRGB(122, 104, 236)
+	aura.BackgroundTransparency = 0.84
+	aura.BorderSizePixel = 0
+	aura.Parent = holder
+	addCorner(aura, 30)
 
 	local card = Instance.new("Frame")
+	card.Name = "SplashCard"
+	card.AnchorPoint = Vector2.new(0.5, 0.5)
+	card.Position = UDim2.fromScale(0.5, 0.5)
 	card.Size = UDim2.fromScale(1, 1)
-	card.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	card.BackgroundColor3 = CARD_BOT
 	card.BorderSizePixel = 0
 	card.ClipsDescendants = true
 	card.Parent = holder
+	addCorner(card, 24)
+	local cardGrad = addGradient(card, CARD_TOP, CARD_BOT, 90)
+	local cardStroke = addStroke(card, ACCENT_HI, 1.2, 0.55)
 	local cardScale = Instance.new("UIScale")
 	cardScale.Scale = 0.94
 	cardScale.Parent = card
-	local cardCorner = Instance.new("UICorner"); cardCorner.CornerRadius = UDim.new(0, 22); cardCorner.Parent = card
-	local cardGrad = Instance.new("UIGradient")
-	cardGrad.Rotation = 90
-	cardGrad.Color = ColorSequence.new(TOP, BOT)
-	cardGrad.Parent = card
-	local cardStroke = Instance.new("UIStroke")
-	cardStroke.Color = STROKE
-	cardStroke.Transparency = 0.1
-	cardStroke.Thickness = 1.2
-	cardStroke.Parent = card
-	local strokeGrad = Instance.new("UIGradient")
-	strokeGrad.Rotation = 45
-	strokeGrad.Color = ColorSequence.new(ACCENT_HI, Color3.fromRGB(60, 54, 110), ACCENT_HI)
-	strokeGrad.Parent = cardStroke
 
-	-- glow ungu di pojok atas
-	local glow = Instance.new("Frame")
-	glow.AnchorPoint = Vector2.new(0.5, 0)
-	glow.Position = UDim2.new(0.5, 0, 0, 0)
-	glow.Size = UDim2.new(1, 0, 0, 130)
-	glow.BackgroundColor3 = ACCENT
-	glow.BackgroundTransparency = 0.7
-	glow.BorderSizePixel = 0
-	glow.Parent = card
-	local glowFade = Instance.new("UIGradient")
-	glowFade.Rotation = 90
-	glowFade.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.2), NumberSequenceKeypoint.new(1, 1) })
-	glowFade.Parent = glow
+	-- Kilau tipis di kanan atas kartu.
+	local shine = Instance.new("Frame")
+	shine.AnchorPoint = Vector2.new(0.5, 0.5)
+	shine.Position = UDim2.new(0.86, 0, 0.05, 0)
+	shine.Size = UDim2.fromOffset(180, 130)
+	shine.BackgroundColor3 = Color3.fromRGB(126, 108, 235)
+	shine.BackgroundTransparency = 0.9
+	shine.BorderSizePixel = 0
+	shine.Parent = card
+	addCorner(shine, 999)
 
-	-- badge versi di pojok kanan atas
-	local badge = Instance.new("TextLabel")
-	badge.AnchorPoint = Vector2.new(1, 0)
-	badge.Position = UDim2.new(1, -14, 0, 14)
-	badge.Size = UDim2.fromOffset(34, 18)
-	badge.BackgroundColor3 = CONTROL
-	badge.BackgroundTransparency = 0.2
-	badge.BorderSizePixel = 0
-	badge.Font = Enum.Font.GothamBold
-	badge.TextSize = 8
-	badge.TextColor3 = MUTED
-	badge.Text = "V4"
-	badge.Parent = card
-	local badgeCorner = Instance.new("UICorner"); badgeCorner.CornerRadius = UDim.new(1, 0); badgeCorner.Parent = badge
-
-	-- logo dengan kotak
+	-- Logo + nama brand.
 	local logoBox = Instance.new("Frame")
-	logoBox.AnchorPoint = Vector2.new(0.5, 0)
-	logoBox.Position = UDim2.new(0.5, 0, 0, 14)
-	logoBox.Size = UDim2.fromOffset(84, 84)
-	logoBox.BackgroundColor3 = Color3.fromRGB(26, 22, 48)
+	logoBox.Name = "SplashLogo"
+	logoBox.Position = UDim2.fromOffset(20, 18)
+	logoBox.Size = UDim2.fromOffset(54, 54)
+	logoBox.BackgroundColor3 = Color3.fromRGB(20, 18, 38)
 	logoBox.BorderSizePixel = 0
-	logoBox.ClipsDescendants = true
 	logoBox.Parent = card
-	local logoCorner = Instance.new("UICorner"); logoCorner.CornerRadius = UDim.new(0, 22); logoCorner.Parent = logoBox
-	local logoStroke = Instance.new("UIStroke")
-	logoStroke.Color = ACCENT_HI
-	logoStroke.Transparency = 0.35
-	logoStroke.Parent = logoBox
+	addCorner(logoBox, 16)
+	addStroke(logoBox, ACCENT_HI, 1.3, 0.35)
+	local logoScale = Instance.new("UIScale")
+	logoScale.Scale = 0.82
+	logoScale.Parent = logoBox
 
-	local logo = Instance.new("ImageLabel")
-	logo.AnchorPoint = Vector2.new(0.5, 0.5)
-	logo.Position = UDim2.fromScale(0.5, 0.5)
-	logo.Size = UDim2.fromScale(1, 1)
-	logo.BackgroundTransparency = 1
-	logo.Image = HV.HANX_ASSETS.logo_id
-	logo.ScaleType = Enum.ScaleType.Crop
-	logo.Parent = logoBox
-	local logoImgCorner = Instance.new("UICorner"); logoImgCorner.CornerRadius = UDim.new(0, 22); logoImgCorner.Parent = logo
+	local logoImg = Instance.new("ImageLabel")
+	logoImg.BackgroundTransparency = 1
+	logoImg.Size = UDim2.fromScale(1, 1)
+	logoImg.ScaleType = Enum.ScaleType.Crop
+	logoImg.Image = (HV.HANX_ASSETS and HV.HANX_ASSETS.logo_id) or "rbxassetid://122823093583910"
+	logoImg.Parent = logoBox
+	pcall(function()
+		local lc = Instance.new("UICorner")
+		lc.CornerRadius = UDim.new(0, 16)
+		lc.Parent = logoImg
+	end)
 
-	local title = Instance.new("TextLabel")
-	title.Position = UDim2.new(0, 0, 0, 108)
-	title.Size = UDim2.new(1, 0, 0, 22)
-	title.BackgroundTransparency = 1
-	title.Font = Enum.Font.GothamBold
-	title.TextSize = 17
-	title.TextColor3 = WHITE_C
-	title.TextTransparency = 1
-	title.Text = "HANX HUB"
-	title.Parent = card
+	local titleLbl = Instance.new("TextLabel")
+	titleLbl.BackgroundTransparency = 1
+	titleLbl.Position = UDim2.fromOffset(86, 21)
+	titleLbl.Size = UDim2.new(1, -150, 0, 24)
+	titleLbl.Text = "HANX HUB"
+	titleLbl.TextColor3 = WHITE_C
+	titleLbl.TextSize = 21
+	titleLbl.Font = Enum.Font.GothamBlack
+	titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+	titleLbl.TextTransparency = 1
+	titleLbl.Parent = card
 
-	local sub = Instance.new("TextLabel")
-	sub.Position = UDim2.new(0, 0, 0, 130)
-	sub.Size = UDim2.new(1, 0, 0, 14)
-	sub.BackgroundTransparency = 1
-	sub.Font = Enum.Font.GothamMedium
-	sub.TextSize = 10
-	sub.TextColor3 = MUTED
-	sub.TextTransparency = 1
-	sub.Text = "Loading your toolkit"
-	sub.Parent = card
+	local subLbl = Instance.new("TextLabel")
+	subLbl.BackgroundTransparency = 1
+	subLbl.Position = UDim2.fromOffset(87, 46)
+	subLbl.Size = UDim2.new(1, -150, 0, 14)
+	subLbl.Text = "PREMIUM SUITE"
+	subLbl.TextColor3 = DIM
+	subLbl.TextSize = 9.5
+	subLbl.Font = Enum.Font.GothamBold
+	subLbl.TextXAlignment = Enum.TextXAlignment.Left
+	subLbl.TextTransparency = 1
+	subLbl.Parent = card
 
-	-- tiga chip tahap
-	local chipNames = { "CORE", "MODULES", "UI" }
+	local verPill = Instance.new("Frame")
+	verPill.AnchorPoint = Vector2.new(1, 0)
+	verPill.Position = UDim2.new(1, -20, 0, 22)
+	verPill.Size = UDim2.fromOffset(40, 20)
+	verPill.BackgroundColor3 = Color3.fromRGB(54, 48, 102)
+	verPill.BackgroundTransparency = 0.25
+	verPill.BorderSizePixel = 0
+	verPill.Parent = card
+	addCorner(verPill, 999)
+	addStroke(verPill, ACCENT_HI, 1, 0.62)
+	local verLbl = Instance.new("TextLabel")
+	verLbl.BackgroundTransparency = 1
+	verLbl.Size = UDim2.fromScale(1, 1)
+	verLbl.Text = "V4"
+	verLbl.TextColor3 = ACCENT_HI
+	verLbl.TextSize = 10
+	verLbl.Font = Enum.Font.GothamBold
+	verLbl.Parent = verPill
+
+	local divider = Instance.new("Frame")
+	divider.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+	divider.BackgroundTransparency = 0.9
+	divider.BorderSizePixel = 0
+	divider.Position = UDim2.fromOffset(20, 84)
+	divider.Size = UDim2.new(1, -40, 0, 1)
+	divider.Parent = card
+
+	-- Baris status + persentase.
+	local statusLbl = Instance.new("TextLabel")
+	statusLbl.BackgroundTransparency = 1
+	statusLbl.Position = UDim2.fromOffset(20, 96)
+	statusLbl.Size = UDim2.new(1, -120, 0, 18)
+	statusLbl.Text = "Loading your toolkit"
+	statusLbl.TextColor3 = MUTED
+	statusLbl.TextSize = 11.5
+	statusLbl.Font = Enum.Font.GothamSemibold
+	statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+	statusLbl.TextTruncate = Enum.TextTruncate.AtEnd
+	statusLbl.TextTransparency = 1
+	statusLbl.Parent = card
+
+	local pctLbl = Instance.new("TextLabel")
+	pctLbl.AnchorPoint = Vector2.new(1, 0)
+	pctLbl.Position = UDim2.new(1, -20, 0, 91)
+	pctLbl.Size = UDim2.fromOffset(72, 24)
+	pctLbl.BackgroundTransparency = 1
+	pctLbl.Text = "0%"
+	pctLbl.TextColor3 = ACCENT_HI
+	pctLbl.TextSize = 20
+	pctLbl.Font = Enum.Font.GothamBold
+	pctLbl.TextXAlignment = Enum.TextXAlignment.Right
+	pctLbl.TextTransparency = 1
+	pctLbl.Parent = card
+
+	-- Progress bar modern.
+	local bar = Instance.new("Frame")
+	bar.Position = UDim2.fromOffset(20, 124)
+	bar.Size = UDim2.new(1, -40, 0, 9)
+	bar.BackgroundColor3 = TRACK
+	bar.BackgroundTransparency = 1
+	bar.BorderSizePixel = 0
+	bar.Parent = card
+	addCorner(bar, 999)
+	addStroke(bar, ACCENT_HI, 1, 0.86)
+
+	local fill = Instance.new("Frame")
+	fill.Name = "Fill"
+	fill.BackgroundColor3 = ACCENT
+	fill.BorderSizePixel = 0
+	fill.Size = UDim2.new(0, 0, 1, 0)
+	fill.Parent = bar
+	addCorner(fill, 999)
+	addGradient(fill, ACCENT_DEEP, ACCENT_HI, 0)
+
+	local tip = Instance.new("Frame")
+	tip.Name = "Tip"
+	tip.AnchorPoint = Vector2.new(0.5, 0.5)
+	tip.Position = UDim2.new(1, 0, 0.5, 0)
+	tip.Size = UDim2.fromOffset(13, 13)
+	tip.BackgroundColor3 = WHITE_C
+	tip.BorderSizePixel = 0
+	tip.Parent = fill
+	addCorner(tip, 999)
+	addStroke(tip, ACCENT_HI, 2, 0.1)
+	local tipScale = Instance.new("UIScale")
+	tipScale.Scale = 0.55
+	tipScale.Parent = tip
+
+	-- Chip tahap CORE / MODULES / UI.
+	local stages = {"CORE", "MODULES", "UI"}
+	local chipW = (CW - 40 - 16) / 3
 	local chips = {}
-	local chipW, chipGap = 82, 8
-	local chipStart = (CW - (#chipNames * chipW + (#chipNames - 1) * chipGap)) / 2
-	for i, name in ipairs(chipNames) do
+	for i, stageName in ipairs(stages) do
 		local chip = Instance.new("Frame")
-		chip.Position = UDim2.fromOffset(chipStart + (i - 1) * (chipW + chipGap), 156)
-		chip.Size = UDim2.fromOffset(chipW, 20)
+		chip.Name = "Chip_" .. stageName
+		chip.Position = UDim2.fromOffset(20 + (i - 1) * (chipW + 8), 148)
+		chip.Size = UDim2.fromOffset(chipW, 26)
 		chip.BackgroundColor3 = ACCENT_HI
 		chip.BackgroundTransparency = 1
 		chip.BorderSizePixel = 0
 		chip.Parent = card
-		local cc = Instance.new("UICorner"); cc.CornerRadius = UDim.new(1, 0); cc.Parent = chip
-		local cstroke = Instance.new("UIStroke")
-		cstroke.Color = STROKE
-		cstroke.Transparency = 0.35
-		cstroke.Parent = chip
-		local lbl = Instance.new("TextLabel")
-		lbl.Size = UDim2.fromScale(1, 1)
-		lbl.BackgroundTransparency = 1
-		lbl.Font = Enum.Font.GothamBold
-		lbl.TextSize = 8
-		lbl.TextColor3 = DIM
-		lbl.TextTransparency = 1
-		lbl.Text = name
-		lbl.Parent = chip
-		chips[i] = { frame = chip, label = lbl, stroke = cstroke }
+		addCorner(chip, 999)
+		local cst = addStroke(chip, ACCENT_HI, 1, 0.68)
+		local clbl = Instance.new("TextLabel")
+		clbl.BackgroundTransparency = 1
+		clbl.Size = UDim2.fromScale(1, 1)
+		clbl.Text = stageName
+		clbl.TextColor3 = DIM
+		clbl.TextSize = 9.5
+		clbl.Font = Enum.Font.GothamBold
+		clbl.TextTransparency = 1
+		clbl.Parent = chip
+		chips[i] = { chip = chip, stroke = cst, label = clbl, on = false, textT = 1 }
 	end
-	local function setChip(idx)
-		for i, c in ipairs(chips) do
-			local on = i <= idx
-			tw(c.frame, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { BackgroundTransparency = on and 0 or 1 }):Play()
-			tw(c.stroke, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { Transparency = on and 1 or 0.35 }):Play()
-			tw(c.label, TweenInfo.new(0.3, Enum.EasingStyle.Quad), { TextColor3 = on and Color3.fromRGB(14, 12, 28) or DIM }):Play()
+
+	local footerDot = Instance.new("Frame")
+	footerDot.Position = UDim2.fromOffset(20, 194)
+	footerDot.Size = UDim2.fromOffset(6, 6)
+	footerDot.BackgroundColor3 = ACCENT_HI
+	footerDot.BorderSizePixel = 0
+	footerDot.Parent = card
+	addCorner(footerDot, 999)
+
+	local footerLbl = Instance.new("TextLabel")
+	footerLbl.BackgroundTransparency = 1
+	footerLbl.Position = UDim2.fromOffset(32, 189)
+	footerLbl.Size = UDim2.new(1, -52, 0, 16)
+	footerLbl.Text = "Fast  •  Lightweight  •  Mobile friendly"
+	footerLbl.TextColor3 = DIM
+	footerLbl.TextSize = 9.5
+	footerLbl.Font = Enum.Font.Gotham
+	footerLbl.TextXAlignment = Enum.TextXAlignment.Left
+	footerLbl.TextTransparency = 1
+	footerLbl.Parent = card
+
+	local function setChipVisual(entry, on, animate)
+		if entry.on == on then return end
+		entry.on = on
+		if animate then
+			tw(entry.chip, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = on and 0 or 1 })
+			tw(entry.label, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextColor3 = on and Color3.fromRGB(22, 18, 46) or DIM, TextTransparency = entry.textT })
+		else
+			entry.chip.BackgroundTransparency = on and 0 or 1
+			entry.label.TextColor3 = on and Color3.fromRGB(22, 18, 46) or DIM
+			entry.label.TextTransparency = entry.textT
 		end
+		entry.stroke.Transparency = on and 0 or 0.68
 	end
 
-	-- bar progres
-	local track = Instance.new("Frame")
-	track.Position = UDim2.new(0, 24, 0, 192)
-	track.Size = UDim2.new(1, -48, 0, 5)
-	track.BackgroundColor3 = TRACK
-	track.BackgroundTransparency = 1
-	track.BorderSizePixel = 0
-	track.ClipsDescendants = true
-	track.Parent = card
-	local tc = Instance.new("UICorner"); tc.CornerRadius = UDim.new(1, 0); tc.Parent = track
-	local fill = Instance.new("Frame")
-	fill.Size = UDim2.fromScale(0.02, 1)
-	fill.BackgroundColor3 = ACCENT
-	fill.BorderSizePixel = 0
-	fill.Parent = track
-	local fc = Instance.new("UICorner"); fc.CornerRadius = UDim.new(1, 0); fc.Parent = fill
-	local fg = Instance.new("UIGradient")
-	fg.Color = ColorSequence.new(ACCENT_DEEP, ACCENT_HI)
-	fg.Parent = fill
-	local tip = Instance.new("Frame")
-	tip.AnchorPoint = Vector2.new(0.5, 0.5)
-	tip.Position = UDim2.new(1, 0, 0.5, 0)
-	tip.Size = UDim2.fromOffset(7, 7)
-	tip.BackgroundColor3 = WHITE_C
-	tip.BorderSizePixel = 0
-	tip.Parent = fill
-	local tipCorner = Instance.new("UICorner"); tipCorner.CornerRadius = UDim.new(1, 0); tipCorner.Parent = tip
+	local DUR = 1.8
+	local started = os.clock()
+	local closed = false
+	local function setProgress(p, statusText, stageIdx, instantChips)
+		p = math.clamp(tonumber(p) or 0, 0, 1)
+		pcall(function()
+			tw(fill, 0.16, Enum.EasingStyle.Linear, Enum.EasingDirection.Out, { Size = UDim2.new(p, 0, 1, 0) })
+			tipScale.Scale = p > 0.02 and 1 or 0.55
+			pctLbl.Text = tostring(math.floor(p * 100 + 0.5)) .. "%"
+			if statusText then statusLbl.Text = statusText end
+			for i, entry in ipairs(chips) do
+				setChipVisual(entry, i <= (stageIdx or 0), not instantChips)
+			end
+		end)
+	end
 
-	local statusLbl = Instance.new("TextLabel")
-	statusLbl.Position = UDim2.new(0, 24, 0, 206)
-	statusLbl.Size = UDim2.new(1, -90, 0, 12)
-	statusLbl.BackgroundTransparency = 1
-	statusLbl.Font = Enum.Font.GothamMedium
-	statusLbl.TextSize = 9
-	statusLbl.TextXAlignment = Enum.TextXAlignment.Left
-	statusLbl.TextColor3 = MUTED
-	statusLbl.TextTransparency = 1
-	statusLbl.Text = "Preparing interface"
-	statusLbl.Parent = card
+	local function closeSplash(instant)
+		if closed then return end
+		closed = true
+		pcall(function()
+			if HV.HanxSplashCloseApi == closeSplash then HV.HanxSplashCloseApi = nil end
+		end)
+		if instant then
+			pcall(function() sg:Destroy() end)
+			if HV.HanxSplashGui == sg then HV.HanxSplashGui = nil end
+			return
+		end
+		pcall(function()
+			tw(cardScale, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Scale = 0.94 })
+			tw(root, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { BackgroundTransparency = 1 })
+			fadeAllOut(root)
+			tw(cardStroke, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In, { Transparency = 1 })
+		end)
+		task.delay(0.3, function()
+			pcall(function() sg:Destroy() end)
+			if HV.HanxSplashGui == sg then HV.HanxSplashGui = nil end
+		end)
+	end
 
-	local pct = Instance.new("TextLabel")
-	pct.Position = UDim2.new(1, -64, 0, 206)
-	pct.Size = UDim2.fromOffset(40, 12)
-	pct.BackgroundTransparency = 1
-	pct.Font = Enum.Font.GothamBold
-	pct.TextSize = 9
-	pct.TextXAlignment = Enum.TextXAlignment.Right
-	pct.TextColor3 = WHITE_C
-	pct.TextTransparency = 1
-	pct.Text = "0%"
-	pct.Parent = card
-
-	sg.Parent = HV.GUIParent
 	HV.HanxSplashGui = sg
+	HV.HanxSplashCloseApi = closeSplash
+	sg.Parent = HV.GUIParent
 
-	-- masuk: kartu naik, lalu elemen muncul bertahap
-	pcall(function()
-		tw(root, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 0 }):Play()
-		tw(cardScale, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), { Scale = 1 }):Play()
-		tw(badge, TweenInfo.new(0.3, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.1), { BackgroundTransparency = 0.2 }):Play()
-		tw(title, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.12), { TextTransparency = 0 }):Play()
-		tw(sub, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.2), { TextTransparency = 0 }):Play()
-		tw(track, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.25), { BackgroundTransparency = 0 }):Play()
-		tw(statusLbl, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.25), { TextTransparency = 0 }):Play()
-		tw(pct, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.25), { TextTransparency = 0 }):Play()
-		for i, c in ipairs(chips) do
-			tw(c.stroke, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.3 + i * 0.06), { Transparency = 0.35 }):Play()
-			tw(c.label, TweenInfo.new(0.4, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, 0, false, 0.3 + i * 0.06), { TextTransparency = 0 }):Play()
+	-- Animasi masuk: cepat, halus, tetap ringan di HP.
+	tw(root, 0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0.03 })
+	tw(cardScale, 0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out, { Scale = 1 })
+	tw(logoScale, 0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out, { Scale = 1 })
+	task.delay(0.08, function()
+		pcall(function()
+			tw(titleLbl, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextTransparency = 0 })
+			tw(subLbl, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextTransparency = 0 })
+			tw(bar, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0.04 })
+			tw(statusLbl, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextTransparency = 0 })
+			tw(pctLbl, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextTransparency = 0 })
+			tw(root, 0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0.05 })
+		tw(footerDot, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0 })
+			tw(footerLbl, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextTransparency = 0 })
+			for i, entry in ipairs(chips) do
+				entry.textT = 0
+				entry.label.TextTransparency = 0
+				entry.label.TextColor3 = DIM
+			end
+		end)
+	end)
+
+	local lastStage = -1
+	local lastStatus = nil
+	task.spawn(function()
+		while not closed and sg.Parent do
+			local elapsed = os.clock() - started
+			local t = math.clamp(elapsed / DUR, 0, 1)
+			local eased = 1 - (1 - t) * (1 - t)
+			local stageIdx = 0
+			local statusText = "Loading your toolkit"
+			if t >= 0.99 then
+				stageIdx = 3
+				statusText = "Ready!"
+				eased = 1
+			elseif t >= 0.76 then
+				stageIdx = 2
+				statusText = "Almost ready"
+			elseif t >= 0.5 then
+				stageIdx = 2
+				statusText = "Building menu"
+			elseif t >= 0.22 then
+				stageIdx = 1
+				statusText = "Preparing interface"
+			end
+			if stageIdx ~= lastStage or statusText ~= lastStatus then
+				lastStage = stageIdx
+				lastStatus = statusText
+				setProgress(eased, statusText, stageIdx, false)
+			else
+				pcall(function()
+					fill.Size = UDim2.new(eased, 0, 1, 0)
+					tipScale.Scale = eased > 0.02 and 1 or 0.55
+					pctLbl.Text = tostring(math.floor(eased * 100 + 0.5)) .. "%"
+				end)
+			end
+			if t >= 1 then
+				fill.Size = UDim2.new(1, 0, 1, 0)
+				tipScale.Scale = 1
+				pctLbl.Text = "100%"
+				statusLbl.Text = "Ready!"
+				break
+			end
+			task.wait(0.03)
 		end
 	end)
 
-	local closed = false
-	local function closeSplash()
-		if closed then return end
-		closed = true
-		if not sg or not sg.Parent then return end
-		pcall(function()
-			tw(cardScale, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.In), { Scale = 0.95 }):Play()
-			tw(root, TweenInfo.new(0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { GroupTransparency = 1 }):Play()
-		end)
-		task.delay(0.32, function()
-			if HV.HanxSplashGui == sg then HV.HanxSplashGui = nil end
-			pcall(function() sg:Destroy() end)
-		end)
-	end
-	HV.HanxSplashCloseApi = closeSplash
-
-	-- satu sumber waktu untuk bar, persen, status, dan chip: selalu sinkron
-	local DUR = 1.8
-	task.spawn(function()
-		local startT = os.clock()
-		local lastPct, lastStage = -1, 0
-		while not closed and sg.Parent do
-			local t = math.clamp((os.clock() - startT) / DUR, 0, 1)
-			local eased = 1 - (1 - t) ^ 4
-			fill.Size = UDim2.fromScale(math.max(0.02, eased), 1)
-			local pv = math.floor(eased * 100)
-			if pv ~= lastPct then
-				lastPct = pv
-				pct.Text = pv .. "%"
-			end
-			local stage = t < 0.4 and 1 or (t < 0.75 and 2 or 3)
-			if stage ~= lastStage then
-				lastStage = stage
-				setChip(stage)
-				statusLbl.Text = (stage == 1 and "Preparing interface") or (stage == 2 and "Building menu") or "Almost ready"
-			end
-			if t >= 1 then break end
-			task.wait(0.05)
-		end
-		if not closed and sg.Parent then
-			fill.Size = UDim2.fromScale(1, 1)
-			pct.Text = "100%"
-			statusLbl.Text = "Ready!"
-			setChip(3)
-		end
+	task.delay(DUR + 0.5, function()
+		closeSplash(false)
 	end)
 end)
 
@@ -3086,6 +3247,7 @@ HV.ID_DICT = {
 
 -- Kamus EN: teks dasar yang masih berbahasa Indonesia -> English.
 HV.EN_DICT = {
+	["Auto Load menerapkan semua fitur tersimpan saat inject."] = "Auto Load applies all saved features on inject.",
 	["KADO EVENT"] = "GIFT EVENT",
 	["POHON NATAL"] = "CHRISTMAS TREE",
 	["NPC / ZOMBIE"] = "NPC / ZOMBIE",
@@ -3356,7 +3518,7 @@ HV.GUIRefs.RightColumn = HV.make("Frame", { Name = "Column2", BackgroundTranspar
 -- Layout dibuat ulang untuk tiap halaman. Tiap kolom punya area scroll sendiri.
 HV.ActiveLayout = nil
 
-function HV.newColumnScroll(name, position, fullWidth)
+function HV.newColumnScroll(name, position, fullWidth, manualScroll)
 	local scroll = HV.make("ScrollingFrame", {
 		Name = name,
 		BackgroundTransparency = 1,
@@ -3364,7 +3526,7 @@ function HV.newColumnScroll(name, position, fullWidth)
 		Position = position,
 		Size = fullWidth and UDim2.new(1, 0, 1, 0) or UDim2.new(0.5, -7, 1, 0),
 		CanvasSize = UDim2.new(),
-		AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		AutomaticCanvasSize = manualScroll and Enum.AutomaticSize.None or Enum.AutomaticSize.Y,
 		ScrollBarThickness = 5,
 		ScrollBarImageColor3 = HV.Theme.Stroke,
 		ScrollBarImageTransparency = 0.1,
@@ -3377,6 +3539,34 @@ function HV.newColumnScroll(name, position, fullWidth)
 	HV.pad(scroll, fullWidth and 4 or 2, fullWidth and 12 or 10, 2, fullWidth and 18 or 14)
 	listLayout(scroll, Enum.FillDirection.Vertical, fullWidth and 15 or 12)
 	return scroll
+end
+
+-- Hitung tinggi canvas scroll secara manual. Ini memperbaiki halaman dengan kartu
+-- bertingkat (AutomaticSize di dalam AutomaticSize) yang kadang tidak menambah
+-- tinggi canvas otomatis sehingga halaman terlihat terpotong dan tidak bisa digulir.
+function HV.refreshManualScroll(scroll)
+	if not scroll or not scroll.Parent then return end
+	local uiList = scroll:FindFirstChildOfClass("UIListLayout")
+	if not uiList then return end
+	local padY = 0
+	local pad = scroll:FindFirstChildOfClass("UIPadding")
+	if pad then padY = pad.PaddingTop.Offset + pad.PaddingBottom.Offset end
+	local sc = 1
+	pcall(function() sc = (HV.GUIRefs.UIScale and HV.GUIRefs.UIScale.Scale) or 1 end)
+	if not sc or sc <= 0 then sc = 1 end
+	local contentH = math.ceil(uiList.AbsoluteContentSize.Y / sc + padY) + 2
+	local viewH = math.ceil(scroll.AbsoluteSize.Y / sc)
+	if contentH < viewH then contentH = viewH end
+	if math.abs(scroll.CanvasSize.Y.Offset - contentH) >= 1 or scroll.CanvasSize.Y.Scale ~= 0 then
+		scroll.CanvasSize = UDim2.new(0, 0, 0, contentH)
+	end
+end
+
+function HV.refreshActiveManualScroll()
+	local layout = HV.ActiveLayout
+	if not layout or not layout.manualScroll then return end
+	pcall(HV.refreshManualScroll, layout.leftScroll)
+	pcall(HV.refreshManualScroll, layout.rightScroll)
 end
 
 function HV.setupPageLayout(pageName)
@@ -3402,6 +3592,12 @@ function HV.setupPageLayout(pageName)
 		layout.mode = "grid"
 		layout.leftScroll = HV.newColumnScroll("MiscLeftScroll", UDim2.new(0, 0, 0, 0))
 		layout.rightScroll = HV.newColumnScroll("MiscRightScroll", UDim2.new(0.5, 7, 0, 0))
+	elseif pageName == "Config" then
+		-- Config: tinggi kartu berubah dinamis (slot, chip, status), jadi canvas scroll dihitung manual.
+		layout.mode = "grid"
+		layout.manualScroll = true
+		layout.leftScroll = HV.newColumnScroll("ConfigLeftScroll", UDim2.new(0, 0, 0, 0), false, true)
+		layout.rightScroll = HV.newColumnScroll("ConfigRightScroll", UDim2.new(0.5, 7, 0, 0), false, true)
 	elseif pageName == "Music" then
 		-- Music: satu panggung penuh, tanpa scroll halaman.
 		layout.mode = "stage"
@@ -3560,6 +3756,33 @@ function HV.finishPageLayout()
 		task.defer(function()
 			if HV.ActiveLayout == layout then pcall(HV.syncLayoutRows, layout) end
 		end)
+	end
+	if layout.manualScroll then
+		local function bind(scroll)
+			if not scroll then return end
+			HV.refreshManualScroll(scroll)
+			local uiList = scroll:FindFirstChildOfClass("UIListLayout")
+			if uiList then
+				table.insert(layout.conns, uiList:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+					HV.refreshManualScroll(scroll)
+				end))
+			end
+			table.insert(layout.conns, scroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+				HV.refreshManualScroll(scroll)
+			end))
+			for _, ch in ipairs(scroll:GetChildren()) do
+				if ch:IsA("GuiObject") then
+					table.insert(layout.conns, ch:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+						HV.refreshManualScroll(scroll)
+					end))
+				end
+			end
+			task.defer(function() HV.refreshManualScroll(scroll) end)
+			task.delay(0.35, function() HV.refreshManualScroll(scroll) end)
+			task.delay(1.0, function() HV.refreshManualScroll(scroll) end)
+		end
+		bind(layout.leftScroll)
+		bind(layout.rightScroll)
 	end
 end
 
@@ -17124,172 +17347,279 @@ end
 function HV.buildConfig()
 	local cLeft = HV.sectionCard(HV.GUIRefs.LeftColumn, "CONFIG PRESETS (SAVE & MULTI LOAD)")
 
+	-- ===== PANEL SLOT: kartu modern dengan layout otomatis =====
 	local presetCard = HV.make("Frame", {
+		Name = "ConfigPresetPanel",
 		BackgroundColor3 = HV.Theme.Control,
-		BackgroundTransparency = 0.2,
+		BackgroundTransparency = 0.25,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 254),
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = HV.nextOrder(cLeft),
 	}, cLeft)
 	corner(presetCard, 16)
-	HV.stroke(presetCard, HV.Theme.Stroke, 1, 0.5)
+	HV.stroke(presetCard, HV.Theme.StrokeSoft, 1, 0.4)
+	HV.luxFill(presetCard, Color3.fromRGB(34, 30, 62), Color3.fromRGB(20, 19, 38), 90)
 	HV.pad(presetCard, 12, 12, 12, 12)
+	listLayout(presetCard, Enum.FillDirection.Vertical, 8)
 
-	-- garis aksen tipis di atas kartu
-	local accentLine = HV.make("Frame", {
-		BackgroundColor3 = HV.Theme.Accent,
-		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(14, 0),
-		Size = UDim2.new(1, -28, 0, 2),
+	local inputHead = HV.make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 18),
+		LayoutOrder = HV.nextOrder(presetCard),
 	}, presetCard)
-	corner(accentLine, 2)
-	HV.make("UIGradient", { Color = ColorSequence.new(HV.Theme.Accent, HV.Theme.AccentDeep) }, accentLine)
-
+	HV.addIcon(inputHead, "square-pen", 13, HV.Theme.Muted, UDim2.new(0, 0, 0.5, 0), Vector2.new(0, 0.5))
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 4),
-		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.fromOffset(20, 0),
+		Size = UDim2.new(1, -20, 1, 0),
 		Text = "CONFIG NAME",
 		TextColor3 = HV.Theme.Muted,
-		TextSize = HV.fsz(8.6),
+		TextSize = HV.fsz(8.4),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, presetCard)
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}, inputHead)
 
 	local slotInput = HV.make("TextBox", {
 		ClearTextOnFocus = false,
-		BackgroundColor3 = HV.Theme.Section,
-		BackgroundTransparency = 0.1,
-		Position = UDim2.fromOffset(0, 22),
-		Size = UDim2.new(1, 0, 0, 34),
+		BackgroundColor3 = Color3.fromRGB(13, 13, 26),
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 38),
+		LayoutOrder = HV.nextOrder(presetCard),
 		PlaceholderText = "default / survivor / killer...",
 		PlaceholderColor3 = HV.Theme.Muted,
 		Text = HV.FeatureState.ActiveSlotName or "default",
 		TextColor3 = HV.WHITE,
-		TextSize = HV.fsz(10.5),
+		TextSize = HV.fsz(11),
 		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
 	}, presetCard)
-	corner(slotInput, 999)
-	HV.stroke(slotInput, HV.Theme.Stroke, 1, 0.4)
-	HV.pad(slotInput, 14, 14, 0, 0)
+	corner(slotInput, 12)
+	local inputStroke = HV.stroke(slotInput, HV.Theme.Stroke, 1, 0.45)
+	HV.pad(slotInput, 36, 12, 0, 0)
+	HV.addIcon(slotInput, "square-pen", 15, HV.Theme.Muted, UDim2.new(0, 13, 0.5, 0), Vector2.new(0, 0.5))
+	HV.trackConn(slotInput.Focused:Connect(function()
+		HV.tween(inputStroke, { Transparency = 0.1, Color = HV.Theme.Accent }, 0.15)
+	end))
+	HV.trackConn(slotInput.FocusLost:Connect(function()
+		HV.tween(inputStroke, { Transparency = 0.45, Color = HV.Theme.Stroke }, 0.2)
+	end))
+
+	local btnRow = HV.make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 38),
+		LayoutOrder = HV.nextOrder(presetCard),
+	}, presetCard)
+	HV.make("UIListLayout", {
+		FillDirection = Enum.FillDirection.Horizontal,
+		SortOrder = Enum.SortOrder.LayoutOrder,
+		Padding = UDim.new(0, 8),
+		VerticalAlignment = Enum.VerticalAlignment.Center,
+	}, btnRow)
 
 	local saveBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
 		BackgroundColor3 = HV.Theme.Accent,
-		Position = UDim2.fromOffset(0, 66),
-		Size = UDim2.new(0.5, -4, 0, 34),
-		Text = "Save",
+		BorderSizePixel = 0,
+		Size = UDim2.new(0.5, -4, 1, 0),
+		LayoutOrder = 1,
+		Text = "",
+	}, btnRow)
+	corner(saveBtn, 12)
+	HV.luxFill(saveBtn, Color3.fromRGB(146, 128, 255), Color3.fromRGB(96, 78, 204), 0)
+	local saveStroke = HV.stroke(saveBtn, Color3.fromRGB(176, 164, 255), 1, 0.55)
+	HV.addIcon(saveBtn, "save", 15, HV.WHITE, UDim2.new(0, 14, 0.5, 0), Vector2.new(0, 0.5))
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(18, 0),
+		Size = UDim2.new(1, -28, 1, 0),
+		Text = "Save Config",
 		TextColor3 = HV.WHITE,
 		TextSize = HV.fsz(10.5),
 		Font = Enum.Font.GothamBold,
-	}, presetCard)
-	corner(saveBtn, 999)
-	HV.make("UIGradient", { Color = ColorSequence.new(HV.Theme.Accent, HV.Theme.AccentDeep), Rotation = 90 }, saveBtn)
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}, saveBtn)
+	HV.trackConn(saveBtn.MouseEnter:Connect(function()
+		HV.tween(saveStroke, { Transparency = 0.15 }, 0.14)
+	end))
+	HV.trackConn(saveBtn.MouseLeave:Connect(function()
+		HV.tween(saveStroke, { Transparency = 0.55 }, 0.18)
+	end))
 
 	local loadBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = HV.Theme.Section,
-		BackgroundTransparency = 0.1,
-		Position = UDim2.new(0.5, 4, 0, 66),
-		Size = UDim2.new(0.5, -4, 0, 34),
-		Text = "Load",
-		TextColor3 = HV.WHITE,
+		BackgroundColor3 = Color3.fromRGB(28, 27, 52),
+		BackgroundTransparency = 0.05,
+		BorderSizePixel = 0,
+		Size = UDim2.new(0.5, -4, 1, 0),
+		LayoutOrder = 2,
+		Text = "",
+	}, btnRow)
+	corner(loadBtn, 12)
+	local loadStroke = HV.stroke(loadBtn, HV.Theme.Accent, 1, 0.35)
+	HV.addIcon(loadBtn, "folder-open", 15, HV.Theme.Muted, UDim2.new(0, 14, 0.5, 0), Vector2.new(0, 0.5))
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(18, 0),
+		Size = UDim2.new(1, -28, 1, 0),
+		Text = "Load Config",
+		TextColor3 = HV.Theme.Text,
 		TextSize = HV.fsz(10.5),
 		Font = Enum.Font.GothamBold,
-	}, presetCard)
-	corner(loadBtn, 999)
-	HV.stroke(loadBtn, HV.Theme.Accent, 1, 0.45)
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}, loadBtn)
+	HV.trackConn(loadBtn.MouseEnter:Connect(function()
+		HV.tween(loadStroke, { Transparency = 0.05, Color = Color3.fromRGB(170, 158, 255) }, 0.14)
+	end))
+	HV.trackConn(loadBtn.MouseLeave:Connect(function()
+		HV.tween(loadStroke, { Transparency = 0.35, Color = HV.Theme.Accent }, 0.18)
+	end))
 
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 104),
-		Size = UDim2.new(1, 0, 0, 12),
+		Size = UDim2.new(1, 0, 0, 13),
+		LayoutOrder = HV.nextOrder(presetCard),
 		Text = "Saves all features, sliders, colors & modes",
 		TextColor3 = HV.Theme.Muted,
-		TextSize = HV.fsz(8.4),
+		TextSize = HV.fsz(8.2),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, presetCard)
 
+	-- ===== SAVED SLOTS =====
+	local slotsWrap = HV.make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		LayoutOrder = HV.nextOrder(presetCard),
+	}, presetCard)
+	listLayout(slotsWrap, Enum.FillDirection.Vertical, 6)
+
+	local slotsHead = HV.make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 20),
+		LayoutOrder = HV.nextOrder(slotsWrap),
+	}, slotsWrap)
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 128),
-		Size = UDim2.new(0.6, 0, 0, 14),
+		Position = UDim2.fromOffset(0, 0),
+		Size = UDim2.new(0.6, 0, 1, 0),
 		Text = "SAVED SLOTS",
 		TextColor3 = HV.Theme.Muted,
-		TextSize = HV.fsz(8.6),
+		TextSize = HV.fsz(8.4),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, presetCard)
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}, slotsHead)
 
 	local slotCountLbl = HV.make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.new(0.6, 0, 0, 128),
-		Size = UDim2.new(0.4, 0, 0, 14),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, 0, 0.5, 0),
+		Size = UDim2.fromOffset(104, 20),
+		BackgroundColor3 = Color3.fromRGB(14, 14, 28),
+		BackgroundTransparency = 0.15,
+		BorderSizePixel = 0,
 		Text = "",
 		TextColor3 = HV.Theme.Muted,
-		TextSize = HV.fsz(8.4),
-		Font = Enum.Font.GothamMedium,
-		TextXAlignment = Enum.TextXAlignment.Right,
-	}, presetCard)
+		TextSize = HV.fsz(8.2),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, slotsHead)
+	corner(slotCountLbl, 999)
+	HV.stroke(slotCountLbl, HV.Theme.StrokeSoft, 1, 0.55)
 
 	local slotChipsRow = HV.make("ScrollingFrame", {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, 146),
-		Size = UDim2.new(1, 0, 0, 30),
+		Size = UDim2.new(1, 0, 0, 36),
+		LayoutOrder = HV.nextOrder(slotsWrap),
 		ScrollBarThickness = 2,
 		ScrollBarImageColor3 = HV.Theme.Stroke,
 		CanvasSize = UDim2.new(),
 		AutomaticCanvasSize = Enum.AutomaticSize.X,
-	}, presetCard)
-	listLayout(slotChipsRow, Enum.FillDirection.Horizontal, 6)
+		ScrollingDirection = Enum.ScrollingDirection.X,
+		ClipsDescendants = true,
+	}, slotsWrap)
+	listLayout(slotChipsRow, Enum.FillDirection.Horizontal, 8)
 
-	-- status pill
+	local slotEmptyLbl = HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 16),
+		LayoutOrder = HV.nextOrder(slotsWrap),
+		Visible = false,
+		Text = "No saved slots yet. Tap Save first.",
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(8.4),
+		Font = Enum.Font.Gotham,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, slotsWrap)
+
+	-- ===== STATUS PILL =====
 	local statusPill = HV.make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(10, 12, 20),
-		BackgroundTransparency = 0.2,
+		BackgroundColor3 = Color3.fromRGB(12, 12, 24),
+		BackgroundTransparency = 0.12,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(0, 184),
-		Size = UDim2.new(1, 0, 0, 24),
+		Size = UDim2.new(1, 0, 0, 36),
+		LayoutOrder = HV.nextOrder(presetCard),
 	}, presetCard)
-	corner(statusPill, 999)
+	corner(statusPill, 12)
+	local statusStroke = HV.stroke(statusPill, HV.Theme.StrokeSoft, 1, 0.5)
 	local statusDot = HV.make("Frame", {
-		BackgroundColor3 = HV.Theme.Muted,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 14, 0.5, 0),
+		Size = UDim2.fromOffset(8, 8),
+		BackgroundColor3 = HV.Theme.Accent,
 		BorderSizePixel = 0,
-		Position = UDim2.fromOffset(10, 9),
-		Size = UDim2.fromOffset(6, 6),
 	}, statusPill)
 	corner(statusDot, 999)
 	local cfgStatusLbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(22, 0),
-		Size = UDim2.new(1, -30, 1, 0),
-		Text = "",
+		Position = UDim2.fromOffset(32, 0),
+		Size = UDim2.new(1, -44, 1, 0),
+		Text = "Type a name, then Save or Load it.",
 		TextColor3 = HV.Theme.Muted,
 		TextSize = HV.fsz(8.8),
 		Font = Enum.Font.GothamMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, statusPill)
 
+	local slotInfoRow = HV.make("Frame", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 20),
+		LayoutOrder = HV.nextOrder(presetCard),
+	}, presetCard)
+	HV.addIcon(slotInfoRow, "info", 13, HV.Theme.Muted, UDim2.new(0, 2, 0.5, 0), Vector2.new(0, 0.5))
 	local slotInfoLbl = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(0, 216),
-		Size = UDim2.new(1, 0, 0, 14),
+		Position = UDim2.fromOffset(22, 0),
+		Size = UDim2.new(1, -22, 1, 0),
 		Text = "",
 		TextColor3 = HV.Theme.Muted,
 		TextSize = HV.fsz(8.6),
-		Font = Enum.Font.Gotham,
+		Font = Enum.Font.GothamMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextYAlignment = Enum.TextYAlignment.Center,
 		TextTruncate = Enum.TextTruncate.AtEnd,
-	}, presetCard)
+	}, slotInfoRow)
 
 	local function setStatus(msg, ok)
 		cfgStatusLbl.Text = HV.safeToString(msg, "")
 		local col = ok and Color3.fromRGB(126, 224, 156) or Color3.fromRGB(255, 120, 120)
 		cfgStatusLbl.TextColor3 = col
 		statusDot.BackgroundColor3 = col
+		statusStroke.Color = ok and Color3.fromRGB(70, 120, 95) or Color3.fromRGB(120, 65, 75)
 		pcall(HV.langApplyLabel, cfgStatusLbl)
+		if type(HV.refreshActiveManualScroll) == "function" then pcall(HV.refreshActiveManualScroll) end
 	end
 
 	local function refreshSlotInfo()
@@ -17298,6 +17628,7 @@ function HV.buildConfig()
 			.. " • Auto Load: " .. (autoOn and "ON" or "OFF")
 		slotInfoLbl.TextColor3 = autoOn and Color3.fromRGB(126, 224, 156) or HV.Theme.Muted
 		pcall(HV.langApplyLabel, slotInfoLbl)
+		if type(HV.refreshActiveManualScroll) == "function" then pcall(HV.refreshActiveManualScroll) end
 	end
 
 	local function rebuildSlotChips()
@@ -17312,17 +17643,27 @@ function HV.buildConfig()
 			local isSelected = (slotName == HV.FeatureState.ActiveSlotName)
 			local chip = HV.make("TextButton", {
 				AutoButtonColor = false,
-				BackgroundColor3 = isSelected and HV.Theme.Accent or (hasData and HV.Theme.Section or Color3.fromRGB(18, 20, 30)),
-				BackgroundTransparency = isSelected and 0 or 0.15,
-				Size = UDim2.fromOffset(math.max(70, 14 + #slotName * 8), 28),
+				BackgroundColor3 = isSelected and HV.Theme.Accent or (hasData and HV.Theme.Control or Color3.fromRGB(17, 17, 32)),
+				BackgroundTransparency = isSelected and 0 or 0.08,
+				BorderSizePixel = 0,
+				Size = UDim2.fromOffset(math.max(72, 24 + #slotName * 8), 32),
 				Text = slotName,
 				TextColor3 = (hasData or isSelected) and HV.WHITE or HV.Theme.Muted,
-				TextSize = HV.fsz(9.5),
+				TextSize = HV.fsz(9.4),
 				Font = Enum.Font.GothamBold,
 				TextTruncate = Enum.TextTruncate.AtEnd,
 			}, slotChipsRow)
-			corner(chip, 999)
-			HV.stroke(chip, isSelected and HV.Theme.Accent or HV.Theme.Stroke, 1, isSelected and 0.1 or 0.5)
+			corner(chip, 12)
+			if isSelected then
+				HV.luxFill(chip, Color3.fromRGB(146, 128, 255), Color3.fromRGB(96, 78, 204), 0)
+			end
+			local chipStroke = HV.stroke(chip, isSelected and Color3.fromRGB(176, 164, 255) or (hasData and HV.Theme.Stroke or HV.Theme.StrokeSoft), 1, isSelected and 0.25 or 0.55)
+			HV.trackConn(chip.MouseEnter:Connect(function()
+				if not isSelected then HV.tween(chipStroke, { Transparency = 0.15 }, 0.14) end
+			end))
+			HV.trackConn(chip.MouseLeave:Connect(function()
+				if not isSelected then HV.tween(chipStroke, { Transparency = 0.55 }, 0.18) end
+			end))
 
 			HV.trackConn(chip.MouseButton1Click:Connect(function()
 				slotInput.Text = slotName
@@ -17336,18 +17677,11 @@ function HV.buildConfig()
 		end
 		slotCountLbl.Text = tostring(savedCount) .. " tersimpan"
 		pcall(HV.langApplyLabel, slotCountLbl)
-		if savedCount == 0 then
-			local emptyLbl = HV.make("TextLabel", {
-				BackgroundTransparency = 1,
-				Size = UDim2.new(1, 0, 1, 0),
-				Text = "No saved slots yet. Tap Save first.",
-				TextColor3 = HV.Theme.Muted,
-				TextSize = HV.fsz(8.8),
-				Font = Enum.Font.Gotham,
-				TextXAlignment = Enum.TextXAlignment.Left,
-			}, slotChipsRow)
-			emptyLbl.LayoutOrder = 100
-		end
+		slotEmptyLbl.Visible = (savedCount == 0)
+		if type(HV.refreshActiveManualScroll) == "function" then pcall(HV.refreshActiveManualScroll) end
+		task.defer(function()
+			if type(HV.refreshActiveManualScroll) == "function" then pcall(HV.refreshActiveManualScroll) end
+		end)
 	end
 
 	HV.trackConn(saveBtn.MouseButton1Click:Connect(function()
@@ -17368,37 +17702,263 @@ function HV.buildConfig()
 		end
 	end))
 
+	-- Judul default status diterjemahkan sekali di awal.
+	pcall(HV.langApplyLabel, cfgStatusLbl)
+
 	table.insert(HV.PageSyncHooks, refreshSlotInfo)
 	rebuildSlotChips()
 	refreshSlotInfo()
 
 	local cRight = HV.sectionCard(HV.GUIRefs.RightColumn, "AUTO LOAD & WINDOW")
 
-	HV.addFeatureRow(cRight, {
-		Title = "Auto Load Config",
-		Subtitle = "Load active slot on start",
-		Icon = "zap",
-		Key = "Config / AutoLoadToggle",
-		Vip = false,
-		SyncKey = "AutoLoadEnabled",
-		GetState = function() return HV.FeatureState.AutoLoadEnabled == true end,
-	})
+	local function makeRightCard(isButton, name, order)
+		local props = {
+			Name = name,
+			BackgroundColor3 = HV.Theme.Control,
+			BackgroundTransparency = 0.06,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 68),
+			LayoutOrder = order,
+		}
+		if isButton then
+			props.AutoButtonColor = false
+			props.Text = ""
+		end
+		local card = HV.make(isButton and "TextButton" or "Frame", props, cRight)
+		corner(card, 16)
+		HV.luxFill(card, Color3.fromRGB(32, 29, 58), Color3.fromRGB(18, 17, 34), 90)
+		local baseStroke = HV.stroke(card, HV.Theme.StrokeSoft, 1, 0.42)
+		local glowStroke = HV.stroke(card, Color3.fromRGB(170, 156, 255), 1.3, 1)
+		return card, baseStroke, glowStroke
+	end
 
-	HV.addFeatureRow(cRight, {
-		Title = "Reset Position",
-		Subtitle = "Center GUI on screen",
-		Icon = "rotate-ccw",
-		Key = "Config / ResetPos",
-		Vip = false,
-	})
+	local function decorateRightCard(card, iconName, titleText, subText)
+		local chip = HV.make("Frame", {
+			Name = "RowIcon",
+			BackgroundColor3 = Color3.fromRGB(72, 62, 138),
+			BorderSizePixel = 0,
+			Position = UDim2.fromOffset(12, 17),
+			Size = UDim2.fromOffset(34, 34),
+		}, card)
+		corner(chip, 11)
+		HV.luxFill(chip, Color3.fromRGB(150, 132, 255), Color3.fromRGB(82, 66, 174), 135)
+		HV.stroke(chip, Color3.fromRGB(176, 164, 255), 1, 0.5)
+		HV.addIcon(chip, iconName, 16, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
-	HV.addFeatureRow(cRight, {
-		Title = "Copy User ID",
-		Subtitle = "Copy UserId • FREE",
-		Icon = "copy",
-		Key = "Config / CopyUserId",
-		Vip = false,
-	})
+		local titleLbl = HV.make("TextLabel", {
+			Name = "RowTitle",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(58, 12),
+			Size = UDim2.new(1, -138, 0, 18),
+			Text = titleText,
+			TextColor3 = HV.WHITE,
+			TextSize = HV.fsz(11.5),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, card)
+		local subLbl = HV.make("TextLabel", {
+			Name = "RowSub",
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(58, 32),
+			Size = UDim2.new(1, -138, 0, 16),
+			Text = subText,
+			TextColor3 = HV.Theme.Muted,
+			TextSize = HV.fsz(9.2),
+			Font = Enum.Font.Gotham,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextTruncate = Enum.TextTruncate.AtEnd,
+		}, card)
+		return titleLbl, subLbl
+	end
+
+	local function bindRightHover(card, glowStroke)
+		HV.trackConn(card.MouseEnter:Connect(function()
+			pcall(function() HV.tween(glowStroke, { Transparency = 0.4 }, 0.16) end)
+		end))
+		HV.trackConn(card.MouseLeave:Connect(function()
+			pcall(function() HV.tween(glowStroke, { Transparency = 1 }, 0.22) end)
+		end))
+	end
+
+	local function makePressEffect(btn)
+		local sc = HV.make("UIScale", { Scale = 1 }, btn)
+		HV.trackConn(btn.InputBegan:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() HV.tween(sc, { Scale = 0.97 }, 0.06) end)
+			end
+		end))
+		HV.trackConn(btn.InputEnded:Connect(function(inp)
+			if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+				pcall(function() HV.tween(sc, { Scale = 1 }, 0.16) end)
+			end
+		end))
+		return sc
+	end
+
+	-- 1) Auto Load Config: kartu dengan switch modern.
+	local autoCard, autoBaseStroke, autoGlowStroke = makeRightCard(false, "ConfigAutoLoadCard", 1)
+	local autoTitle, autoSub = decorateRightCard(autoCard, "zap", "Auto Load Config", "Load active slot on start")
+	autoTitle.Size = UDim2.new(1, -178, 0, 18)
+	autoSub.Size = UDim2.new(1, -178, 0, 16)
+	bindRightHover(autoCard, autoGlowStroke)
+
+	local autoStateLbl = HV.make("TextLabel", {
+		Name = "AutoLoadState",
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -78, 0.5, 0),
+		Size = UDim2.fromOffset(34, 18),
+		Text = "OFF",
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(8.5),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Right,
+	}, autoCard)
+
+	local autoToggle = HV.make("TextButton", {
+		Name = "AutoLoadSwitch",
+		AutoButtonColor = false,
+		BackgroundColor3 = Color3.fromRGB(38, 36, 64),
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(56, 30),
+		Text = "",
+	}, autoCard)
+	corner(autoToggle, 999)
+	local autoToggleStroke = HV.stroke(autoToggle, HV.Theme.Stroke, 1, 0.45)
+	local autoKnob = HV.make("Frame", {
+		Name = "Knob",
+		AnchorPoint = Vector2.new(0, 0.5),
+		BackgroundColor3 = HV.WHITE,
+		BorderSizePixel = 0,
+		Position = UDim2.new(0, 3, 0.5, 0),
+		Size = UDim2.fromOffset(24, 24),
+	}, autoToggle)
+	corner(autoKnob, 999)
+	HV.stroke(autoKnob, Color3.fromRGB(20, 18, 38), 1, 0.82)
+	makePressEffect(autoToggle)
+
+	local function refreshAutoVisual(animate)
+		local on = (HV.FeatureState.AutoLoadEnabled == true)
+		local bg = on and HV.Theme.Accent or Color3.fromRGB(38, 36, 64)
+		local pos = on and UDim2.new(1, -27, 0.5, 0) or UDim2.new(0, 3, 0.5, 0)
+		local strokeCol = on and Color3.fromRGB(188, 174, 255) or HV.Theme.Stroke
+		local strokeTr = on and 0.28 or 0.45
+		if animate then
+			HV.tween(autoToggle, { BackgroundColor3 = bg }, 0.16)
+			HV.tween(autoKnob, { Position = pos }, 0.16)
+			HV.tween(autoToggleStroke, { Color = strokeCol, Transparency = strokeTr }, 0.16)
+		else
+			autoToggle.BackgroundColor3 = bg
+			autoKnob.Position = pos
+			autoToggleStroke.Color = strokeCol
+			autoToggleStroke.Transparency = strokeTr
+		end
+		autoStateLbl.Text = on and "ON" or "OFF"
+		autoStateLbl.TextColor3 = on and Color3.fromRGB(150, 232, 176) or HV.Theme.Muted
+		autoGlowStroke.Transparency = on and 0.58 or 1
+	end
+	refreshAutoVisual(false)
+	table.insert(HV.PageSyncHooks, function() refreshAutoVisual(true) end)
+
+	HV.trackConn(autoToggle.MouseButton1Click:Connect(function()
+		local newVal = not (HV.FeatureState.AutoLoadEnabled == true)
+		local cb = HV.Callbacks["Config / AutoLoadToggle"]
+		local ok, err = pcall(function()
+			if type(cb) == "function" then cb(newVal) end
+		end)
+		if not ok then warn("[HANX HUB] Auto Load toggle: " .. tostring(err)) end
+		refreshAutoVisual(true)
+		if type(HV.refreshToggleVisuals) == "function" then pcall(HV.refreshToggleVisuals) end
+		if type(HV.refreshActiveManualScroll) == "function" then pcall(HV.refreshActiveManualScroll) end
+	end))
+
+	-- 2) Reset Position.
+	local resetCard, resetBaseStroke, resetGlowStroke = makeRightCard(true, "ConfigResetPosCard", 2)
+	decorateRightCard(resetCard, "rotate-ccw", "Reset Position", "Center GUI on screen")
+	bindRightHover(resetCard, resetGlowStroke)
+	makePressEffect(resetCard)
+	local resetGo = HV.make("Frame", {
+		Name = "GoIcon",
+		BackgroundColor3 = HV.Theme.Section,
+		BackgroundTransparency = 0.22,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(32, 32),
+	}, resetCard)
+	corner(resetGo, 10)
+	HV.stroke(resetGo, HV.Theme.Stroke, 1, 0.42)
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Text = "›",
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(19),
+		Font = Enum.Font.GothamBold,
+	}, resetGo)
+	HV.trackConn(resetCard.MouseButton1Click:Connect(function()
+		local cb = HV.Callbacks["Config / ResetPos"]
+		pcall(function() if type(cb) == "function" then cb(true) end end)
+	end))
+
+	-- 3) Copy User ID.
+	local copyCard, copyBaseStroke, copyGlowStroke = makeRightCard(true, "ConfigCopyUidCard", 3)
+	decorateRightCard(copyCard, "copy", "Copy User ID", "Copy UserId • FREE")
+	bindRightHover(copyCard, copyGlowStroke)
+	makePressEffect(copyCard)
+	local copyGo = HV.make("Frame", {
+		Name = "GoIcon",
+		BackgroundColor3 = HV.Theme.Section,
+		BackgroundTransparency = 0.22,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -14, 0.5, 0),
+		Size = UDim2.fromOffset(32, 32),
+	}, copyCard)
+	corner(copyGo, 10)
+	HV.stroke(copyGo, HV.Theme.Stroke, 1, 0.42)
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.fromScale(1, 1),
+		Text = "›",
+		TextColor3 = HV.WHITE,
+		TextSize = HV.fsz(19),
+		Font = Enum.Font.GothamBold,
+	}, copyGo)
+	HV.trackConn(copyCard.MouseButton1Click:Connect(function()
+		local cb = HV.Callbacks["Config / CopyUserId"]
+		pcall(function() if type(cb) == "function" then cb(true) end end)
+	end))
+
+	-- Info ringkas di bawah kartu kanan.
+	local rightHint = HV.make("Frame", {
+		Name = "ConfigRightHint",
+		BackgroundColor3 = Color3.fromRGB(24, 22, 46),
+		BackgroundTransparency = 0.18,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 44),
+		LayoutOrder = 4,
+	}, cRight)
+	corner(rightHint, 13)
+	HV.stroke(rightHint, HV.Theme.StrokeSoft, 1, 0.55)
+	local hintDot = HV.make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(150, 232, 176),
+		BorderSizePixel = 0,
+		Position = UDim2.fromOffset(14, 19),
+		Size = UDim2.fromOffset(6, 6),
+	}, rightHint)
+	corner(hintDot, 999)
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(28, 0),
+		Size = UDim2.new(1, -40, 1, 0),
+		Text = "Auto Load menerapkan semua fitur tersimpan saat inject.",
+		TextColor3 = HV.Theme.Muted,
+		TextSize = HV.fsz(8.8),
+		Font = Enum.Font.Gotham,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
+	}, rightHint)
 
 	HV.addModuleRow({ cLeft }, { cRight })
 end
