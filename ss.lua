@@ -4579,7 +4579,11 @@ task.spawn(function()
 	while not HV.unloaded do
 		task.wait(60)
 		if HV.unloaded then break end
-		pcall(HV.checkVipRevoked)
+		-- OFF dulu: fitur cabut-otomatis belum diverifikasi ke hanx_check_key di server.
+		-- Nyala cuma kalau HV.SharedEnv.HanxVipRevokeCheck = true (diset manual).
+		if HV.SharedEnv.HanxVipRevokeCheck == true then
+			pcall(HV.checkVipRevoked)
+		end
 	end
 end)
 
@@ -22627,7 +22631,7 @@ function HV.buildSurvivor()
 		if not HV.FeatureState.FakePerksEnable then HanxFakePerks.Set(false) end
 	end
 	local function fpSubToggle(field, perk, v)
-		HV.FeatureState[field] = isOn(v)
+		HV.FeatureState[field] = (v == true)
 		if HV.FeatureState[field] then
 			HV.FeatureState.FakePerksEnable = true
 			if HanxFakePerks then HanxFakePerks.Set(true) end
@@ -22635,7 +22639,7 @@ function HV.buildSurvivor()
 		if HanxFakePerks then HanxFakePerks.SetPerk(perk, HV.FeatureState[field]) end
 	end
 	HV.Callbacks["Survivor / FakePerks"] = function(v)
-		HV.FeatureState.FakePerksEnable = isOn(v)
+		HV.FeatureState.FakePerksEnable = (v == true)
 		if not HV.FeatureState.FakePerksEnable then
 			HV.FeatureState.FakePerkQuickRecovery = false
 			HV.FeatureState.FakePerkPerfectLanding = false
