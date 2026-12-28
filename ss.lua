@@ -20794,6 +20794,45 @@ HV.Callbacks["Killer / AntiStun"] = function(v)
 		HanxKillerTools.SetAntiStun(HV.FeatureState.KillerAntiStun)
 	end
 end
+
+-- ===== SURVIVOR STUCK WATCHDOG =====
+-- survivor yang WalkSpeed-nya nyangkut 0 tanpa alasan (sisa TOF / stun ga kebersihin)
+-- dibalikin sendiri. Jalan terlepas dari toggle anti-stun (yang khusus killer).
+do
+	local lastWalk, lastJump, zeroSince = 16, 50, nil
+	RunService.Heartbeat:Connect(function()
+		local char = LocalPlayer.Character
+		local hum = char and char:FindFirstChildOfClass("Humanoid")
+		if not hum or hum.Health <= 0 then zeroSince = nil return end
+		local okR, role = pcall(function() return LocalPlayer:GetAttribute("Role") end)
+		if okR and type(role) == "string" and string.lower(role) == "killer" then zeroSince = nil return end
+		local inv = HV.SharedEnv.HanxInvisible
+		local under = inv and inv.State and inv.State.Under == true
+		if under or char:GetAttribute("IsCarried") == true or char:GetAttribute("Downed") == true or hum.Sit then
+			zeroSince = nil
+			return
+		end
+		if hum.WalkSpeed > 0.05 then
+			if hum.WalkSpeed <= 50 then lastWalk = hum.WalkSpeed end
+			if hum.JumpPower > 0.05 and hum.JumpPower <= 200 then lastJump = hum.JumpPower end
+			zeroSince = nil
+			return
+		end
+		zeroSince = zeroSince or os.clock()
+		-- habis nembak TOF: lepas lebih cepat (0,8 dtk), bukan nunggu 2,5 dtk
+		local tofRecent = (tonumber(HV.SharedEnv.TofShotAt) or 0) > os.clock() - 10
+		if os.clock() - zeroSince < (tofRecent and 0.8 or 2.5) then return end
+		zeroSince = nil
+		pcall(function()
+			hum.WalkSpeed = lastWalk
+			hum.JumpPower = lastJump
+			hum.AutoRotate = true
+			if hum.PlatformStand then hum.PlatformStand = false end
+			local r = char:FindFirstChild("HumanoidRootPart")
+			if r and r.Anchored then r.Anchored = false end
+		end)
+	end)
+end
 HV.Callbacks["Killer / AntiStunPallet"] = function(v)
 	HV.FeatureState.KillerAntiStunPallet = (v == true)
 	if HanxKillerTools then HanxKillerTools.SetAntiStunOpt("Pallet", HV.FeatureState.KillerAntiStunPallet) end
@@ -24105,6 +24144,7 @@ function HV.buildSurvivor()
 								end)
 							end
 							lastShotAt = os.clock()
+							HV.SharedEnv.TofShotAt = lastShotAt
 							-- [HANX FIX] tembakan berikutnya scan ulang target dari posisi terbaru,
 							-- jangan pakai cache lama (penyebab tembakan kedua meleset).
 							lastKillCache.at = 0
