@@ -1285,6 +1285,15 @@ do
 			AutoParryVipTimingAuto = HV.FeatureState.AutoParryVipTimingAuto ~= false,
 			AutoParryVipHitbox = HV.FeatureState.AutoParryVipHitbox == true,
 			AutoParryVipMode = (HV.FeatureState.AutoParryVipMode == "Aman" or HV.FeatureState.AutoParryVipMode == "Agresif") and HV.FeatureState.AutoParryVipMode or "Seimbang",
+			AutoParryChase = HV.FeatureState.AutoParryChase == true,
+			AutoParryAnyDir = HV.FeatureState.AutoParryAnyDir == true,
+			InvisColor = (function()
+				local st = HV.SharedEnv.HanxInvisible and HV.SharedEnv.HanxInvisible.State
+				local c = st and st.FillColor
+				if typeof(c) == "Color3" then return { c.R, c.G, c.B } end
+				return nil
+			end)(),
+			Language = (HV.LangState and HV.LangState.Code) or "EN",
 			Visuals = (function()
 				local hv = HV.SharedEnv.HanxFullVisuals
 				if type(hv) ~= "table" then return nil end
@@ -1307,6 +1316,10 @@ do
 					BearTrap = hv.BearTrap == true,
 					GiftEsp = hv.GiftEsp == true,
 					GiftColor = col(hv.GiftColor),
+					TreeEsp = hv.TreeEsp == true,
+					TreeColor = col(hv.TreeColor),
+					ZombieEsp = hv.ZombieEsp == true,
+					ZombieColor = col(hv.ZombieColor),
 					Distance = tonumber(hv.Distance) or 500,
 					Transparency = tonumber(hv.Transparency) or 0.7,
 					SurvivorColor = col(hv.SurvivorColor),
@@ -1396,6 +1409,7 @@ do
 
 	function HV.ConfigManager.ApplySnapshot(data)
 		if type(data) ~= "table" then return false end
+		HV.SharedEnv.HanxHubV4_LastSnapshot = data
 		local vip = HV.isVipUnlocked()
 		-- Beri jeda kecil tiap 10 fitur supaya load/auto load tidak bikin lag spike.
 		local __rawInvoke = invokeCallback
@@ -1559,6 +1573,8 @@ do
 		HV.FeatureState.AutoParryVipTimingAuto = (data.AutoParryVipTimingAuto ~= false)
 		HV.FeatureState.AutoParryVipHitbox = (data.AutoParryVipHitbox == true)
 		HV.FeatureState.AutoParryVipMode = (data.AutoParryVipMode == "Aman" or data.AutoParryVipMode == "Agresif") and data.AutoParryVipMode or "Seimbang"
+		HV.FeatureState.AutoParryChase = (data.AutoParryChase == true)
+		HV.FeatureState.AutoParryAnyDir = (data.AutoParryAnyDir == true)
 
 		invokeCallback("Survivor / AutoParryFreeRing", HV.FeatureState.AutoParryFreeRing)
 		invokeCallback("Survivor / AutoParryFreeRange", HV.FeatureState.AutoParryFreeRange)
@@ -1573,6 +1589,15 @@ do
 		invokeCallback("Survivor / AutoParryVipMode", HV.FeatureState.AutoParryVipMode)
 		invokeCallback("Survivor / AutoParryFree", HV.FeatureState.AutoParryFreeEnable)
 		invokeCallback("Survivor / AutoParryVip", HV.FeatureState.AutoParryVipEnable)
+		invokeCallback("Survivor / AutoParryChase", HV.FeatureState.AutoParryChase)
+		invokeCallback("Survivor / AutoParryAnyDir", HV.FeatureState.AutoParryAnyDir)
+		if type(data.InvisColor) == "table" and tonumber(data.InvisColor[1]) and tonumber(data.InvisColor[2]) and tonumber(data.InvisColor[3]) then
+			invokeCallback("Survivor / InvisColor", Color3.new(
+				HV.safeClamp(tonumber(data.InvisColor[1]), 0, 1),
+				HV.safeClamp(tonumber(data.InvisColor[2]), 0, 1),
+				HV.safeClamp(tonumber(data.InvisColor[3]), 0, 1)
+			))
+		end
 
 		invokeCallback("Visuals / ESP", HV.FeatureState.PlayerESP)
 		invokeCallback("Visuals / KillerOutline", HV.FeatureState.KillerOutline)
@@ -1747,6 +1772,10 @@ do
 			invokeCallback("Visuals / BearTrapESP", viz.BearTrap == true)
 			local c8 = toCol(viz.GiftColor); if c8 then invokeCallback("Visuals / C_Gift", c8) end
 			invokeCallback("Visuals / GiftESP", viz.GiftEsp == true)
+			local c9 = toCol(viz.TreeColor); if c9 then invokeCallback("Visuals / C_Tree", c9) end
+			invokeCallback("Visuals / TreeESP", viz.TreeEsp == true)
+			local c10 = toCol(viz.ZombieColor); if c10 then invokeCallback("Visuals / C_Zombie", c10) end
+			invokeCallback("Visuals / ZombieESP", viz.ZombieEsp == true)
 			invokeCallback("Visuals / SurvivorESP", viz.SurvivorEsp == true)
 			invokeCallback("Visuals / KillerESP", viz.KillerEsp == true)
 		else
@@ -1754,11 +1783,51 @@ do
 			invokeCallback("Visuals / SurvivorESP", data.PlayerESP == true)
 			invokeCallback("Visuals / KillerESP", data.KillerOutline == true)
 		end
+		if data.Language == "ID" or data.Language == "EN" then
+			if type(HV.setLanguage) == "function" then
+				pcall(HV.setLanguage, data.Language, true)
+			elseif HV.LangState then
+				HV.LangState.Code = data.Language
+			end
+		end
 		if type(HV.SharedEnv.HanxRefreshToggleVisuals) == "function" then
 			pcall(HV.SharedEnv.HanxRefreshToggleVisuals)
 			task.delay(0.15, function()
 				if type(HV.SharedEnv.HanxRefreshToggleVisuals) == "function" then pcall(HV.SharedEnv.HanxRefreshToggleVisuals) end
 			end)
+		end
+		return true
+	end
+
+	-- Terapkan ulang fitur VIP dari snapshot terakhir setelah VIP aktif.
+	-- Auto load bisa berjalan sebelum sesi VIP pulih, jadi fitur VIP tidak boleh hilang.
+	function HV.ConfigManager.ApplyVipSnapshot(data)
+		if type(data) ~= "table" then return false end
+		if not HV.isVipUnlocked() then return false end
+		local function fire(k, v)
+			local ok, err = pcall(invokeCallback, k, v)
+			if not ok then
+				warn("[HANX] Auto Load VIP callback failed: " .. tostring(k) .. " -> " .. tostring(err))
+			end
+		end
+		HV.FeatureState.HDMode = (data.HDMode == true)
+		HV.FeatureState.KillerOutline = (data.KillerOutline == true)
+		HV.FeatureState.Tracker = (data.Tracker == true)
+		HV.FeatureState.ButcherVipEnabled = (data.ButcherVipEnabled == true)
+		HV.FeatureState.VeilVipEnabled = (data.VeilVipEnabled == true)
+		HV.FeatureState.TofVipEnable = (data.TofVipEnable == true)
+		HV.FeatureState.InvisVipEnable = (data.InvisVipEnable == true)
+		HV.FeatureState.AutoParryVipEnable = (data.AutoParryVipEnable == true)
+		fire("Misc / HDMode", HV.FeatureState.HDMode)
+		fire("Killer / Tracker", HV.FeatureState.Tracker)
+		fire("Killer / ButcherVip", HV.FeatureState.ButcherVipEnabled)
+		fire("Killer / VeilVip", HV.FeatureState.VeilVipEnabled)
+		fire("TOF / VipEnable", HV.FeatureState.TofVipEnable)
+		fire("Survivor / InvisVip", HV.FeatureState.InvisVipEnable)
+		fire("Survivor / AutoParryVip", HV.FeatureState.AutoParryVipEnable)
+		fire("Visuals / KillerOutline", HV.FeatureState.KillerOutline)
+		if type(HV.SharedEnv.HanxRefreshToggleVisuals) == "function" then
+			pcall(HV.SharedEnv.HanxRefreshToggleVisuals)
 		end
 		return true
 	end
@@ -3015,29 +3084,150 @@ HV.ID_DICT = {
 	["Mode Normal"] = "Mode Normal", ["Mode Legit"] = "Mode Legit", ["Mode Instant"] = "Mode Instant",
 }
 
+-- Kamus EN: teks dasar yang masih berbahasa Indonesia -> English.
+HV.EN_DICT = {
+	["KADO EVENT"] = "GIFT EVENT",
+	["POHON NATAL"] = "CHRISTMAS TREE",
+	["NPC / ZOMBIE"] = "NPC / ZOMBIE",
+	["Highlight survivor"] = "Highlight survivors",
+	["Highlight generator"] = "Highlight generators",
+	["Label persen di generator"] = "Show percentage label on generators",
+	["Highlight pallet"] = "Highlight pallets",
+	["Highlight vault"] = "Highlight vaults",
+	["Highlight SCP objects"] = "Highlight SCP objects",
+	["Highlight bear trap"] = "Highlight bear traps",
+	["ESP Kado"] = "Gift ESP",
+	["Highlight kado event"] = "Highlight event gifts",
+	["Kado Color"] = "Gift Color",
+	["ESP Pohon Natal"] = "Christmas Tree ESP",
+	["Highlight pohon Natal event"] = "Highlight event Christmas trees",
+	["Pohon Natal Color"] = "Christmas Tree Color",
+	["ESP NPC / Zombie"] = "NPC / Zombie ESP",
+	["Highlight NPC dan zombie"] = "Highlight NPCs and zombies",
+	["NPC / Zombie Color"] = "NPC / Zombie Color",
+	["Mode Lock (Diam)"] = "Lock Mode (Stay Still)",
+	["Masuk lagi ke server ini • FREE"] = "Rejoin this server • FREE",
+	["Pindah ke server lain • FREE"] = "Move to another server • FREE",
+	["Pindah ke server paling sepi • FREE"] = "Move to the lowest-player server • FREE",
+	["Terkunci"] = "Locked",
+	["Belum ada survivor"] = "No survivors yet",
+	["Daftar target gagal dimuat"] = "Failed to load target list",
+	["Mode: terdekat"] = "Mode: nearest",
+	["Mode: otomatis"] = "Mode: automatic",
+	["GAGAL"] = "FAILED",
+	["AUTO - Target Terdekat"] = "AUTO - Nearest Target",
+	[" (jauh)"] = " (far)",
+	[" (jauh - tidak lock)"] = " (too far - not locked)",
+	["Lock: - (tidak ada target dalam jarak)"] = "Lock: - (no target in range)",
+	["Cari lagu atau genre..."] = "Search song or genre...",
+	["Lagu"] = "Song",
+	["Tidak publik"] = "Not public",
+	["Tidak ditemukan"] = "Not found",
+	["Siap."] = "Ready.",
+	["Pilih tab YouTube lalu Refresh. Butuh API key resmi YouTube Data API v3."] = "Pick the YouTube tab then Refresh. Requires an official YouTube Data API v3 key.",
+	["TikTok tidak menyediakan API trending publik resmi. Tidak ada data yang diambil."] = "TikTok does not provide an official public trending API. No data is fetched.",
+	["Playback: executor mendukung getcustomasset + file IO. Audio preview diputar dari cache lokal; dukungan tetap tergantung executor."] = "Playback: executor supports getcustomasset + file IO. Audio previews play from local cache; support still depends on the executor.",
+	["Playback nonaktif: getcustomasset tidak tersedia di executor ini. Metadata, pencarian & playlist tetap jalan."] = "Playback off: getcustomasset is not available in this executor. Metadata, search & playlist still work.",
+	["Playback & cache nonaktif: file IO executor tidak tersedia. Metadata tetap bisa dilihat."] = "Playback & cache off: executor file IO is not available. Metadata is still visible.",
+	["TikTok tidak punya API trending publik resmi. Tidak ada data yang diambil/di-scrape, jadi tidak ada lagu TikTok yang ditampilkan."] = "TikTok has no official public trending API. No data is fetched/scraped, so no TikTok songs are shown.",
+	["Memuat chart trending Deezer..."] = "Loading Deezer trending chart...",
+	["Butuh API key resmi YouTube Data API v3. Set SharedEnv.HanxHub_TrendingYouTubeKey. Tanpa key, data tidak diambil dan tidak ada scraping."] = "Requires an official YouTube Data API v3 key. Set SharedEnv.HanxHub_TrendingYouTubeKey. Without a key, no data is fetched and nothing is scraped.",
+	["Memuat YouTube trending..."] = "Loading YouTube trending...",
+	["Ketik nama lagu untuk mencari."] = "Type a song name to search.",
+	["Tidak ada lagu dengan preview resmi yang cocok."] = "No songs match with an official preview.",
+	["getcustomasset/file IO tidak tersedia di executor ini"] = "getcustomasset/file IO is not available in this executor",
+	["Tidak ada preview audio resmi untuk lagu ini"] = "No official audio preview for this song",
+	["Data preview bukan file MP3 yang valid"] = "Preview data is not a valid MP3 file",
+	["Gagal menyimpan cache audio"] = "Failed to save audio cache",
+	["getcustomasset gagal membuat asset audio"] = "getcustomasset failed to create audio asset",
+	["Track tidak valid."] = "Invalid track.",
+	["Metadata saja: lagu ini tidak punya audio preview resmi yang bisa diputar."] = "Metadata only: this song has no playable official audio preview.",
+	["Playback nonaktif: executor tidak mendukung getcustomasset/file IO. Metadata tetap ditampilkan."] = "Playback off: executor does not support getcustomasset/file IO. Metadata is still shown.",
+	["Playback nonaktif: executor tidak mendukung getcustomasset/file IO."] = "Playback off: executor does not support getcustomasset/file IO.",
+	["Audio tidak tersedia"] = "Audio not available",
+	["SoundService tidak bisa membuat audio player"] = "SoundService cannot create an audio player",
+	["SoundId/Play gagal diterapkan"] = "SoundId/Play failed to apply",
+	["Executor tidak dapat memutar file audio ini"] = "Executor cannot play this audio file",
+	["Audio gagal diputar (format/asset tidak didukung executor)."] = "Audio failed to play (format/asset is not supported by the executor).",
+	["Belum ada daftar lagu. Muat trending atau cari dulu."] = "No song list yet. Load trending or search first.",
+	["Audio tidak bisa dilanjutkan"] = "Audio cannot resume",
+	["Audio gagal dilanjutkan."] = "Audio failed to resume.",
+	["Belum ada lagu. Muat trending atau cari lagu dulu."] = "No songs yet. Load trending or search for songs first.",
+	["Shuffle aktif."] = "Shuffle on.",
+	["Shuffle nonaktif."] = "Shuffle off.",
+	["Playlist dikosongkan."] = "Playlist cleared.",
+	["TikTok: tidak ada API trending resmi."] = "TikTok: no official trending API.",
+	["Belum ada lagu."] = "No songs yet.",
+	["Belum ada hasil. Cari lagu dengan preview resmi Deezer."] = "No results. Search for songs with official Deezer previews.",
+	["Playlist kosong. Tambah lagu dengan tombol +."] = "Playlist empty. Add songs with the + button.",
+	["Selesai memutar."] = "Finished playing.",
+	["Trending Music berhenti: Music Player lama mulai memutar."] = "Trending Music stopped: the old Music Player started playing.",
+}
+
+for k, v in pairs({
+	["Load"] = "Muat",
+	["SURVIVORS IN SERVER"] = "SURVIVOR DI SERVER",
+	["Aimlock M1 Killer"] = "Aimlock M1 Killer",
+	["Aimlock M2 Skill Hidden"] = "Aimlock M2 Skill Hidden",
+	["Auto Parry (Free)"] = "Auto Parry (Gratis)",
+	["Gen Progress %"] = "Progress Gen %",
+	["Legit • Instant • FREE"] = "Legit • Instant • GRATIS",
+}) do HV.ID_DICT[k] = v end
+
 function HV.langTranslate(text)
-	if HV.LangState.Code ~= "ID" then return text end
-	local t = HV.ID_DICT[text]
-	if t then return t end
-	-- Pola pesan dinamis (slot, VIP, dll)
+	if type(text) ~= "string" then return text end
+	local code = HV.LangState and HV.LangState.Code or "EN"
 	local s = text
-	s = string.gsub(s, "^Saved slot '(.+)' %(file%)$", "Tersimpan slot '%1' (file)")
-	s = string.gsub(s, "^Saved slot '(.+)' %(session%)$", "Tersimpan slot '%1' (sesi)")
-	s = string.gsub(s, "^Loaded slot '(.+)'$", "Dimuat slot '%1'")
-	s = string.gsub(s, "^Slot '(.+)' not found$", "Slot '%1' tidak ada")
-	s = string.gsub(s, "^Auto Load ON • Slot '(.+)'$", "Auto Load NYALA • Slot '%1'")
-	s = string.gsub(s, "^Auto Load OFF$", "Auto Load MATI")
-	s = string.gsub(s, "^Active slot: (.+)$", "Slot aktif: %1")
-	s = string.gsub(s, "^Active slot: (.-) • Auto Load: (ON)$", "Slot aktif: %1 • Auto Load: NYALA")
-	s = string.gsub(s, "^Active slot: (.-) • Auto Load: (OFF)$", "Slot aktif: %1 • Auto Load: MATI")
-	s = string.gsub(s, "^VIP SAVED • EXP: ", "VIP TERSIMPAN • EXP: ")
-	s = string.gsub(s, "^EXPIRING IN ", "HABIS DALAM ")
-	s = string.gsub(s, "^LOCKED • EXP ", "TERKUNCI • EXP ")
-	s = string.gsub(s, "^LOCKED • SAVED VIP$", "TERKUNCI • VIP TERSIMPAN")
-	s = string.gsub(s, "^LOCKED • REDEEMED$", "TERKUNCI • TERPAKAI")
-	s = string.gsub(s, "^(%d+) songs$", "%1 lagu")
-	s = string.gsub(s, "^(%d+) / (%d+) songs$", "%1 / %2 lagu")
-	s = string.gsub(s, "^Time: (.-) | VIP: (.*)$", "Waktu: %1 | VIP: %2")
+	if code == "ID" then
+		local t = HV.ID_DICT[text]
+		if t then return t end
+		-- Pola pesan dinamis (slot, VIP, dll)
+		s = string.gsub(s, "^Saved slot '(.+)' %(file%)$", "Tersimpan slot '%1' (file)")
+		s = string.gsub(s, "^Saved slot '(.+)' %(session%)$", "Tersimpan slot '%1' (sesi)")
+		s = string.gsub(s, "^Loaded slot '(.+)'$", "Dimuat slot '%1'")
+		s = string.gsub(s, "^Slot '(.+)' not found$", "Slot '%1' tidak ada")
+		s = string.gsub(s, "^Auto Load ON • Slot '(.+)'$", "Auto Load NYALA • Slot '%1'")
+		s = string.gsub(s, "^Auto Load OFF$", "Auto Load MATI")
+		s = string.gsub(s, "^Active slot: (.+)$", "Slot aktif: %1")
+		s = string.gsub(s, "^Active slot: (.-) • Auto Load: (ON)$", "Slot aktif: %1 • Auto Load: NYALA")
+		s = string.gsub(s, "^Active slot: (.-) • Auto Load: (OFF)$", "Slot aktif: %1 • Auto Load: MATI")
+		s = string.gsub(s, "^VIP SAVED • EXP: ", "VIP TERSIMPAN • EXP: ")
+		s = string.gsub(s, "^EXPIRING IN ", "HABIS DALAM ")
+		s = string.gsub(s, "^LOCKED • EXP ", "TERKUNCI • EXP ")
+		s = string.gsub(s, "^LOCKED • SAVED VIP$", "TERKUNCI • VIP TERSIMPAN")
+		s = string.gsub(s, "^LOCKED • REDEEMED$", "TERKUNCI • TERPAKAI")
+		s = string.gsub(s, "^(%d+) songs$", "%1 lagu")
+		s = string.gsub(s, "^(%d+) / (%d+) songs$", "%1 / %2 lagu")
+		s = string.gsub(s, "^Time: (.-) | VIP: (.*)$", "Waktu: %1 | VIP: %2")
+		return s
+	end
+	local t = HV.EN_DICT[text]
+	if t then return t end
+	-- Pola pesan dinamis berbahasa Indonesia -> English
+	s = string.gsub(s, "^Cache chart Deezer • (%d+) lagu • preview resmi 30 detik$", "Deezer chart cache • %1 songs • official 30s previews")
+	s = string.gsub(s, "^(%d+) lagu trending • preview resmi 30 detik(.*)$", "%1 trending songs • official 30s previews%2")
+	s = string.gsub(s, " disaring tanpa preview", " filtered without preview")
+	s = string.gsub(s, "^API Deezer gagal %(HTTP (%d+)%) • memakai cache lama (%d+) lagu%.$", "Deezer API failed (HTTP %1) • using old cache (%2) songs.")
+	s = string.gsub(s, "^Gagal memuat chart Deezer %(HTTP (%d+)%)%. Coba Refresh%.$", "Failed to load Deezer chart (HTTP %1). Try Refresh.")
+	s = string.gsub(s, "^(%d+) video trending resmi YouTube • metadata saja %(tanpa audio preview%)$", "%1 official YouTube trending videos • metadata only (no audio preview)")
+	s = string.gsub(s, "^Gagal memuat YouTube trending %(HTTP (%d+)%)%. Periksa API key / kuota%.$", "Failed to load YouTube trending (HTTP %1). Check API key / quota.")
+	s = string.gsub(s, '^Mencari "(.*)"%.%.%.$', 'Searching "%1"...')
+	s = string.gsub(s, "^Hasil pencarian %(cache%): (.*)$", "Search results (cache): %1")
+	s = string.gsub(s, "^Ditemukan (%d+) lagu%.$", "Found %1 songs.")
+	s = string.gsub(s, "^Pencarian gagal %(HTTP (%d+)%)%. Coba lagi%.$", "Search failed (HTTP %1). Try again.")
+	s = string.gsub(s, "^Gagal mengunduh preview %(HTTP (%d+)%)$", "Failed to download preview (HTTP %1)")
+	s = string.gsub(s, "^Memuat audio preview: (.*)$", "Loading audio preview: %1")
+	s = string.gsub(s, "^Gagal memutar: (.*)$", "Failed to play: %1")
+	s = string.gsub(s, "^Memutar: (.*) — (.*)$", "Playing: %1 — %2")
+	s = string.gsub(s, "^Dijeda: (.*)$", "Paused: %1")
+	s = string.gsub(s, "^Sudah ada di playlist: (.*)$", "Already in playlist: %1")
+	s = string.gsub(s, "^Playlist penuh %(maks (%d+) lagu%)%.$", "Playlist full (max %1 songs).")
+	s = string.gsub(s, "^Ditambah ke playlist: (.*)$", "Added to playlist: %1")
+	s = string.gsub(s, "^Dihapus dari playlist: (.*)$", "Removed from playlist: %1")
+	s = string.gsub(s, "^(%d+) tersimpan$", "%1 saved")
+	s = string.gsub(s, "^(%d+) lagu$", "%1 songs")
+	s = string.gsub(s, "^(%d+) / (%d+) lagu$", "%1 / %2 songs")
+	s = string.gsub(s, "^%[Fake Perks%] (.*) Aktif! %+(%d+)%% Speed %((%d+)s%)$", "[Fake Perks] %1 Active! +%2%% Speed (%3s)")
 	return s
 end
 HV.SharedEnv.HanxLangTranslate = HV.langTranslate
@@ -3050,8 +3240,7 @@ function HV.langApplyLabel(inst)
 		base = inst.Text
 		inst:SetAttribute("HanxBase", base)
 	end
-	local target = base
-	if HV.LangState.Code == "ID" then target = HV.langTranslate(base) end
+	local target = HV.langTranslate(base)
 	if inst.Text ~= target then
 		inst.Text = target
 		inst:SetAttribute("HanxShown", target)
@@ -3065,12 +3254,56 @@ function HV.langApplyAll()
 	end
 end
 
-HV.GUIRefs.LangBtn.MouseButton1Click:Connect(function()
-	HV.LangState.Code = (HV.LangState.Code == "ID") and "EN" or "ID"
+local function __langPrefPath()
+	return HV.VIP_FOLDER_NAME .. "/lang_" .. tostring(LocalPlayer.UserId) .. ".json"
+end
+local function __readLangPref()
+	local ok, raw = pcall(function()
+		if type(isfile) == "function" and type(readfile) == "function" then
+			local path = __langPrefPath()
+			if isfile(path) then return readfile(path) end
+		end
+		return nil
+	end)
+	if ok and type(raw) == "string" and #raw > 0 then
+		local decOk, data = pcall(function() return HV.HttpService:JSONDecode(raw) end)
+		if decOk and type(data) == "table" and (data.code == "ID" or data.code == "EN") then
+			return data.code
+		end
+	end
+	return nil
+end
+local function __writeLangPref(code)
+	pcall(function()
+		if type(isfile) == "function" and type(writefile) == "function" and type(isfolder) == "function" and type(makefolder) == "function" then
+			if not isfolder(HV.VIP_FOLDER_NAME) then makefolder(HV.VIP_FOLDER_NAME) end
+			writefile(__langPrefPath(), HV.HttpService:JSONEncode({ code = code }))
+		end
+	end)
+end
+
+function HV.setLanguage(code, persist)
+	if code ~= "ID" and code ~= "EN" then code = "EN" end
+	HV.LangState.Code = code
+	if HV.GUIRefs and HV.GUIRefs.LangBtn then
+		HV.GUIRefs.LangBtn.Text = code
+		HV.GUIRefs.LangBtn:SetAttribute("HanxBase", code)
+		HV.GUIRefs.LangBtn:SetAttribute("HanxShown", code)
+	end
+	if persist then __writeLangPref(code) end
+	pcall(HV.langApplyAll)
+end
+
+local __savedLang = __readLangPref()
+if __savedLang then HV.LangState.Code = __savedLang end
+if HV.GUIRefs and HV.GUIRefs.LangBtn then
 	HV.GUIRefs.LangBtn.Text = HV.LangState.Code
 	HV.GUIRefs.LangBtn:SetAttribute("HanxBase", HV.LangState.Code)
 	HV.GUIRefs.LangBtn:SetAttribute("HanxShown", HV.LangState.Code)
-	HV.langApplyAll()
+end
+
+HV.GUIRefs.LangBtn.MouseButton1Click:Connect(function()
+	HV.setLanguage((HV.LangState.Code == "ID") and "EN" or "ID", true)
 end)
 
 task.defer(function()
@@ -4550,16 +4783,13 @@ function HV.activateVipSession(cleanedKey, expClock, msg, totalDurationOverride)
 	end
 	HV.saveActiveVip(HV.State.Key, HV.State.ExpiresAt, HV.State.TotalDuration)
 	HV.State.StatusMsg = HV.safeToString(msg, "VIP saved • FREE & VIP unlocked")
-	if HV.SharedEnv.HanxPendingTofVip == true then
-		HV.SharedEnv.HanxPendingTofVip = nil
-		invokeCallback("TOF / VipEnable", true)
-	end
+	HV.SharedEnv.HanxPendingTofVip = nil
 	HV.refreshEsp()
 	HV.tickVipState()
 	-- Auto load config bisa jalan sebelum VIP aktif: SetVip(true) ditolak engine, tapi FeatureState tetap true.
-	-- Nyalakan ulang di sini supaya engine dan ring ikut aktif begitu VIP terbuka.
-	if HV.FeatureState.AutoParryVipEnable == true then
-		invokeCallback("Survivor / AutoParryVip", true)
+	-- Terapkan ulang semua fitur VIP dari snapshot terakhir supaya engine dan ring ikut aktif begitu VIP terbuka.
+	if type(HV.ConfigManager) == "table" and type(HV.ConfigManager.ApplyVipSnapshot) == "function" then
+		pcall(HV.ConfigManager.ApplyVipSnapshot, HV.SharedEnv.HanxHubV4_LastSnapshot)
 	end
 end
 
@@ -7290,11 +7520,11 @@ HV.HanxTrendingMusic = (function()
 				if ui.volPct.Text ~= vp then ui.volPct.Text = vp end
 			end
 			if ui.statusLabel then
-				local statusText = state.status
+				local statusText = HV.langTranslate(state.status)
 				if state.errorMsg and state.errorMsg ~= "" then
-					statusText = statusText .. "\nError: " .. state.errorMsg
+					statusText = statusText .. "\nError: " .. HV.langTranslate(state.errorMsg)
 				end
-				statusText = statusText .. "\n" .. capabilityText()
+				statusText = statusText .. "\n" .. HV.langTranslate(capabilityText())
 				if ui.statusLabel.Text ~= statusText then ui.statusLabel.Text = statusText end
 			end
 		end)
@@ -9631,7 +9861,7 @@ end)()
 	unlockLbl.BackgroundTransparency = 1
 	unlockLbl.Position = UDim2.fromOffset(32, 0)
 	unlockLbl.Size = UDim2.new(1, -34, 1, 0)
-	unlockLbl.Text = "Release Lock"
+	unlockLbl.Text = tr("Release Lock")
 	unlockLbl.TextColor3 = Color3.fromRGB(255, 220, 240)
 	unlockLbl.TextSize = 12
 	unlockLbl.Font = Enum.Font.GothamMedium
@@ -9642,7 +9872,7 @@ end)()
 	listLabel.BackgroundTransparency = 1
 	listLabel.Position = UDim2.fromOffset(2, 112)
 	listLabel.Size = UDim2.new(1, -4, 0, 18)
-	listLabel.Text = "SURVIVORS IN SERVER"
+	listLabel.Text = tr("SURVIVORS IN SERVER")
 	listLabel.TextColor3 = Color3.fromRGB(135, 125, 180)
 	listLabel.TextSize = 10
 	listLabel.Font = Enum.Font.GothamBold
@@ -12171,6 +12401,14 @@ HV.HanxFullVisuals = {
 	GiftEsp          = false,
 	GiftColor        = Color3.fromRGB(255, 140, 30),
 	GiftLastScan     = 0,
+	TreeEsp          = false,
+	TreeColor        = Color3.fromRGB(0, 255, 0),
+	TreeLastScan     = 0,
+	CachedTree       = {},
+	ZombieEsp        = false,
+	ZombieColor      = Color3.fromRGB(170, 0, 255),
+	ZombieLastScan   = 0,
+	CachedZombies    = {},
 	WindowObjects    = {},
 	TrapHighlights   = setmetatable({}, { __mode = "k" }),
 
@@ -12819,7 +13057,7 @@ function HV.updateGeneratorLabels(dt)
 			end
 			local txt
 			if st.failed then
-				txt = st.failText
+				txt = HV.langTranslate(st.failText)
 				st.lbl.TextColor3 = Color3.fromRGB(255, 205, 210)
 			else
 				local val = math.floor(st.shown + 0.5)
@@ -13489,6 +13727,106 @@ HV.HanxFullVisuals.UpdateGift = function(root)
 	end
 end
 
+-- ===== ESP POHON NATAL (event) =====
+HV.HanxFullVisuals.IsTree = function(obj)
+	if not HV.isValidObj(obj) or not obj:IsA("Model") then return false end
+	if obj.Name == "ChristmasTree" then return true end
+	return obj.Name == "Model" and obj.Parent ~= nil and obj.Parent.Name == "Christmas trees"
+end
+
+HV.HanxFullVisuals.ScanTree = function()
+	for _, d in ipairs(HV.Workspace:GetDescendants()) do
+		if HV.HanxFullVisuals.IsTree(d) then HV.HanxFullVisuals.CachedTree[d] = true end
+	end
+end
+
+HV.HanxFullVisuals.ClearTree = function()
+	for obj in pairs(HV.HanxFullVisuals.CachedTree) do HV.removeESP(obj) end
+end
+
+HV.HanxFullVisuals.UpdateTree = function(root)
+	if not HV.HanxFullVisuals.TreeEsp or not root then return end
+	if (os.clock() - HV.HanxFullVisuals.TreeLastScan) >= (HV.FeatureState.SlowMode and 15 or 6) then
+		HV.HanxFullVisuals.TreeLastScan = os.clock()
+		HV.HanxFullVisuals.ScanTree()
+	end
+	local list = {}
+	for obj in pairs(HV.HanxFullVisuals.CachedTree) do
+		if not obj.Parent or not HV.HanxFullVisuals.IsTree(obj) then
+			HV.removeESP(obj)
+			HV.HanxFullVisuals.CachedTree[obj] = nil
+		else
+			local pos = HV.getObjectPosition(obj)
+			local dist = pos and (pos - root.Position).Magnitude
+			if dist and dist <= HV.HanxFullVisuals.Distance then
+				list[#list + 1] = { obj = obj, dist = dist }
+			else
+				HV.removeESP(obj)
+			end
+		end
+	end
+	table.sort(list, function(a, b) return a.dist < b.dist end)
+	for i, e in ipairs(list) do
+		if i <= 15 then
+			HV.createESP(e.obj, HV.HanxFullVisuals.TreeColor)
+		else
+			HV.removeESP(e.obj)
+		end
+	end
+end
+
+-- ===== ESP NPC / ZOMBIE =====
+HV.HanxFullVisuals.IsZombie = function(obj)
+	if not HV.isValidObj(obj) or not obj:IsA("Model") then return false end
+	if not obj:FindFirstChildOfClass("Humanoid") then return false end
+	local ok, plr = pcall(function() return Players:GetPlayerFromCharacter(obj) end)
+	if ok and plr then return false end
+	return true
+end
+
+HV.HanxFullVisuals.ScanZombies = function()
+	for _, d in ipairs(HV.Workspace:GetDescendants()) do
+		if d:IsA("Model") and d:FindFirstChildOfClass("Humanoid") and HV.HanxFullVisuals.IsZombie(d) then
+			HV.HanxFullVisuals.CachedZombies[d] = true
+		end
+	end
+end
+
+HV.HanxFullVisuals.ClearZombies = function()
+	for obj in pairs(HV.HanxFullVisuals.CachedZombies) do HV.removeESP(obj) end
+end
+
+HV.HanxFullVisuals.UpdateZombie = function(root)
+	if not HV.HanxFullVisuals.ZombieEsp or not root then return end
+	if (os.clock() - HV.HanxFullVisuals.ZombieLastScan) >= (HV.FeatureState.SlowMode and 15 or 6) then
+		HV.HanxFullVisuals.ZombieLastScan = os.clock()
+		HV.HanxFullVisuals.ScanZombies()
+	end
+	local list = {}
+	for obj in pairs(HV.HanxFullVisuals.CachedZombies) do
+		if not obj.Parent or not HV.HanxFullVisuals.IsZombie(obj) then
+			HV.removeESP(obj)
+			HV.HanxFullVisuals.CachedZombies[obj] = nil
+		else
+			local pos = HV.getObjectPosition(obj)
+			local dist = pos and (pos - root.Position).Magnitude
+			if dist and dist <= HV.HanxFullVisuals.Distance then
+				list[#list + 1] = { obj = obj, dist = dist }
+			else
+				HV.removeESP(obj)
+			end
+		end
+	end
+	table.sort(list, function(a, b) return a.dist < b.dist end)
+	for i, e in ipairs(list) do
+		if i <= 15 then
+			HV.createESP(e.obj, HV.HanxFullVisuals.ZombieColor)
+		else
+			HV.removeESP(e.obj)
+		end
+	end
+end
+
 function HV.ensureVisualRuntime()
 	if HV.HanxFullVisuals.Initialized then return end
 	HV.HanxFullVisuals.Initialized = true
@@ -13500,6 +13838,12 @@ function HV.ensureVisualRuntime()
 		end
 		if HV.HanxFullVisuals.GiftEsp and obj.Name == "Gift" and HV.HanxFullVisuals.IsGift(obj) then
 			HV.HanxFullVisuals.CachedGift[obj] = true
+		end
+		if HV.HanxFullVisuals.TreeEsp and HV.HanxFullVisuals.IsTree(obj) then
+			HV.HanxFullVisuals.CachedTree[obj] = true
+		end
+		if HV.HanxFullVisuals.ZombieEsp and obj:IsA("Model") and obj:FindFirstChildOfClass("Humanoid") and HV.HanxFullVisuals.IsZombie(obj) then
+			HV.HanxFullVisuals.CachedZombies[obj] = true
 		end
 		if obj.Name == "VaultTrigger" and HV.HanxFullVisuals.Vault then
 			task.defer(function()
@@ -13515,6 +13859,8 @@ function HV.ensureVisualRuntime()
 		HV.HanxFullVisuals.CachedPallet[obj] = nil
 		HV.HanxFullVisuals.CachedTrap[obj] = nil
 		HV.HanxFullVisuals.CachedGift[obj] = nil
+		HV.HanxFullVisuals.CachedTree[obj] = nil
+		HV.HanxFullVisuals.CachedZombies[obj] = nil
 		HV.removeESP(obj)
 		if HV.HanxFullVisuals.TrapHighlights[obj] then
 			HV.destroySafe(HV.HanxFullVisuals.TrapHighlights[obj])
@@ -13552,6 +13898,8 @@ function HV.ensureVisualRuntime()
 		local now = os.clock()
 		if not root then return end
 		pcall(HV.HanxFullVisuals.UpdateGift, root)
+		pcall(HV.HanxFullVisuals.UpdateTree, root)
+		pcall(HV.HanxFullVisuals.UpdateZombie, root)
 
 		local anyObj = HV.HanxFullVisuals.Pallet or HV.HanxFullVisuals.Vault or HV.HanxFullVisuals.SCP or HV.HanxFullVisuals.BearTrap or HV.HanxFullVisuals.GeneratorEsp
 		if not anyObj then return end
@@ -14080,6 +14428,26 @@ HV.Callbacks["Visuals / GiftESP"] = function(v)
 	end
 end
 HV.Callbacks["Visuals / C_Gift"] = function(c) if typeof(c) == "Color3" then HV.HanxFullVisuals.GiftColor = c end end
+HV.Callbacks["Visuals / TreeESP"] = function(v)
+	HV.ensureVisualRuntime()
+	HV.HanxFullVisuals.TreeEsp = (v == true)
+	if HV.HanxFullVisuals.TreeEsp then
+		HV.HanxFullVisuals.TreeLastScan = 0
+	else
+		HV.HanxFullVisuals.ClearTree()
+	end
+end
+HV.Callbacks["Visuals / C_Tree"] = function(c) if typeof(c) == "Color3" then HV.HanxFullVisuals.TreeColor = c end end
+HV.Callbacks["Visuals / ZombieESP"] = function(v)
+	HV.ensureVisualRuntime()
+	HV.HanxFullVisuals.ZombieEsp = (v == true)
+	if HV.HanxFullVisuals.ZombieEsp then
+		HV.HanxFullVisuals.ZombieLastScan = 0
+	else
+		HV.HanxFullVisuals.ClearZombies()
+	end
+end
+HV.Callbacks["Visuals / C_Zombie"] = function(c) if typeof(c) == "Color3" then HV.HanxFullVisuals.ZombieColor = c end end
 HV.Callbacks["Visuals / PlayerMaxDist"] = function(v) HV.HanxFullVisuals.PlayerMaxDist = HV.safeClamp(tonumber(v) or 500, 50, 2000) end
 HV.Callbacks["Visuals / ObjectDistance"] = function(v) HV.HanxFullVisuals.Distance = HV.safeClamp(tonumber(v) or 500, 50, 1000) end
 HV.Callbacks["Visuals / FillTransparency"] = function(v) HV.HanxFullVisuals.Transparency = HV.safeClamp(tonumber(v) or 0.7, 0.1, 0.95) end
@@ -14111,6 +14479,8 @@ function HV.buildVisuals()
 	local vVault = HV.sectionCard(HV.GUIRefs.RightColumn, "VAULT")
 	local vSCP = HV.sectionCard(HV.GUIRefs.LeftColumn, "SCP")
 	local vTrap = HV.sectionCard(HV.GUIRefs.RightColumn, "BEAR TRAP")
+	local vTree = HV.sectionCard(HV.GUIRefs.LeftColumn, "POHON NATAL")
+	local vZombie = HV.sectionCard(HV.GUIRefs.RightColumn, "NPC / ZOMBIE")
 	local vPlayer = HV.sectionCard(HV.GUIRefs.LeftColumn, "PLAYER & TAG")
 	local vSet = HV.sectionCard(HV.GUIRefs.RightColumn, "PENGATURAN ESP")
 
@@ -14376,8 +14746,41 @@ function HV.buildVisuals()
 		Callback = function(col) HV.HanxFullVisuals.GiftColor = col end,
 	})
 
+	HV.addFeatureRow(vTree, {
+		Title = "ESP Pohon Natal",
+		Subtitle = "Highlight pohon Natal event",
+		Icon = "eye",
+		Key = "Visuals / TreeESP",
+		Vip = false,
+		GetState = function() return HV.HanxFullVisuals.TreeEsp end,
+		OnToggle = function(v) HV.Callbacks["Visuals / TreeESP"](v == true) end,
+	})
+	HV.addSpectrumBoxColorControl(vTree, {
+		Title = "Pohon Natal Color",
+		Default = HV.HanxFullVisuals.TreeColor,
+		Get = function() return HV.HanxFullVisuals.TreeColor end,
+		Callback = function(col) HV.HanxFullVisuals.TreeColor = col end,
+	})
+
+	HV.addFeatureRow(vZombie, {
+		Title = "ESP NPC / Zombie",
+		Subtitle = "Highlight NPC dan zombie",
+		Icon = "eye",
+		Key = "Visuals / ZombieESP",
+		Vip = false,
+		GetState = function() return HV.HanxFullVisuals.ZombieEsp end,
+		OnToggle = function(v) HV.Callbacks["Visuals / ZombieESP"](v == true) end,
+	})
+	HV.addSpectrumBoxColorControl(vZombie, {
+		Title = "NPC / Zombie Color",
+		Default = HV.HanxFullVisuals.ZombieColor,
+		Get = function() return HV.HanxFullVisuals.ZombieColor end,
+		Callback = function(col) HV.HanxFullVisuals.ZombieColor = col end,
+	})
+
 	HV.addModuleRow({ vSurv }, { vKiller })
 	HV.addModuleRow({ vGen }, { vGift })
+	HV.addModuleRow({ vTree }, { vZombie })
 	HV.addModuleRow({ vPallet }, { vVault })
 	HV.addModuleRow({ vSCP }, { vTrap })
 	HV.addModuleRow({ vPlayer }, { vSet })
@@ -16932,6 +17335,7 @@ function HV.buildConfig()
 			end))
 		end
 		slotCountLbl.Text = tostring(savedCount) .. " tersimpan"
+		pcall(HV.langApplyLabel, slotCountLbl)
 		if savedCount == 0 then
 			local emptyLbl = HV.make("TextLabel", {
 				BackgroundTransparency = 1,
@@ -19544,7 +19948,7 @@ HanxKillerTools = (function()
 		title.BackgroundTransparency = 1
 		title.BorderSizePixel = 0
 		title.Size = UDim2.new(1, -26, 0, 22)
-		title.Text = "AIM TARGET"
+		title.Text = HV.langTranslate("AIM TARGET")
 		title.TextColor3 = Color3.fromRGB(255, 255, 255)
 		title.TextSize = 11
 		title.Font = Enum.Font.GothamBold
@@ -19696,7 +20100,7 @@ HanxKillerTools = (function()
 				aimPick.Target = nil
 				aimM1.Target = nil
 			end)
-			autoLbl.Text = ((picked == nil) and "✓ " or "") .. "AUTO - Target Terdekat"
+			autoLbl.Text = ((picked == nil) and "✓ " or "") .. HV.langTranslate("AUTO - Target Terdekat")
 			aimPick.RowLabels.auto = autoLbl
 			for i = 1, math.min(#list, 12) do
 				local plr = list[i].Player
@@ -19716,7 +20120,7 @@ HanxKillerTools = (function()
 				lbl.BackgroundTransparency = 1
 				lbl.Size = UDim2.new(1, 0, 0, 20)
 				lbl.LayoutOrder = order
-				lbl.Text = "No survivors."
+				lbl.Text = HV.langTranslate("No survivors.")
 				lbl.TextColor3 = Color3.fromRGB(160, 162, 170)
 				lbl.TextSize = 11
 				lbl.Font = Enum.Font.Gotham
@@ -19731,12 +20135,12 @@ HanxKillerTools = (function()
 			if lbl then
 				local inRange = item.Dist <= maxDist
 				local selected = picked == item.Player
-				lbl.Text = string.format("%s%s  •  %dm%s", selected and "✓ " or "", item.Player.Name, math.floor(item.Dist + 0.5), inRange and "" or " (jauh)")
+				lbl.Text = string.format("%s%s  •  %dm%s", selected and "✓ " or "", item.Player.Name, math.floor(item.Dist + 0.5), inRange and "" or HV.langTranslate(" (jauh)"))
 			end
 		end
 		local lockText
 		if aimM1.ZombieTarget then
-			lockText = "Mode: Zombie/SCP"
+			lockText = HV.langTranslate("Mode: Zombie/SCP")
 		elseif picked then
 			local dist = nil
 			for i = 1, #list do
@@ -19745,22 +20149,22 @@ HanxKillerTools = (function()
 			if dist and dist <= maxDist then
 				lockText = string.format("Lock: %s (%dm)", picked.Name, math.floor(dist + 0.5))
 			else
-				lockText = "Lock: " .. picked.Name .. " (jauh - tidak lock)"
+				lockText = "Lock: " .. picked.Name .. HV.langTranslate(" (jauh - tidak lock)")
 			end
 		else
 			local near = list[1]
 			if near and near.Dist <= maxDist then
 				lockText = string.format("Lock: %s (%dm)", near.Player.Name, math.floor(near.Dist + 0.5))
 			else
-				lockText = "Lock: - (tidak ada target dalam jarak)"
+				lockText = HV.langTranslate("Lock: - (tidak ada target dalam jarak)")
 			end
 		end
 		if aimPick.Info then aimPick.Info.Text = lockText end
 		if aimPick.HeaderTitle then
 			if picked then
-				aimPick.HeaderTitle.Text = 'AIM TARGET <font color="rgb(255,80,80)">›</font> <font color="rgb(252,235,229)">' .. picked.Name .. '</font>'
+				aimPick.HeaderTitle.Text = HV.langTranslate("AIM TARGET") .. ' <font color="rgb(255,80,80)">›</font> <font color="rgb(252,235,229)">' .. picked.Name .. '</font>'
 			else
-				aimPick.HeaderTitle.Text = "AIM TARGET"
+				aimPick.HeaderTitle.Text = HV.langTranslate("AIM TARGET")
 			end
 		end
 		if aimPick.Rows then aimPick.Rows.Visible = not aimPick.Minimized end
