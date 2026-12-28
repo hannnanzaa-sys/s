@@ -600,6 +600,8 @@ HV.FeatureState = {
 	CamDBDV2FOV        = 70,
 	HDMode             = false,
 	TofFreeEnable      = false,
+	AutoParryChase     = false,
+	AutoParryAnyDir    = false,
 	TrapSkill          = false,
 	TrapSkillMode      = "Legit",
 	GenSkill           = false,
@@ -12258,7 +12260,7 @@ function HV.createESP(obj, color)
 	if h and h.Parent then
 		h.FillColor = color
 		h.OutlineColor = color
-		h.FillTransparency = HV.HanxFullVisuals.Transparency
+		h.FillTransparency = HV.HanxFullVisuals.OutlineOnly and 1 or HV.HanxFullVisuals.Transparency
 		return
 	end
 
@@ -12266,7 +12268,7 @@ function HV.createESP(obj, color)
 	hl.Name = "__HanxObjectESP__"
 	hl.FillColor = color
 	hl.OutlineColor = color
-	hl.FillTransparency = HV.HanxFullVisuals.Transparency
+	hl.FillTransparency = HV.HanxFullVisuals.OutlineOnly and 1 or HV.HanxFullVisuals.Transparency
 	hl.OutlineTransparency = 0.3
 	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	hl.Parent = obj
@@ -12356,7 +12358,7 @@ function HV.handleWindowObject(child)
 	hl.Name = "HanxWindowHighlight"
 	hl.Adornee = model
 	hl.FillColor = HV.HanxFullVisuals.Colors.Window
-	hl.FillTransparency = HV.HanxFullVisuals.Transparency
+	hl.FillTransparency = HV.HanxFullVisuals.OutlineOnly and 1 or HV.HanxFullVisuals.Transparency
 	hl.OutlineColor = HV.HanxFullVisuals.Colors.Window
 	hl.OutlineTransparency = 0.1
 	hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
@@ -12417,7 +12419,7 @@ function HV.applyBearTrapESP(obj, root)
 	h.Adornee = obj
 	h.FillColor = HV.HanxFullVisuals.Colors.BearTrap
 	h.OutlineColor = HV.HanxFullVisuals.Colors.BearTrap
-	h.FillTransparency = HV.HanxFullVisuals.Transparency
+	h.FillTransparency = HV.HanxFullVisuals.OutlineOnly and 1 or HV.HanxFullVisuals.Transparency
 	h.Enabled = true
 end
 
@@ -12840,7 +12842,7 @@ function HV.updateGeneratorESP(root, now)
 				h.Adornee = genObj
 				h.FillColor = col
 				h.OutlineColor = col
-				h.FillTransparency = HV.HanxFullVisuals.Transparency
+				h.FillTransparency = HV.HanxFullVisuals.OutlineOnly and 1 or HV.HanxFullVisuals.Transparency
 				h.Enabled = true
 
 				if HV.HanxFullVisuals.ShowGenProgress then
@@ -17909,6 +17911,7 @@ HanxAutoParry = (function()
 				local isPlay, tp, len = readTrack(track)
 				if not isPlay then break end
 				local rule = VIP_MODES[T.vip.Mode]
+				local anyDir = HV.FeatureState.AutoParryAnyDir == true
 				local data = rule.Learned and HIT_DATA[trackAnimId] or nil
 				if data and data.n and data.n < LEARN_MIN_SAMPLES then data = nil end
 				local maxTp = data and math.max(1.25, data.tp + 0.1) or 1.25
@@ -17931,6 +17934,7 @@ HanxAutoParry = (function()
 				lastPos, lastT = pos, now
 
 				-- diputuskan di awal ayunan: menoleh belakangan = fake hit
+				if anyDir then aimedEarly = true end
 				if not aimedEarly then
 					local startGap, startDot = bodyThreat(myChar, myHRP, kHRP)
 					local early = (now - startT) <= rule.AimDecideSec + math.min(net.jitter, 0.1)
@@ -17953,6 +17957,38 @@ HanxAutoParry = (function()
 					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000) - (cfg.TimingAuto and ping or 0))
 				end
 				targetTp = math.max(0, targetTp + (cfg.Adapt or 0))
+				-- CHASE KILLER (opsional, default off): char tetap gerak, ga diem di tempat
+				-- - jauh (> jangkauan, <= 20 stud): kejar bertahap
+				-- - dalam jangkauan: strafe melingkar kiri/kanan bergantian biar ga diem di garis pukulan
+				-- - killer nempel dari belakang (<= 6 stud): lari menjauh
+				if HV.FeatureState.AutoParryChase == true and tp < targetTp - 0.02 then
+					local fx = kHRP.Position - myHRP.Position
+					local flat = Vector3.new(fx.X, 0, fx.Z)
+					local dist = flat.Magnitude
+					local reachNow = cfg.Range or 9
+					local keep = reachNow * 0.6
+					if dist > 0.1 and dist <= 20 then
+						local toK = flat.Unit
+						local move, dir
+						if dist > reachNow + 0.5 then
+							move, dir = math.min(dist - keep, 24 * frameDt), toK
+						elseif dist <= 6 then
+							move, dir = 24 * frameDt, -toK
+						else
+							local side = (math.floor(os.clock() / 0.4) % 2 == 0) and 1 or -1
+							local perp = Vector3.new(-toK.Z, 0, toK.X) * side
+							local radial = (dist > keep) and toK * math.min(dist - keep, 4 * frameDt) or Vector3.zero
+							move = 12 * frameDt
+							dir = (perp * move + radial)
+							move, dir = dir.Magnitude, dir.Magnitude > 0 and dir.Unit or Vector3.zero
+						end
+						if move > 0.01 and dir.Magnitude > 0 then
+							local rot = myHRP.CFrame - myHRP.CFrame.Position
+							myHRP.CFrame = CFrame.new(myHRP.Position + dir * move) * rot
+							myHRP.AssemblyLinearVelocity = Vector3.zero
+						end
+					end
+				end
 				-- bulatkan ke frame terdekat
 				if tp + frameDt * speed * 0.5 >= targetTp then
 					local gap, aimDot, toFlat = bodyThreat(myChar, myHRP, kHRP)
@@ -17973,6 +18009,7 @@ HanxAutoParry = (function()
 						and (os.clock() - startT) >= rule.FakeConfirmSec
 						and not isCancelled(track)
 						and (attackReachesMe(gap, aimDot, closing, horizon, reach, rule)
+							or (anyDir and gap - rangeBonus(closing, horizon, rule.MaxRangeBonus) <= reach)
 							or (cfg.Hitbox and aimDot >= rule.MinAimDot and threatInRange(myHRP, kHRP, char)))
 					if connects then
 						DBG.Attempts = DBG.Attempts + 1
@@ -22466,6 +22503,12 @@ function HV.buildSurvivor()
 		HV.FeatureState.AutoParryVipHitbox = (v == true)
 		if HanxAutoParry then HanxAutoParry.SetVipHitbox(HV.FeatureState.AutoParryVipHitbox) end
 	end
+	HV.Callbacks["Survivor / AutoParryChase"] = function(v)
+		HV.FeatureState.AutoParryChase = (v == true)
+	end
+	HV.Callbacks["Survivor / AutoParryAnyDir"] = function(v)
+		HV.FeatureState.AutoParryAnyDir = (v == true)
+	end
 	HV.Callbacks["Survivor / AutoParryVipMode"] = function(v)
 		HV.FeatureState.AutoParryVipMode = tostring(v or "Seimbang")
 		if HanxAutoParry then HanxAutoParry.SetVipMode(HV.FeatureState.AutoParryVipMode) end
@@ -24404,6 +24447,10 @@ function HV.buildSurvivor()
 			  GetState = function() return HV.FeatureState.AutoParryVipTimingAuto ~= false end },
 			{ Type = "toggle", Label = "Hitbox Detect", Default = false, Key = "Survivor / AutoParryVipHitbox",
 			  GetState = function() return HV.FeatureState.AutoParryVipHitbox == true end },
+			{ Type = "toggle", Label = "Chase Killer", Default = false, Key = "Survivor / AutoParryChase",
+			  GetState = function() return HV.FeatureState.AutoParryChase == true end },
+			{ Type = "toggle", Label = "Any Direction", Default = false, Key = "Survivor / AutoParryAnyDir",
+			  GetState = function() return HV.FeatureState.AutoParryAnyDir == true end },
 			{ Type = "choice", Label = "Mode", Default = "Seimbang", Key = "Survivor / AutoParryVipMode",
 			  Options = {
 				{ Label = "Safe", Value = "Aman" },
