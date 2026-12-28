@@ -4525,6 +4525,15 @@ function HV.activateVipSession(cleanedKey, expClock, msg, totalDurationOverride)
 	if HV.FeatureState.AutoParryVipEnable == true then
 		invokeCallback("Survivor / AutoParryVip", true)
 	end
+	-- [HANX PATCH] lapor "Total Script Runs" / "Runs Today" di homepage web ke hanx_script_run.
+	-- Dipanggil tiap kali sesi VIP ke-aktifin (redeem baru, restore dari save, auto-activate) —
+	-- server sendiri yang dedup re-activate beruntun dalam 45 detik (lihat RPC-nya), jadi aman
+	-- dipanggil di sini tanpa logic tambahan dan gak bakal nge-dobel hitung restart cepat.
+	if HV.State.Key and HV.State.Key ~= "" then
+		task.spawn(function()
+			pcall(HV.supabaseRpc, "hanx_script_run", { p_script = "HANX HUB", p_key = HV.State.Key })
+		end)
+	end
 end
 
 function HV.restoreSavedVipIfValid()
