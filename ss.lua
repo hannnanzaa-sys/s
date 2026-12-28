@@ -24080,6 +24080,10 @@ function HV.buildSurvivor()
 					if string.find(rn, "reload", 1, true) or string.find(fn, "reload", 1, true) then
 						return callOld(self, method, ...)
 					end
+					-- [HANX FIX] remote aim/konfirmasi TOF bukan tembakan: jangan diubah arahnya dan jangan dihitung sebagai shot
+					if rn == "aim" or rn == "aimhold" or rn == "jammed" or rn == "visualizebullet" then
+						return callOld(self, method, ...)
+					end
 					if isTofRemote(self)
 						or string.find(rn, "twistoffate", 1, true)
 						or string.find(rn, "castray", 1, true)
