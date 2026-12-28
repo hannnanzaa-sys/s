@@ -163,9 +163,9 @@ HV.HanxSplashCloseApi = nil
 pcall(function()
 	if not HV.GUIParent then return end
 	local TweenService = game:GetService("TweenService")
-	local BG = Color3.fromRGB(4, 4, 10)
-	local CARD_TOP = Color3.fromRGB(32, 28, 62)
-	local CARD_BOT = Color3.fromRGB(11, 10, 22)
+	local BG = Color3.fromRGB(2, 2, 5)
+	local CARD_TOP = Color3.fromRGB(22, 20, 42)
+	local CARD_BOT = Color3.fromRGB(8, 7, 15)
 	local CONTROL = Color3.fromRGB(48, 44, 86)
 	local TRACK = Color3.fromRGB(27, 25, 50)
 	local ACCENT = Color3.fromRGB(128, 116, 220)
@@ -239,26 +239,6 @@ pcall(function()
 		end
 	end
 
-	-- Glow lembut di belakang kartu (ringan, aman untuk HP).
-	local topGlow = Instance.new("Frame")
-	topGlow.AnchorPoint = Vector2.new(0.5, 0.5)
-	topGlow.Position = UDim2.new(0.5, 0, 0.5, -150)
-	topGlow.Size = UDim2.fromOffset(640, 320)
-	topGlow.BackgroundColor3 = Color3.fromRGB(88, 72, 178)
-	topGlow.BackgroundTransparency = 0.9
-	topGlow.BorderSizePixel = 0
-	topGlow.Parent = root
-	addCorner(topGlow, 999)
-
-	local botGlow = Instance.new("Frame")
-	botGlow.AnchorPoint = Vector2.new(0.5, 0.5)
-	botGlow.Position = UDim2.new(0.5, 0, 0.5, 170)
-	botGlow.Size = UDim2.fromOffset(560, 260)
-	botGlow.BackgroundColor3 = Color3.fromRGB(46, 44, 132)
-	botGlow.BackgroundTransparency = 0.93
-	botGlow.BorderSizePixel = 0
-	botGlow.Parent = root
-	addCorner(botGlow, 999)
 
 	local holder = Instance.new("Frame")
 	holder.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -281,16 +261,6 @@ pcall(function()
 		end
 	end)
 
-	local aura = Instance.new("Frame")
-	aura.AnchorPoint = Vector2.new(0.5, 0.5)
-	aura.Position = UDim2.fromScale(0.5, 0.5)
-	aura.Size = UDim2.new(1, 18, 1, 18)
-	aura.BackgroundColor3 = Color3.fromRGB(122, 104, 236)
-	aura.BackgroundTransparency = 0.84
-	aura.BorderSizePixel = 0
-	aura.Parent = holder
-	addCorner(aura, 30)
-
 	local card = Instance.new("Frame")
 	card.Name = "SplashCard"
 	card.AnchorPoint = Vector2.new(0.5, 0.5)
@@ -300,23 +270,12 @@ pcall(function()
 	card.BorderSizePixel = 0
 	card.ClipsDescendants = true
 	card.Parent = holder
-	addCorner(card, 24)
+	addCorner(card, 16)
 	local cardGrad = addGradient(card, CARD_TOP, CARD_BOT, 90)
 	local cardStroke = addStroke(card, ACCENT_HI, 1.2, 0.55)
 	local cardScale = Instance.new("UIScale")
 	cardScale.Scale = 0.94
 	cardScale.Parent = card
-
-	-- Kilau tipis di kanan atas kartu.
-	local shine = Instance.new("Frame")
-	shine.AnchorPoint = Vector2.new(0.5, 0.5)
-	shine.Position = UDim2.new(0.86, 0, 0.05, 0)
-	shine.Size = UDim2.fromOffset(180, 130)
-	shine.BackgroundColor3 = Color3.fromRGB(126, 108, 235)
-	shine.BackgroundTransparency = 0.9
-	shine.BorderSizePixel = 0
-	shine.Parent = card
-	addCorner(shine, 999)
 
 	-- Logo + nama brand.
 	local logoBox = Instance.new("Frame")
@@ -561,7 +520,7 @@ pcall(function()
 	sg.Parent = HV.GUIParent
 
 	-- Animasi masuk: cepat, halus, tetap ringan di HP.
-	tw(root, 0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0.03 })
+	tw(root, 0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0 })
 	tw(cardScale, 0.38, Enum.EasingStyle.Back, Enum.EasingDirection.Out, { Scale = 1 })
 	tw(logoScale, 0.34, Enum.EasingStyle.Back, Enum.EasingDirection.Out, { Scale = 1 })
 	task.delay(0.08, function()
@@ -571,13 +530,12 @@ pcall(function()
 			tw(bar, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0.04 })
 			tw(statusLbl, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextTransparency = 0 })
 			tw(pctLbl, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextTransparency = 0 })
-			tw(root, 0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0.05 })
+			tw(root, 0.28, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0 })
 		tw(footerDot, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { BackgroundTransparency = 0 })
 			tw(footerLbl, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out, { TextTransparency = 0 })
 			for i, entry in ipairs(chips) do
 				entry.textT = 0
 				entry.label.TextTransparency = 0
-				entry.label.TextColor3 = DIM
 			end
 		end)
 	end)
@@ -1727,7 +1685,7 @@ do
 		HV.FeatureState.AutoParryFreeRangeAuto = (data.AutoParryFreeRangeAuto ~= false)
 		HV.FeatureState.AutoParryFreeTiming = HV.safeClamp(tonumber(data.AutoParryFreeTiming) or 0, 0, 400)
 		HV.FeatureState.AutoParryFreeTimingAuto = (data.AutoParryFreeTimingAuto ~= false)
-		HV.FeatureState.AutoParryVipEnable = (data.AutoParryVipEnable == true)
+		HV.FeatureState.AutoParryVipEnable = vip and (data.AutoParryVipEnable == true) or false
 		HV.FeatureState.AutoParryVipRange = HV.safeClamp(tonumber(data.AutoParryVipRange) or 9, 1, 30)
 		HV.FeatureState.AutoParryVipRangeAuto = (data.AutoParryVipRangeAuto ~= false)
 		HV.FeatureState.AutoParryVipTiming = HV.safeClamp(tonumber(data.AutoParryVipTiming) or 0, 0, 400)
@@ -17381,25 +17339,33 @@ function HV.buildConfig()
 		TextYAlignment = Enum.TextYAlignment.Center,
 	}, inputHead)
 
-	local slotInput = HV.make("TextBox", {
-		ClearTextOnFocus = false,
+	-- Kotak input: ikon di luar TextBox supaya tidak ikut terdorong padding dan menimpa teks.
+	local slotInputWrap = HV.make("Frame", {
+		Name = "ConfigNameBox",
 		BackgroundColor3 = Color3.fromRGB(13, 13, 26),
 		BackgroundTransparency = 0.05,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 38),
 		LayoutOrder = HV.nextOrder(presetCard),
-		PlaceholderText = "default / survivor / killer...",
-		PlaceholderColor3 = HV.Theme.Muted,
+	}, presetCard)
+	corner(slotInputWrap, 12)
+	local inputStroke = HV.stroke(slotInputWrap, HV.Theme.Stroke, 1, 0.45)
+	HV.addIcon(slotInputWrap, "square-pen", 15, HV.Theme.Muted, UDim2.new(0, 13, 0.5, 0), Vector2.new(0, 0.5))
+
+	local slotInput = HV.make("TextBox", {
+		ClearTextOnFocus = false,
+		BackgroundTransparency = 1,
+		BorderSizePixel = 0,
+		Size = UDim2.fromScale(1, 1),
 		Text = HV.FeatureState.ActiveSlotName or "default",
 		TextColor3 = HV.WHITE,
 		TextSize = HV.fsz(11),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-	}, presetCard)
-	corner(slotInput, 12)
-	local inputStroke = HV.stroke(slotInput, HV.Theme.Stroke, 1, 0.45)
+		TextYAlignment = Enum.TextYAlignment.Center,
+		ClipsDescendants = true,
+	}, slotInputWrap)
 	HV.pad(slotInput, 36, 12, 0, 0)
-	HV.addIcon(slotInput, "square-pen", 15, HV.Theme.Muted, UDim2.new(0, 13, 0.5, 0), Vector2.new(0, 0.5))
 	HV.trackConn(slotInput.Focused:Connect(function()
 		HV.tween(inputStroke, { Transparency = 0.1, Color = HV.Theme.Accent }, 0.15)
 	end))
