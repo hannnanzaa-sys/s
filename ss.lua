@@ -788,7 +788,6 @@ HV.FeatureState = {
 	FakePerkPerfectLanding  = false,
 	FakePerkAdrenalineRush  = false,
 	AutoRun                 = false,
-	AutoRunMobile           = false,
 	AutoDodgeCrouch         = false,
 	AutoDodgeSpear          = false,
 	AutoDodgeCrouchRange    = 40,
@@ -1361,7 +1360,6 @@ do
 			FakePerkPerfectLanding = HV.FeatureState.FakePerkPerfectLanding == true,
 			FakePerkAdrenalineRush = HV.FeatureState.FakePerkAdrenalineRush == true,
 			AutoRun = HV.FeatureState.AutoRun == true,
-			AutoRunMobile = HV.FeatureState.AutoRunMobile == true,
 			AutoDodgeCrouch = HV.FeatureState.AutoDodgeCrouch == true,
 			AutoDodgeSpear = HV.FeatureState.AutoDodgeSpear == true,
 			AutoDodgeCrouchRange = HV.safeClamp(tonumber(HV.FeatureState.AutoDodgeCrouchRange) or 40, 5, 120),
@@ -1648,8 +1646,7 @@ do
 		HV.FeatureState.FakePerkQuickRecovery = (data.FakePerkQuickRecovery == true)
 		HV.FeatureState.FakePerkPerfectLanding = (data.FakePerkPerfectLanding == true)
 		HV.FeatureState.FakePerkAdrenalineRush = (data.FakePerkAdrenalineRush == true)
-		HV.FeatureState.AutoRun = (data.AutoRun == true) or (data.AutoRunPC == true)
-		HV.FeatureState.AutoRunMobile = (data.AutoRunMobile == true)
+		HV.FeatureState.AutoRun = (data.AutoRun == true) or (data.AutoRunPC == true) or (data.AutoRunMobile == true)
 		HV.FeatureState.AutoDodgeCrouch = (data.AutoDodgeCrouch == true)
 		HV.FeatureState.AutoDodgeSpear = (data.AutoDodgeSpear == true)
 		HV.FeatureState.AutoDodgeCrouchRange = HV.safeClamp(tonumber(data.AutoDodgeCrouchRange) or 40, 5, 120)
@@ -1795,7 +1792,6 @@ do
 		invokeCallback("Survivor / FP_AdrenalineRush", HV.FeatureState.FakePerkAdrenalineRush)
 		invokeCallback("Survivor / FakePerks", HV.FeatureState.FakePerksEnable)
 		invokeCallback("Survivor / AutoRun", HV.FeatureState.AutoRun == true)
-		invokeCallback("Survivor / AutoRunMobile", HV.FeatureState.AutoRunMobile == true)
 		invokeCallback("Survivor / AutoDodgeCrouchRange", HV.FeatureState.AutoDodgeCrouchRange)
 		invokeCallback("Survivor / AutoDodgeCrouchHold", HV.FeatureState.AutoDodgeCrouchHold)
 		invokeCallback("Survivor / AutoDodgeSpearStep", HV.FeatureState.AutoDodgeSpearStep)
@@ -12716,6 +12712,36 @@ function HV.getGeneratorCorePart(obj)
 	return nil
 end
 
+-- [FIX PALLET ESP] Naik dari objek pallet ke model pallet utuh (mis. Newpallet),
+-- berhenti di Map / Pallets / Workspace. Highlight dipasang ke model utuh supaya
+-- semua bagian pallet kena, bukan cuma 1 part.
+function HV.palletModelFor(obj)
+	if not obj then return nil end
+	local best = obj:IsA("Model") and obj or nil
+	local anc = obj.Parent
+	while anc and anc ~= HV.Workspace and anc.Name ~= "Map" and anc.Name ~= "Pallets" do
+		if anc:IsA("Model") then
+			best = anc
+		elseif not anc:IsA("Folder") then
+			break
+		end
+		anc = anc.Parent
+	end
+	if best then return best end
+	-- fallback: part/MeshPart bernama "Pallet" di dalam objek
+	if obj:IsA("BasePart") then return obj end
+	local mesh = obj:FindFirstChild("Pallet", true)
+	if mesh and mesh:IsA("BasePart") then return mesh end
+	return obj:FindFirstChildWhichIsA("BasePart", true)
+end
+
+-- Pallet asli dikenali dari PalletPoint / PalletPointSlide (sama seperti Auto Pallet).
+function HV.cachePalletRoot(point)
+	local target = HV.palletModelFor(point)
+	if target then HV.HanxFullVisuals.CachedPallet[target] = true end
+	return target
+end
+
 function HV.cacheObject(obj)
 	if not obj then return end
 	local ln = string.lower(HV.safeToString(obj.Name, ""))
@@ -12723,7 +12749,10 @@ function HV.cacheObject(obj)
 		HV.HanxFullVisuals.CachedSCP[obj] = true
 	end
 	if obj.Name == "Pallet" or obj.Name == "Palletwrong" then
-		HV.HanxFullVisuals.CachedPallet[obj] = true
+		local target = HV.palletModelFor(obj)
+		HV.HanxFullVisuals.CachedPallet[target or obj] = true
+	elseif obj.Name == "PalletPoint" or obj.Name == "PalletPointSlide" then
+		HV.cachePalletRoot(obj)
 	end
 	if HV.isBearTrapObj(obj) then
 		HV.HanxFullVisuals.CachedTrap[obj] = true
@@ -13769,18 +13798,25 @@ end
 -- Matikan dengan getgenv().HanxPalletNeedPoint = false sebelum menjalankan hub.
 HV.palletPointCache = setmetatable({}, { __mode = "k" })
 function HV.hasPalletPoint(obj)
+	if not HV.isValidObj(obj) then return false end
 	local c = HV.palletPointCache[obj]
 	local now = os.clock()
 	if c and (c.ok or now - c.t < 2) then return c.ok end
 	local ok = false
-	local a = obj.Parent
-	for _ = 1, 2 do
-		if not a or a == workspace or a.Name == "Pallets" or a.Name == "Map" then break end
-		if a:FindFirstChild("PalletPoint", true) or a:FindFirstChild("PalletPointSlide", true) then
-			ok = true
-			break
+	-- [FIX PALLET ESP] cek di dalam objek itu sendiri dulu (PalletPoint biasanya
+	-- ada di dalam model Pallet), baru naik ke induknya.
+	if obj:FindFirstChild("PalletPoint", true) or obj:FindFirstChild("PalletPointSlide", true) then
+		ok = true
+	else
+		local a = obj.Parent
+		for _ = 1, 2 do
+			if not a or a == workspace or a.Name == "Pallets" or a.Name == "Map" then break end
+			if a:FindFirstChild("PalletPoint", true) or a:FindFirstChild("PalletPointSlide", true) then
+				ok = true
+				break
+			end
+			a = a.Parent
 		end
-		a = a.Parent
 	end
 	HV.palletPointCache[obj] = { ok = ok, t = now }
 	return ok
@@ -13821,6 +13857,35 @@ function HV.updatePalletAndSCP(root)
 			end
 		end
 	end
+end
+
+-- [DEBUG PALLET ESP] Jalankan getgenv().HanxDebugPallet() di executor:
+-- hasilnya daftar objek pallet yang terbaca + jumlah yang sudah di-highlight.
+getgenv().HanxDebugPallet = function()
+	local total, points = 0, 0
+	local samples = {}
+	for _, d in ipairs(HV.Workspace:GetDescendants()) do
+		local isPoint = (d.Name == "PalletPoint" or d.Name == "PalletPointSlide")
+		local isPallet = (d.Name == "Pallet" or d.Name == "Palletwrong")
+		if isPoint or isPallet then
+			total += 1
+			if isPoint then points += 1 end
+			if #samples < 15 then
+				local p1 = d.Parent and d.Parent.Name
+				local p2 = d.Parent and d.Parent.Parent and d.Parent.Parent.Name
+				table.insert(samples, d.Name .. " [" .. d.ClassName .. "] <- " .. tostring(p1) .. " <- " .. tostring(p2))
+			end
+		end
+	end
+	local cached, highlighted = 0, 0
+	for obj in pairs(HV.HanxFullVisuals.CachedPallet) do
+		cached += 1
+		if HV.HanxFullVisuals.ESPObjects[obj] then highlighted += 1 end
+	end
+	for _, s in ipairs(samples) do print("[HANX PALLET] " .. s) end
+	print(string.format("[HANX PALLET] toggle=%s cached=%d highlighted=%d objekPallet/Point=%d (PalletPoint=%d)",
+		tostring(HV.HanxFullVisuals.Pallet == true), cached, highlighted, total, points))
+	return { total = total, points = points, cached = cached, highlighted = highlighted, samples = samples }
 end
 
 function HV.updateBearTrapPass(root, now)
@@ -17978,7 +18043,7 @@ HanxAutoParry = (function()
 		SwingSec = 0.15,        -- prediksi gerak killer selain delay sinyal
 		MaxFireTp = 0.35,       -- lewat posisi anim ini parry dianggap telat
 		AimDecideSec = 0.15,    -- killer harus sudah mengarah ke kita dalam jeda ini sejak anim mulai
-		FakeConfirmSec = 0.08,  -- tunggu anim hidup selama ini sebelum parry (fake biasanya batal di jeda ini)
+		FakeConfirmSec = 0,     -- tunggu anim hidup selama ini sebelum parry (0 = agresif)
 		RelockSec = 0.18,       -- jarak minimum antar parry
 		LearnByPriority = false, -- true = semua anim prioritas Action dianggap serangan (boros dagger)
 		MaxSamples = 9,
@@ -21880,9 +21945,12 @@ HanxAutoRun = (function()
 	-- Sekarang hanya pakai keypress/keyrelease atau VirtualInputManager. Kalau dua-duanya
 	-- tidak tersedia, jalur PC tidak melakukan apa-apa (lebih baik daripada macet).
 	local function pressShift(down)
-		-- keypress/keyrelease TIDAK dipakai lagi: itu input OS global, Shift yang
-		-- ketinggalan ke-hold bikin keyboard laptop error di semua aplikasi.
-		-- VirtualInputManager cuma ngirim ke jendela Roblox.
+		if type(keypress) == "function" and type(keyrelease) == "function" then
+			local ok1 = pcall(function()
+				if down then keypress(0x10) else keyrelease(0x10) end
+			end)
+			if ok1 then return true end
+		end
 		if VirtualInputManager then
 			local ok2 = pcall(function()
 				VirtualInputManager:SendKeyEvent(down, Enum.KeyCode.LeftShift, false, game)
@@ -21894,9 +21962,6 @@ HanxAutoRun = (function()
 
 	local function startPc()
 		if API.PcThread then pcall(task.cancel, API.PcThread) end
-		-- lepas dulu Shift yang mungkin masih nyangkut dari sesi sebelumnya
-		-- (script di-reload / crash waktu Auto Run nyala)
-		pcall(pressShift, false)
 		API.PcThread = task.spawn(function()
 			while API.PcOn do
 				pressShift(true)
@@ -22087,7 +22152,6 @@ HanxAutoRun = (function()
 	function API.SetMobile(v)
 		ensureRespawn()
 		v = (v == true)
-		if UIS.TouchEnabled ~= true then API.MobileOn = false; return end
 		API.MobileOn = v
 		if v then startMobile() else stopMobile() end
 	end
@@ -23574,10 +23638,6 @@ function HV.buildSurvivor()
 	HV.Callbacks["Survivor / AutoRun"] = function(v)
 		HV.FeatureState.AutoRun = (v == true)
 		if HanxAutoRun then HanxAutoRun.Set(HV.FeatureState.AutoRun) end
-	end
-	HV.Callbacks["Survivor / AutoRunMobile"] = function(v)
-		HV.FeatureState.AutoRunMobile = (v == true)
-		if HanxAutoRun then HanxAutoRun.SetMobile(HV.FeatureState.AutoRunMobile) end
 	end
 	HV.Callbacks["Survivor / AutoDodgeCrouch"] = function(v)
 		HV.FeatureState.AutoDodgeCrouch = (v == true)
@@ -25628,20 +25688,6 @@ function HV.buildSurvivor()
 		end,
 	})
 
-	HV.addFeatureRow(moveSec, {
-		Title = "Auto Run (Mobile)",
-		Subtitle = "HP only: tekan tombol sprint otomatis. PC tidak berpengaruh. • FREE",
-		Icon = "footprints",
-		Key = "Survivor / AutoRunMobile",
-		Vip = false,
-		SyncKey = "AutoRunMobile",
-		GetState = function() return HV.FeatureState.AutoRunMobile == true end,
-		OnToggle = function(v)
-			HV.FeatureState.AutoRunMobile = (v == true)
-			if HanxAutoRun then HanxAutoRun.SetMobile(HV.FeatureState.AutoRunMobile) end
-		end,
-	})
-
 	local autoDodgeCrouchSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "AUTO DODGE CROUCH")
 	HV.addFeatureRow(autoDodgeCrouchSec, {
 		Title = "Auto Dodge Crouch",
@@ -26642,9 +26688,6 @@ end))
 HV.trackConn(HV.GUIRefs.YesCloseBtn.MouseButton1Click:Connect(function()
 	if HV.unloaded then return end
 	HV.unloaded = true
-	pcall(function()
-		if HanxAutoRun and HanxAutoRun.SetPC then HanxAutoRun.SetPC(false) end
-	end)
 	pcall(function()
 		if HV.SharedEnv.HanxGenSkillStop then HV.SharedEnv.HanxGenSkillStop() end
 			if HV.SharedEnv.HanxAutoPalletStop then HV.SharedEnv.HanxAutoPalletStop() end
