@@ -788,6 +788,7 @@ HV.FeatureState = {
 	FakePerkPerfectLanding  = false,
 	FakePerkAdrenalineRush  = false,
 	AutoRun                 = false,
+	AutoRunMobile           = false,
 	AutoDodgeCrouch         = false,
 	AutoDodgeSpear          = false,
 	AutoDodgeCrouchRange    = 40,
@@ -1360,6 +1361,7 @@ do
 			FakePerkPerfectLanding = HV.FeatureState.FakePerkPerfectLanding == true,
 			FakePerkAdrenalineRush = HV.FeatureState.FakePerkAdrenalineRush == true,
 			AutoRun = HV.FeatureState.AutoRun == true,
+			AutoRunMobile = HV.FeatureState.AutoRunMobile == true,
 			AutoDodgeCrouch = HV.FeatureState.AutoDodgeCrouch == true,
 			AutoDodgeSpear = HV.FeatureState.AutoDodgeSpear == true,
 			AutoDodgeCrouchRange = HV.safeClamp(tonumber(HV.FeatureState.AutoDodgeCrouchRange) or 40, 5, 120),
@@ -1646,7 +1648,8 @@ do
 		HV.FeatureState.FakePerkQuickRecovery = (data.FakePerkQuickRecovery == true)
 		HV.FeatureState.FakePerkPerfectLanding = (data.FakePerkPerfectLanding == true)
 		HV.FeatureState.FakePerkAdrenalineRush = (data.FakePerkAdrenalineRush == true)
-		HV.FeatureState.AutoRun = (data.AutoRun == true) or (data.AutoRunPC == true) or (data.AutoRunMobile == true)
+		HV.FeatureState.AutoRun = (data.AutoRun == true) or (data.AutoRunPC == true)
+		HV.FeatureState.AutoRunMobile = (data.AutoRunMobile == true)
 		HV.FeatureState.AutoDodgeCrouch = (data.AutoDodgeCrouch == true)
 		HV.FeatureState.AutoDodgeSpear = (data.AutoDodgeSpear == true)
 		HV.FeatureState.AutoDodgeCrouchRange = HV.safeClamp(tonumber(data.AutoDodgeCrouchRange) or 40, 5, 120)
@@ -1792,6 +1795,7 @@ do
 		invokeCallback("Survivor / FP_AdrenalineRush", HV.FeatureState.FakePerkAdrenalineRush)
 		invokeCallback("Survivor / FakePerks", HV.FeatureState.FakePerksEnable)
 		invokeCallback("Survivor / AutoRun", HV.FeatureState.AutoRun == true)
+		invokeCallback("Survivor / AutoRunMobile", HV.FeatureState.AutoRunMobile == true)
 		invokeCallback("Survivor / AutoDodgeCrouchRange", HV.FeatureState.AutoDodgeCrouchRange)
 		invokeCallback("Survivor / AutoDodgeCrouchHold", HV.FeatureState.AutoDodgeCrouchHold)
 		invokeCallback("Survivor / AutoDodgeSpearStep", HV.FeatureState.AutoDodgeSpearStep)
@@ -17974,7 +17978,7 @@ HanxAutoParry = (function()
 		SwingSec = 0.15,        -- prediksi gerak killer selain delay sinyal
 		MaxFireTp = 0.35,       -- lewat posisi anim ini parry dianggap telat
 		AimDecideSec = 0.15,    -- killer harus sudah mengarah ke kita dalam jeda ini sejak anim mulai
-		FakeConfirmSec = 0,     -- tunggu anim hidup selama ini sebelum parry (0 = agresif)
+		FakeConfirmSec = 0.08,  -- tunggu anim hidup selama ini sebelum parry (fake biasanya batal di jeda ini)
 		RelockSec = 0.18,       -- jarak minimum antar parry
 		LearnByPriority = false, -- true = semua anim prioritas Action dianggap serangan (boros dagger)
 		MaxSamples = 9,
@@ -21876,12 +21880,9 @@ HanxAutoRun = (function()
 	-- Sekarang hanya pakai keypress/keyrelease atau VirtualInputManager. Kalau dua-duanya
 	-- tidak tersedia, jalur PC tidak melakukan apa-apa (lebih baik daripada macet).
 	local function pressShift(down)
-		if type(keypress) == "function" and type(keyrelease) == "function" then
-			local ok1 = pcall(function()
-				if down then keypress(0x10) else keyrelease(0x10) end
-			end)
-			if ok1 then return true end
-		end
+		-- keypress/keyrelease TIDAK dipakai lagi: itu input OS global, Shift yang
+		-- ketinggalan ke-hold bikin keyboard laptop error di semua aplikasi.
+		-- VirtualInputManager cuma ngirim ke jendela Roblox.
 		if VirtualInputManager then
 			local ok2 = pcall(function()
 				VirtualInputManager:SendKeyEvent(down, Enum.KeyCode.LeftShift, false, game)
@@ -21893,6 +21894,9 @@ HanxAutoRun = (function()
 
 	local function startPc()
 		if API.PcThread then pcall(task.cancel, API.PcThread) end
+		-- lepas dulu Shift yang mungkin masih nyangkut dari sesi sebelumnya
+		-- (script di-reload / crash waktu Auto Run nyala)
+		pcall(pressShift, false)
 		API.PcThread = task.spawn(function()
 			while API.PcOn do
 				pressShift(true)
@@ -22083,6 +22087,7 @@ HanxAutoRun = (function()
 	function API.SetMobile(v)
 		ensureRespawn()
 		v = (v == true)
+		if UIS.TouchEnabled ~= true then API.MobileOn = false; return end
 		API.MobileOn = v
 		if v then startMobile() else stopMobile() end
 	end
@@ -23569,6 +23574,10 @@ function HV.buildSurvivor()
 	HV.Callbacks["Survivor / AutoRun"] = function(v)
 		HV.FeatureState.AutoRun = (v == true)
 		if HanxAutoRun then HanxAutoRun.Set(HV.FeatureState.AutoRun) end
+	end
+	HV.Callbacks["Survivor / AutoRunMobile"] = function(v)
+		HV.FeatureState.AutoRunMobile = (v == true)
+		if HanxAutoRun then HanxAutoRun.SetMobile(HV.FeatureState.AutoRunMobile) end
 	end
 	HV.Callbacks["Survivor / AutoDodgeCrouch"] = function(v)
 		HV.FeatureState.AutoDodgeCrouch = (v == true)
@@ -25619,6 +25628,20 @@ function HV.buildSurvivor()
 		end,
 	})
 
+	HV.addFeatureRow(moveSec, {
+		Title = "Auto Run (Mobile)",
+		Subtitle = "HP only: tekan tombol sprint otomatis. PC tidak berpengaruh. • FREE",
+		Icon = "footprints",
+		Key = "Survivor / AutoRunMobile",
+		Vip = false,
+		SyncKey = "AutoRunMobile",
+		GetState = function() return HV.FeatureState.AutoRunMobile == true end,
+		OnToggle = function(v)
+			HV.FeatureState.AutoRunMobile = (v == true)
+			if HanxAutoRun then HanxAutoRun.SetMobile(HV.FeatureState.AutoRunMobile) end
+		end,
+	})
+
 	local autoDodgeCrouchSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "AUTO DODGE CROUCH")
 	HV.addFeatureRow(autoDodgeCrouchSec, {
 		Title = "Auto Dodge Crouch",
@@ -25780,16 +25803,6 @@ function HV.buildSurvivor()
 				Key = "Survivor / GenInstant",
 				GetState = function() return HV.FeatureState.GenSkillMode == "Instant" end,
 			},
-		},
-	})
-	HV.addFeatureRow(genFreeSec, {
-		Title = "Skillcheck Sound",
-		Subtitle = "Ori or DBD • FREE",
-		Icon = "wrench",
-		Key = "Survivor / GenSoundRow",
-		Vip = false,
-		AlwaysOn = true,
-		Controls = {
 			{
 				Type = "choice",
 				Label = "Skillcheck Sound",
@@ -26629,6 +26642,9 @@ end))
 HV.trackConn(HV.GUIRefs.YesCloseBtn.MouseButton1Click:Connect(function()
 	if HV.unloaded then return end
 	HV.unloaded = true
+	pcall(function()
+		if HanxAutoRun and HanxAutoRun.SetPC then HanxAutoRun.SetPC(false) end
+	end)
 	pcall(function()
 		if HV.SharedEnv.HanxGenSkillStop then HV.SharedEnv.HanxGenSkillStop() end
 			if HV.SharedEnv.HanxAutoPalletStop then HV.SharedEnv.HanxAutoPalletStop() end
