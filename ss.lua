@@ -3047,6 +3047,8 @@ HV.ID_DICT = {
 	["Copy"] = "Salin",
 	["THANK YOU FOR CHOOSING HANX HUB — ALL UNLOCKED"] = "TERIMA KASIH SUDAH PILIH HANX HUB — SEMUA TERBUKA",
 	["THANK YOU FOR USING HANX HUB — FREE + VIP TIERS"] = "TERIMA KASIH SUDAH PAKAI HANX HUB — TIER FREE + VIP",
+	["ALL VIP FEATURES UNLOCKED"] = "SEMUA FITUR VIP TERBUKA",
+	["FREE + VIP TIERS"] = "TIER FREE + VIP",
 	["Change Name"] = "Ganti Nama", ["Save"] = "Simpan", ["Cancel"] = "Batal",
 	["Enter your name..."] = "Masukkan nama...",
 	["Feature Status"] = "Status Fitur", ["Release Lock"] = "Lepas Kunci",
@@ -4860,75 +4862,89 @@ function HV.addLinkCard(parent, titleText, iconName, linkText, key, accentColor)
 	local trLink = HV.SharedEnv.HanxLangTranslate or function(x) return x end
 	local card = HV.make("Frame", {
 		Name = "LinkCard",
-		BackgroundColor3 = HV.Theme.Section,
-		BackgroundTransparency = 0.05,
-		Size = UDim2.new(1, 0, 0, 54),
+		BackgroundColor3 = Color3.fromRGB(22, 20, 44),
+		BackgroundTransparency = 0,
+		Size = UDim2.new(1, 0, 0, 52),
 		LayoutOrder = HV.nextOrder(parent),
 	}, parent)
 	corner(card, 16)
-	HV.luxFill(card, Color3.fromRGB(36, 29, 76), Color3.fromRGB(21, 19, 44))
-	local cStroke = HV.stroke(card, HV.Theme.StrokeSoft, 1, 0.4)
+	HV.luxFill(card, Color3.fromRGB(27, 24, 54), Color3.fromRGB(14, 13, 28))
+	local cStroke = HV.stroke(card, Color3.fromRGB(96, 90, 156), 1, 0.68)
 	HV.pad(card, 10, 10, 8, 8)
 
 	local badge = HV.make("Frame", {
 		BackgroundColor3 = accent,
-		BackgroundTransparency = 0.12,
+		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		Size = UDim2.fromOffset(34, 34),
-		Position = UDim2.fromOffset(0, 2),
+		Position = UDim2.fromOffset(0, 1),
 	}, card)
 	corner(badge, 11)
-	HV.stroke(badge, Color3.fromRGB(136, 130, 180), 1, 0.55)
+	HV.luxFill(badge, accent:Lerp(Color3.fromRGB(255, 255, 255), 0.12), accent:Lerp(Color3.fromRGB(0, 0, 0), 0.38), 90)
+	HV.stroke(badge, accent:Lerp(Color3.fromRGB(255, 255, 255), 0.45), 1, 0.6)
 	HV.addIcon(badge, iconName or "link", 15, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(44, 1),
-		Size = UDim2.new(1, -44 - 84, 0, 16),
+		Size = UDim2.new(1, -44 - 76, 0, 16),
 		Text = HV.safeToString(titleText, "LINK"),
 		TextColor3 = HV.WHITE,
 		TextSize = HV.fsz(11),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, card)
 
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(44, 19),
-		Size = UDim2.new(1, -44 - 84, 0, 13),
+		Size = UDim2.new(1, -44 - 76, 0, 13),
 		Text = cleanLink,
-		TextColor3 = HV.Theme.Muted,
-		TextSize = HV.fsz(8),
+		TextColor3 = Color3.fromRGB(150, 146, 190),
+		TextSize = HV.fsz(8.5),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextTruncate = Enum.TextTruncate.AtEnd,
 	}, card)
 
+	-- Tombol copy gaya ghost pill: transparan halus, berubah hijau lembut saat tersalin.
 	local copyBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
 		AnchorPoint = Vector2.new(1, 0.5),
 		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(68, 28),
-		BackgroundColor3 = HV.Theme.Accent,
+		Size = UDim2.fromOffset(62, 26),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.93,
 		Text = trLink("Copy"),
-		TextColor3 = HV.WHITE,
+		TextColor3 = Color3.fromRGB(228, 224, 250),
 		TextSize = HV.fsz(9.5),
 		Font = Enum.Font.GothamBold,
 	}, card)
 	corner(copyBtn, 99)
-	HV.luxFill(copyBtn, Color3.fromRGB(108, 96, 184), Color3.fromRGB(68, 58, 128))
-	local copyStroke = HV.stroke(copyBtn, Color3.fromRGB(140, 134, 190), 1, 0.45)
-	HV.addHover(copyBtn, HV.Theme.Accent, HV.Theme.Hover, copyStroke, HV.WHITE)
+	local copyStroke = HV.stroke(copyBtn, Color3.fromRGB(150, 144, 214), 1, 0.62)
 
+	HV.trackConn(copyBtn.MouseEnter:Connect(function()
+		HV.tween(copyBtn, { BackgroundTransparency = 0.84 }, 0.14)
+		HV.tween(copyStroke, { Color = Color3.fromRGB(196, 188, 255), Transparency = 0.35 }, 0.14)
+	end))
+	HV.trackConn(copyBtn.MouseLeave:Connect(function()
+		HV.tween(copyBtn, { BackgroundTransparency = 0.93 }, 0.16)
+		HV.tween(copyStroke, { Color = Color3.fromRGB(150, 144, 214), Transparency = 0.62 }, 0.16)
+	end))
 	HV.trackConn(copyBtn.MouseButton1Click:Connect(function()
 		HV.copyToClip(cleanLink)
 		copyBtn.Text = trLink("Copied")
-		HV.tween(copyBtn, { BackgroundColor3 = HV.Theme.AccentDeep }, 0.16)
+		copyBtn.TextColor3 = Color3.fromRGB(170, 240, 200)
+		HV.tween(copyBtn, { BackgroundColor3 = Color3.fromRGB(40, 128, 94), BackgroundTransparency = 0.12 }, 0.16)
+		HV.tween(copyStroke, { Color = Color3.fromRGB(110, 226, 168), Transparency = 0.4 }, 0.16)
 		invokeCallback(key or titleText, cleanLink)
 		task.delay(1.2, function()
 			if copyBtn and copyBtn.Parent then
 				copyBtn.Text = trLink("Copy")
-				HV.tween(copyBtn, { BackgroundColor3 = HV.Theme.Accent }, 0.2)
+				copyBtn.TextColor3 = Color3.fromRGB(228, 224, 250)
+				HV.tween(copyBtn, { BackgroundColor3 = Color3.fromRGB(255, 255, 255), BackgroundTransparency = 0.93 }, 0.2)
+				HV.tween(copyStroke, { Color = Color3.fromRGB(150, 144, 214), Transparency = 0.62 }, 0.2)
 			end
 		end)
 	end))
@@ -11716,14 +11732,14 @@ function HV.buildHome()
 
 	local function addChip(parent, text, width, bgColor, order)
 		local chip = HV.make("Frame", {
-			BackgroundColor3 = bgColor or Color3.fromRGB(40, 38, 70),
-			BackgroundTransparency = 0.05,
+			BackgroundColor3 = bgColor or Color3.fromRGB(255, 255, 255),
+			BackgroundTransparency = 0.86,
 			BorderSizePixel = 0,
-			Size = UDim2.fromOffset(width, 20),
+			Size = UDim2.fromOffset(width, 22),
 			LayoutOrder = order or 0,
 		}, parent)
 		corner(chip, 99)
-		HV.stroke(chip, Color3.fromRGB(136, 130, 180), 1, 0.5)
+		HV.stroke(chip, Color3.fromRGB(255, 255, 255), 1, 0.55)
 		local lbl = HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 1),
@@ -11738,7 +11754,7 @@ function HV.buildHome()
 	-- ===== HERO =====
 	local heroCard = HV.make("Frame", {
 		Name = "HomeHero",
-		BackgroundColor3 = Color3.fromRGB(26, 24, 48),
+		BackgroundColor3 = Color3.fromRGB(60, 44, 160),
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
@@ -11746,19 +11762,19 @@ function HV.buildHome()
 		LayoutOrder = HV.nextOrder(HV.GUIRefs.LeftColumn),
 	}, HV.GUIRefs.LeftColumn)
 	corner(heroCard, 22)
-	HV.stroke(heroCard, Color3.fromRGB(104, 98, 160), 1, 0.35)
-	HV.pad(heroCard, 12, 12, 10, 10)
+	HV.stroke(heroCard, Color3.fromRGB(196, 184, 255), 1.5, 0.2)
+	HV.pad(heroCard, 14, 14, 12, 16)
 
 	local heroGrad = Instance.new("UIGradient")
-	heroGrad.Rotation = 22
+	heroGrad.Rotation = 25
 	heroGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(44, 40, 86)),
-		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(28, 26, 56)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(16, 15, 30)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(68, 54, 196)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(94, 52, 184)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(32, 24, 92)),
 	})
 	heroGrad.Parent = heroCard
 	do
-		local ti = TweenInfo.new(8, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true)
+		local ti = TweenInfo.new(10, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true)
 		local t = TweenService:Create(heroGrad, ti, { Rotation = heroGrad.Rotation + 360 })
 		t:Play()
 	end
@@ -11770,35 +11786,30 @@ function HV.buildHome()
 		LayoutOrder = 0,
 	}, heroCard)
 
-	local heroGlow = HV.make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(100, 92, 160),
-		BackgroundTransparency = 0.94,
+	local heroLogoBack = HV.make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.82,
 		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(92, 92),
-		Position = UDim2.new(1, -86, 0.5, -46),
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, -4, 0.5, 0),
+		Size = UDim2.fromOffset(58, 58),
 	}, heroRow)
-	corner(heroGlow, 999)
-	local heroGlowSmall = HV.make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(140, 110, 150),
-		BackgroundTransparency = 0.95,
-		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(38, 38),
-		Position = UDim2.new(1, -44, 0.5, 12),
-	}, heroRow)
-	corner(heroGlowSmall, 999)
+	corner(heroLogoBack, 17)
+	HV.stroke(heroLogoBack, Color3.fromRGB(255, 255, 255), 1, 0.5)
 
-	local heroLogo = HV.createLogoBadge(heroRow, UDim2.fromOffset(46, 46), UDim2.fromOffset(0, 0), 13, HV.HANX_ASSETS.logo_id)
+	local heroLogo = HV.createLogoBadge(heroRow, UDim2.fromOffset(50, 50), UDim2.fromOffset(0, 0), 14, HV.HANX_ASSETS.logo_id)
 	heroLogo.AnchorPoint = Vector2.new(0, 0.5)
 	heroLogo.Position = UDim2.new(0, 0, 0.5, 0)
+	heroLogo.ZIndex = 2
 
 	local heroText = HV.make("Frame", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(56, 0),
-		Size = UDim2.new(1, -56, 0, 0),
+		Position = UDim2.fromOffset(64, 0),
+		Size = UDim2.new(1, -64, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		ZIndex = 2,
 	}, heroRow)
-	listLayout(heroText, Enum.FillDirection.Vertical, 3)
+	listLayout(heroText, Enum.FillDirection.Vertical, 4)
 
 	HV.GUIRefs.HeroTitleLabel = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
@@ -11806,54 +11817,66 @@ function HV.buildHome()
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = "HANX HUB",
 		TextColor3 = HV.WHITE,
-		TextSize = HV.fsz(21),
+		TextSize = HV.fsz(25),
 		Font = Enum.Font.GothamBlack,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = 0,
 	}, heroText)
-	HV.make("UITextSizeConstraint", { MaxTextSize = 21, MinTextSize = 16 }, HV.GUIRefs.HeroTitleLabel)
+	HV.make("UITextSizeConstraint", { MaxTextSize = 25, MinTextSize = 18 }, HV.GUIRefs.HeroTitleLabel)
 	HV.GUIRefs.HeroTitleGradient = Instance.new("UIGradient")
 	HV.GUIRefs.HeroTitleGradient.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(170, 168, 200)),
-		ColorSequenceKeypoint.new(0.32, Color3.fromRGB(194, 192, 216)),
-		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(240, 240, 248)),
-		ColorSequenceKeypoint.new(0.68, Color3.fromRGB(194, 192, 216)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(170, 168, 200)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(226, 218, 255)),
+		ColorSequenceKeypoint.new(0.3, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(0.5, Color3.fromRGB(255, 226, 250)),
+		ColorSequenceKeypoint.new(0.7, Color3.fromRGB(255, 255, 255)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(226, 218, 255)),
 	})
 	HV.GUIRefs.HeroTitleGradient.Offset = Vector2.new(-0.6, 0)
 	HV.GUIRefs.HeroTitleGradient.Parent = HV.GUIRefs.HeroTitleLabel
 
 	local heroSub = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
+		Size = UDim2.new(1, -8, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		Text = trHome(HV.State.IsVip and "THANK YOU FOR CHOOSING HANX HUB — ALL UNLOCKED" or "THANK YOU FOR USING HANX HUB — FREE + VIP TIERS"),
-		TextColor3 = Color3.fromRGB(212, 210, 228),
-		TextSize = HV.fsz(10.5),
+		Text = trHome(HV.State.IsVip and "ALL VIP FEATURES UNLOCKED" or "FREE + VIP TIERS"),
+		TextColor3 = Color3.fromRGB(236, 232, 255),
+		TextSize = HV.fsz(10),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
 		LayoutOrder = 1,
 	}, heroText)
-	HV.make("UITextSizeConstraint", { MaxTextSize = 11, MinTextSize = 8.5 }, heroSub)
+	HV.make("UITextSizeConstraint", { MaxTextSize = 10, MinTextSize = 8.5 }, heroSub)
 
 	local chipRow = HV.make("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 20),
+		Size = UDim2.new(1, 0, 0, 22),
 		LayoutOrder = 2,
 	}, heroText)
-	local chipLayout = listLayout(chipRow, Enum.FillDirection.Horizontal, 5)
+	local chipLayout = listLayout(chipRow, Enum.FillDirection.Horizontal, 6)
 	chipLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	addChip(chipRow, "v4.0", 42, Color3.fromRGB(42, 40, 76), 0)
-	local tierChip, tierChipLbl = addChip(chipRow, HV.State.IsVip and "VIP" or trHome("FREE"), 58, HV.State.IsVip and HV.Theme.AccentDeep or Color3.fromRGB(36, 34, 64), 1)
-	addChip(chipRow, "HANX HUB", 76, Color3.fromRGB(32, 30, 58), 2)
+	addChip(chipRow, "v4.0", 44, Color3.fromRGB(255, 255, 255), 0)
+	local tierChip, tierChipLbl = addChip(chipRow, HV.State.IsVip and "VIP" or trHome("FREE"), 60, Color3.fromRGB(255, 255, 255), 1)
+	if HV.State.IsVip then
+		tierChip.BackgroundColor3 = Color3.fromRGB(255, 208, 110)
+		tierChip.BackgroundTransparency = 0.04
+		for _, ch in ipairs(tierChip:GetChildren()) do
+			if ch:IsA("UIStroke") then
+				ch.Color = Color3.fromRGB(255, 236, 190)
+				ch.Transparency = 0.25
+			end
+		end
+		tierChipLbl.TextColor3 = Color3.fromRGB(44, 30, 10)
+		tierChipLbl.Font = Enum.Font.GothamBlack
+	end
+	addChip(chipRow, "HANX HUB", 80, Color3.fromRGB(255, 255, 255), 2)
 
 	local heroMeta = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = "Place ID: " .. tostring(game.PlaceId) .. " • Engine: Hanx Hub",
-		TextColor3 = Color3.fromRGB(168, 164, 198),
+		TextColor3 = Color3.fromRGB(214, 208, 248),
 		TextSize = HV.fsz(9),
 		Font = Enum.Font.Gotham,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -11865,107 +11888,120 @@ function HV.buildHome()
 	-- ===== SESSION & QUICK ACTIONS =====
 	local quickCard = HV.make("Frame", {
 		Name = "HomeQuickActions",
-		BackgroundColor3 = Color3.fromRGB(24, 22, 46),
-		BackgroundTransparency = 0.16,
+		BackgroundColor3 = Color3.fromRGB(16, 15, 34),
+		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		ClipsDescendants = true,
 		LayoutOrder = HV.nextOrder(HV.GUIRefs.LeftColumn),
 	}, HV.GUIRefs.LeftColumn)
-	corner(quickCard, 22)
-	HV.stroke(quickCard, Color3.fromRGB(92, 86, 146), 1, 0.45)
-	HV.pad(quickCard, 12, 12, 10, 10)
-	listLayout(quickCard, Enum.FillDirection.Vertical, 7)
+	corner(quickCard, 20)
+	HV.stroke(quickCard, Color3.fromRGB(158, 144, 255), 1.5, 0.42)
+	HV.pad(quickCard, 11, 11, 11, 11)
+	listLayout(quickCard, Enum.FillDirection.Vertical, 8)
 
 	local quickGrad = Instance.new("UIGradient")
 	quickGrad.Rotation = 25
 	quickGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(34, 32, 66)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(18, 17, 36)),
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(30, 25, 68)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(18, 16, 40)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(11, 10, 24)),
 	})
 	quickGrad.Parent = quickCard
 	do
-		local ti = TweenInfo.new(10, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true)
+		local ti = TweenInfo.new(14, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true)
 		local t = TweenService:Create(quickGrad, ti, { Rotation = quickGrad.Rotation + 360 })
 		t:Play()
 	end
 
+	-- Banner judul berwarna: beda jelas dari kartu lain.
 	local quickTitleRow = HV.make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 24),
+		BackgroundColor3 = Color3.fromRGB(92, 74, 220),
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		Size = UDim2.new(1, 0, 0, 40),
 		LayoutOrder = 0,
 	}, quickCard)
-	local quickTitleLayout = listLayout(quickTitleRow, Enum.FillDirection.Horizontal, 7)
-	quickTitleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+	corner(quickTitleRow, 13)
+	HV.luxFill(quickTitleRow, Color3.fromRGB(108, 88, 240), Color3.fromRGB(62, 44, 168), 20)
+	HV.stroke(quickTitleRow, Color3.fromRGB(200, 188, 255), 1, 0.45)
 	local quickBadge = HV.make("Frame", {
-		BackgroundColor3 = HV.Theme.AccentDeep,
-		BackgroundTransparency = 0.05,
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.8,
 		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(22, 22),
-		LayoutOrder = 0,
+		Size = UDim2.fromOffset(24, 24),
+		Position = UDim2.fromOffset(9, 8),
 	}, quickTitleRow)
 	corner(quickBadge, 8)
-	HV.stroke(quickBadge, Color3.fromRGB(130, 124, 180), 1, 0.45)
-	HV.addIcon(quickBadge, "sparkles", 11, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	HV.addIcon(quickBadge, "sparkles", 13, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 	local quickTitle = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -30, 1, 0),
+		Position = UDim2.fromOffset(40, 0),
+		Size = UDim2.new(1, -50, 1, 0),
 		Text = "SESSION & QUICK ACTIONS",
 		TextColor3 = HV.WHITE,
-		TextSize = HV.fsz(12),
+		TextSize = HV.fsz(12.5),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
-		LayoutOrder = 1,
 	}, quickTitleRow)
-	HV.make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 10 }, quickTitle)
+	HV.make("UITextSizeConstraint", { MaxTextSize = 12.5, MinTextSize = 10 }, quickTitle)
 
 	local statsRow = HV.make("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 50),
+		Size = UDim2.new(1, 0, 0, 58),
 		LayoutOrder = 1,
 	}, quickCard)
 
-	local function makeStatTile(titleText, iconName, pos, sizeX)
+	local function makeStatTile(titleText, iconName, pos, sizeX, accent)
 		local tile = HV.make("Frame", {
-			BackgroundColor3 = Color3.fromRGB(34, 32, 60),
-			BackgroundTransparency = 0.25,
+			BackgroundColor3 = Color3.fromRGB(24, 22, 54),
+			BackgroundTransparency = 0,
 			BorderSizePixel = 0,
 			Position = pos,
 			Size = UDim2.new(sizeX, -4, 1, 0),
 		}, statsRow)
-		corner(tile, 12)
-		HV.stroke(tile, Color3.fromRGB(88, 82, 140), 1, 0.5)
-		HV.addIcon(tile, iconName, 10, Color3.fromRGB(160, 156, 196), UDim2.fromOffset(7, 7))
+		corner(tile, 13)
+		HV.luxFill(tile, Color3.fromRGB(34, 30, 74), Color3.fromRGB(17, 15, 38), 90)
+		HV.stroke(tile, accent, 1, 0.5)
+		local iconChip = HV.make("Frame", {
+			BackgroundColor3 = accent,
+			BackgroundTransparency = 0.78,
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(24, 24),
+			Position = UDim2.fromOffset(7, 7),
+		}, tile)
+		corner(iconChip, 8)
+		HV.addIcon(iconChip, iconName, 14, accent, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		HV.make("TextLabel", {
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(21, 6),
-			Size = UDim2.new(1, -24, 0, 10),
+			Position = UDim2.fromOffset(37, 12),
+			Size = UDim2.new(1, -40, 0, 14),
 			Text = titleText,
-			TextColor3 = Color3.fromRGB(160, 156, 192),
-			TextSize = HV.fsz(8),
+			TextColor3 = Color3.fromRGB(196, 190, 238),
+			TextSize = HV.fsz(8.5),
 			Font = Enum.Font.GothamBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}, tile)
 		local val = HV.make("TextLabel", {
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(7, 19),
-			Size = UDim2.new(1, -12, 0, 20),
+			Position = UDim2.fromOffset(8, 33),
+			Size = UDim2.new(1, -14, 0, 22),
 			Text = "-",
 			TextColor3 = HV.WHITE,
-			TextSize = HV.fsz(12),
-			Font = Enum.Font.GothamBold,
+			TextSize = HV.fsz(14),
+			Font = Enum.Font.GothamBlack,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextTruncate = Enum.TextTruncate.AtEnd,
 		}, tile)
 		return tile, val
 	end
 
-	local tierTile, tierVal = makeStatTile("TIER", "crown", UDim2.fromOffset(0, 0), 0.333)
-	local autoTile, autoVal = makeStatTile("AUTO LOAD", "zap", UDim2.new(0.333, 2, 0, 0), 0.333)
-	local idTile, idVal = makeStatTile("USER ID", "copy", UDim2.new(0.667, 4, 0, 0), 0.333)
+	local tierTile, tierVal = makeStatTile("TIER", "crown", UDim2.fromOffset(0, 0), 0.333, Color3.fromRGB(255, 208, 110))
+	local autoTile, autoVal = makeStatTile("AUTO LOAD", "zap", UDim2.new(0.333, 2, 0, 0), 0.333, Color3.fromRGB(110, 228, 176))
+	local idTile, idVal = makeStatTile("USER ID", "copy", UDim2.new(0.667, 4, 0, 0), 0.333, Color3.fromRGB(150, 176, 255))
 	idVal.Text = tostring(LocalPlayer.UserId)
-	idVal.TextSize = HV.fsz(10)
+	idVal.TextSize = HV.fsz(11.5)
 
 	local idCopyBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
@@ -11976,7 +12012,7 @@ function HV.buildHome()
 	HV.trackConn(idCopyBtn.MouseButton1Click:Connect(function()
 		HV.copyToClip(tostring(LocalPlayer.UserId))
 		idVal.Text = trHome("ID Copied")
-		idVal.TextColor3 = Color3.fromRGB(150, 190, 170)
+		idVal.TextColor3 = Color3.fromRGB(150, 230, 190)
 		task.delay(1.1, function()
 			if idVal and idVal.Parent then
 				idVal.Text = tostring(LocalPlayer.UserId)
@@ -11987,20 +12023,30 @@ function HV.buildHome()
 
 	table.insert(HV.DynamicVipHooks, function(isVip)
 		if heroSub and heroSub.Parent then
-			heroSub.Text = trHome(isVip and "THANK YOU FOR CHOOSING HANX HUB — ALL UNLOCKED" or "THANK YOU FOR USING HANX HUB — FREE + VIP TIERS")
+			heroSub.Text = trHome(isVip and "ALL VIP FEATURES UNLOCKED" or "FREE + VIP TIERS")
 		end
 		if tierChipLbl and tierChipLbl.Parent and tierChip and tierChip.Parent then
 			tierChipLbl.Text = isVip and "VIP" or trHome("FREE")
-			tierChip.BackgroundColor3 = isVip and HV.Theme.AccentDeep or Color3.fromRGB(36, 34, 64)
+			if isVip then
+				tierChip.BackgroundColor3 = Color3.fromRGB(255, 208, 110)
+				tierChip.BackgroundTransparency = 0.04
+				tierChipLbl.TextColor3 = Color3.fromRGB(44, 30, 10)
+				tierChipLbl.Font = Enum.Font.GothamBlack
+			else
+				tierChip.BackgroundColor3 = Color3.fromRGB(255, 255, 255)
+				tierChip.BackgroundTransparency = 0.86
+				tierChipLbl.TextColor3 = HV.WHITE
+				tierChipLbl.Font = Enum.Font.GothamBold
+			end
 		end
 		if tierVal and tierVal.Parent then
 			tierVal.Text = isVip and "VIP" or trHome("FREE")
-			tierVal.TextColor3 = isVip and Color3.fromRGB(206, 188, 144) or HV.WHITE
+			tierVal.TextColor3 = isVip and Color3.fromRGB(255, 214, 130) or HV.WHITE
 		end
 		if autoVal and autoVal.Parent then
 			local on = HV.FeatureState.AutoLoadEnabled and true or false
 			autoVal.Text = on and ("ON • " .. tostring(HV.safeToString(HV.FeatureState.AutoLoadSlotName, "default"))) or "OFF"
-			autoVal.TextColor3 = on and Color3.fromRGB(150, 190, 170) or HV.WHITE
+			autoVal.TextColor3 = on and Color3.fromRGB(120, 232, 170) or Color3.fromRGB(190, 186, 224)
 		end
 	end)
 
@@ -12008,7 +12054,7 @@ function HV.buildHome()
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 12),
 		Text = "SHORTCUTS",
-		TextColor3 = Color3.fromRGB(168, 164, 198),
+		TextColor3 = Color3.fromRGB(170, 162, 232),
 		TextSize = HV.fsz(9),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
@@ -12024,60 +12070,62 @@ function HV.buildHome()
 		local accent = pageObj.Color or Color3.fromRGB(150, 142, 190)
 		local btn = HV.make("TextButton", {
 			AutoButtonColor = false,
-			BackgroundColor3 = Color3.fromRGB(30, 28, 54),
-			BackgroundTransparency = 0.25,
+			BackgroundColor3 = Color3.fromRGB(18, 17, 40),
+			BackgroundTransparency = 0,
 			BorderSizePixel = 0,
 			Size = size,
 			Position = pos,
 			LayoutOrder = order or 0,
 			Text = "",
 		}, parent)
-		corner(btn, 10)
-		local st = HV.stroke(btn, accent, 1, 0.55)
+		corner(btn, 12)
+		HV.luxFill(btn, accent:Lerp(Color3.fromRGB(18, 17, 40), 0.82), Color3.fromRGB(15, 14, 34), 90)
+		local st = HV.stroke(btn, accent, 1, 0.45)
 		local chip = HV.make("Frame", {
 			BackgroundColor3 = accent,
-			BackgroundTransparency = 0.86,
+			BackgroundTransparency = 0,
 			BorderSizePixel = 0,
-			Size = UDim2.fromOffset(22, 22),
-			Position = UDim2.fromOffset(7, 5),
+			Size = UDim2.fromOffset(24, 24),
+			Position = UDim2.fromOffset(6, 6),
 		}, btn)
 		corner(chip, 8)
-		HV.addIcon(chip, pageObj.Icon or "star", 12, accent, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+		HV.luxFill(chip, accent:Lerp(Color3.fromRGB(255, 255, 255), 0.22), accent:Lerp(Color3.fromRGB(0, 0, 0), 0.22), 90)
+		HV.stroke(chip, accent:Lerp(Color3.fromRGB(255, 255, 255), 0.55), 1, 0.5)
+		HV.addIcon(chip, pageObj.Icon or "star", 14, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		HV.make("TextLabel", {
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(34, 0),
-			Size = UDim2.new(1, -48, 1, 0),
+			Position = UDim2.fromOffset(37, 0),
+			Size = UDim2.new(1, -56, 1, 0),
 			Text = pageName,
 			TextColor3 = HV.WHITE,
-			TextSize = HV.fsz(10.5),
+			TextSize = HV.fsz(11),
 			Font = Enum.Font.GothamBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 		}, btn)
-		HV.addIcon(btn, "chevron-right", 10, Color3.fromRGB(140, 136, 176), UDim2.new(1, -14, 0.5, 0), Vector2.new(0, 0.5))
+		HV.addIcon(btn, "chevron-right", 12, accent:Lerp(Color3.fromRGB(255, 255, 255), 0.35), UDim2.new(1, -14, 0.5, 0), Vector2.new(0, 0.5))
 		HV.trackConn(btn.MouseEnter:Connect(function()
-			HV.tween(btn, { BackgroundTransparency = 0 }, 0.14)
-			st.Transparency = 0.25
+			HV.tween(btn, { BackgroundColor3 = accent:Lerp(Color3.fromRGB(18, 17, 40), 0.55), BackgroundTransparency = 0 }, 0.14)
+			HV.tween(st, { Color = accent:Lerp(Color3.fromRGB(255, 255, 255), 0.25), Transparency = 0.05 }, 0.14)
 		end))
 		HV.trackConn(btn.MouseLeave:Connect(function()
-			HV.tween(btn, { BackgroundTransparency = 0.25 }, 0.18)
-			st.Transparency = 0.55
+			HV.tween(btn, { BackgroundColor3 = Color3.fromRGB(18, 17, 40), BackgroundTransparency = 0 }, 0.18)
+			HV.tween(st, { Color = accent, Transparency = 0.45 }, 0.18)
 		end))
 		HV.trackConn(btn.MouseButton1Click:Connect(function()
 			goToPage(pageName)
 		end))
 	end
 
-	local rowA = HV.make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 3 }, quickCard)
+	local rowA = HV.make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 3 }, quickCard)
 	addShortcut(rowA, "Survivor", UDim2.new(0.5, -3, 1, 0), UDim2.fromOffset(0, 0))
 	addShortcut(rowA, "Visuals", UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0))
 
-	local rowB = HV.make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 4 }, quickCard)
+	local rowB = HV.make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 4 }, quickCard)
 	addShortcut(rowB, "Killer", UDim2.new(0.5, -3, 1, 0), UDim2.fromOffset(0, 0))
 	addShortcut(rowB, "Misc", UDim2.new(0.5, -3, 1, 0), UDim2.new(0.5, 3, 0, 0))
 
-	local rowC = HV.make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 32), LayoutOrder = 5 }, quickCard)
+	local rowC = HV.make("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 36), LayoutOrder = 5 }, quickCard)
 	addShortcut(rowC, "Config", UDim2.new(1, 0, 1, 0), UDim2.fromOffset(0, 0))
-
 	-- ===== REDEEM KEY =====
 	local redeemCard = HV.make("Frame", {
 		Name = "HomeRedeem",
