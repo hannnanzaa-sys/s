@@ -2933,6 +2933,38 @@ corner(HV.GUIRefs.LangBtn, 10)
 HV.GUIRefs.LangStroke = HV.stroke(HV.GUIRefs.LangBtn, HV.Theme.Stroke, 1, 0.4)
 HV.addHover(HV.GUIRefs.LangBtn, HV.Theme.Control, HV.Theme.Hover, HV.GUIRefs.LangStroke, HV.WHITE)
 
+-- ===== TOMBOL LAPOR BUG (di kiri tombol bahasa, samping badge VIP) =====
+HV.GUIRefs.BugBtn = HV.make("TextButton", {
+	Name = "BugReportBtn",
+	AutoButtonColor = false,
+	BackgroundColor3 = Color3.fromRGB(58, 40, 100),
+	BackgroundTransparency = 0.12,
+	AnchorPoint = Vector2.new(1, 0.5),
+	Position = UDim2.new(1, -276, 0.5, 0),
+	Size = UDim2.fromOffset(96, 30),
+	Text = "",
+	ZIndex = 4,
+}, HV.GUIRefs.PageHeader)
+corner(HV.GUIRefs.BugBtn, 99)
+HV.GUIRefs.BugBtnStroke = HV.stroke(HV.GUIRefs.BugBtn, Color3.fromRGB(152, 118, 218), 1, 0.35)
+HV.addIcon(HV.GUIRefs.BugBtn, "message-square", 12, Color3.fromRGB(216, 192, 255), UDim2.fromOffset(10, 9))
+HV.make("TextLabel", {
+	BackgroundTransparency = 1,
+	Position = UDim2.fromOffset(26, 0),
+	Size = UDim2.new(1, -30, 1, 0),
+	Text = "LAPOR BUG",
+	TextColor3 = HV.WHITE,
+	TextSize = HV.fsz(9),
+	Font = Enum.Font.GothamBold,
+	TextXAlignment = Enum.TextXAlignment.Center,
+	ZIndex = 5,
+}, HV.GUIRefs.BugBtn)
+HV.addHover(HV.GUIRefs.BugBtn, Color3.fromRGB(58, 40, 100), Color3.fromRGB(86, 62, 142), HV.GUIRefs.BugBtnStroke, Color3.fromRGB(204, 184, 255))
+HV.trackConn(HV.GUIRefs.BugBtn.MouseButton1Click:Connect(function()
+	local fn = HV.openBugModal
+	if type(fn) == "function" then pcall(fn) end
+end))
+
 -- ===== TERJEMAHAN ID / EN =====
 HV.LangState = { Code = "EN" }
 HV.ID_DICT = {
@@ -2954,15 +2986,6 @@ HV.ID_DICT = {
 	["Save Config"] = "Simpan Config", ["Load Config"] = "Muat Config",
 	["Reset Position"] = "Reset Posisi", ["Copy Link"] = "Salin Link", ["Copy User ID"] = "Salin User ID",
 	["Redeem VIP Key"] = "Redeem Key VIP", ["Close HANX HUB?"] = "Tutup HANX HUB?",
-	["LAPOR BUG"] = "REPORT BUG", ["Nama fitur (mis. ESP Pallet)"] = "Feature name (e.g. ESP Pallet)",
-	["Tulis masalahnya di sini..."] = "Describe the problem here...", ["Kirim Laporan"] = "Send Report",
-	["Mengirim laporan..."] = "Sending report...", ["Laporan terkirim. Terima kasih!"] = "Report sent. Thank you!",
-	["Tulis dulu masalahnya."] = "Write the problem first.",
-	["Terlalu cepat. Tunggu sebentar sebelum kirim lagi."] = "Too fast. Wait a moment before sending again.",
-	["Gagal kirim. Coba lagi nanti."] = "Send failed. Try again later.",
-	["Laporan bug diterima!"] = "Bug report accepted!",
-	["Terima kasih sudah bantu HANX HUB."] = "Thank you for helping HANX HUB.",
-	["Laporan bug kamu sudah diterima admin. Terima kasih!"] = "Your bug report has been accepted by the admin. Thank you!",
 	["All active features and GUI will be unloaded."] = "Semua fitur aktif & GUI akan ditutup.",
 	["No, Keep"] = "Tidak, Tetap", ["Yes, Close"] = "Ya, Tutup",
 	["Search features..."] = "Cari fitur...", ["Center GUI on screen"] = "Center GUI on screen",
@@ -3190,6 +3213,22 @@ HV.ID_DICT = {
 
 -- Kamus EN: teks dasar yang masih berbahasa Indonesia -> English.
 HV.EN_DICT = {
+	["Tulis masalahnya di sini (min. 10 huruf)..."] = "Describe the problem here (min. 10 characters)...",
+	["Tulis masalahnya minimal 10 huruf."] = "Describe the problem in at least 10 characters.",
+	["LAPOR BUG"] = "REPORT BUG",
+	["Nama fitur (mis. ESP Pallet)"] = "Feature name (e.g. ESP Pallet)",
+	["Tulis masalahnya di sini..."] = "Describe the problem here...",
+	["Kirim Laporan"] = "Send Report",
+	["Mengirim laporan..."] = "Sending report...",
+	["Laporan terkirim. Terima kasih!"] = "Report sent. Thank you!",
+	["Tulis dulu masalahnya."] = "Write the problem first.",
+	["Terlalu cepat. Tunggu sebentar sebelum kirim lagi."] = "Too fast. Wait a moment before sending again.",
+	["Gagal kirim. Coba lagi nanti."] = "Send failed. Try again later.",
+	["Kirim laporan bug"] = "Send bug report",
+	["Laporan langsung ke admin HANX HUB. Tulis fitur dan masalahnya."] = "Reports go straight to the HANX HUB admin. Write the feature and the problem.",
+	["Laporan bug diterima!"] = "Bug report accepted!",
+	["Terima kasih sudah bantu HANX HUB."] = "Thank you for helping HANX HUB.",
+	["Laporan bug kamu sudah diterima admin. Terima kasih!"] = "Your bug report has been accepted by the admin. Thank you!",
 	["Auto Load menerapkan semua fitur tersimpan saat inject."] = "Auto Load applies all saved features on inject.",
 	["KADO EVENT"] = "GIFT EVENT",
 	["POHON NATAL"] = "CHRISTMAS TREE",
@@ -7429,7 +7468,7 @@ HV.HanxTrendingMusic = (function()
 			BorderSizePixel = 0,
 			ClearTextOnFocus = false,
 			PlaceholderText = "Search title / artist...",
-			PlaceholderColor3 = HV.Theme.Muted,
+			PlaceholderColor3 = Color3.fromRGB(128, 124, 160),
 			Text = "",
 			TextColor3 = HV.WHITE,
 			TextSize = HV.fsz(10),
@@ -12529,255 +12568,328 @@ function HV.buildHome()
 	local linkDiscord = HV.addLinkCard(HV.GUIRefs.RightColumn, "DISCORD", "message-square", HV.HANX_ENDPOINTS.discord, "Home / CopyDiscord", Color3.fromRGB(64, 78, 170))
 	local linkWebsite = HV.addLinkCard(HV.GUIRefs.RightColumn, "WEBSITE", "globe", HV.HANX_ENDPOINTS.website, "Home / CopyWebsite", Color3.fromRGB(44, 102, 150))
 
-	-- ===== LAPOR BUG =====
-	local bugCard = HV.make("Frame", {
-		Name = "HomeBugReport",
-		BackgroundColor3 = Color3.fromRGB(28, 26, 54),
-		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		LayoutOrder = HV.nextOrder(HV.GUIRefs.RightColumn),
-	}, HV.GUIRefs.RightColumn)
-	corner(bugCard, 22)
-	HV.stroke(bugCard, HV.Theme.Stroke, 1, 0.4)
-	HV.pad(bugCard, 12, 12, 10, 10)
-	listLayout(bugCard, Enum.FillDirection.Vertical, 8)
+	local function openBugModal()
+		if not HV.GUIRefs.Root then return end
+		local oldModal = HV.GUIRefs.Root:FindFirstChild("HanxBugModal")
+		if oldModal then pcall(function() oldModal:Destroy() end) end
 
-	local bugTitleRow = HV.make("Frame", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 28),
-		LayoutOrder = 0,
-	}, bugCard)
-	local bugTitleLayout = listLayout(bugTitleRow, Enum.FillDirection.Horizontal, 8)
-	bugTitleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	local bugBadge = HV.make("Frame", {
-		BackgroundColor3 = HV.Theme.AccentDeep,
-		BorderSizePixel = 0,
-		Size = UDim2.fromOffset(28, 28),
-		LayoutOrder = 0,
-	}, bugTitleRow)
-	corner(bugBadge, 9)
-	HV.stroke(bugBadge, Color3.fromRGB(130, 124, 180), 1, 0.4)
-	HV.addIcon(bugBadge, "message-square", 14, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
-
-	local bugTitle = HV.make("TextLabel", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -36, 1, 0),
-		Text = trHome("LAPOR BUG"),
-		TextColor3 = HV.WHITE,
-		TextSize = HV.fsz(13),
-		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		LayoutOrder = 1,
-	}, bugTitleRow)
-	HV.make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, bugTitle)
-
-	local bugFeatureWrap = HV.make("Frame", {
-		BackgroundColor3 = HV.Theme.Control,
-		BackgroundTransparency = 0.2,
-		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 32),
-		LayoutOrder = 1,
-	}, bugCard)
-	corner(bugFeatureWrap, 10)
-	local bugFeatureStroke = HV.stroke(bugFeatureWrap, HV.Theme.Stroke, 1, 0.42)
-	local bugFeatureInput = HV.make("TextBox", {
-		ClearTextOnFocus = false,
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(10, 0),
-		Size = UDim2.new(1, -20, 1, 0),
-		PlaceholderText = trHome("Nama fitur (mis. ESP Pallet)"),
-		PlaceholderColor3 = HV.Theme.Muted,
-		Text = "",
-		TextColor3 = HV.WHITE,
-		TextSize = HV.fsz(11),
-		Font = Enum.Font.GothamBold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextEditable = true,
-	}, bugFeatureWrap)
-	HV.trackConn(bugFeatureInput.Focused:Connect(function()
-		HV.tween(bugFeatureWrap, { BackgroundColor3 = HV.Theme.Hover }, 0.16)
-		HV.tween(bugFeatureStroke, { Color = HV.WHITE, Transparency = 0.2 }, 0.16)
-	end))
-	HV.trackConn(bugFeatureInput.FocusLost:Connect(function()
-		HV.tween(bugFeatureWrap, { BackgroundColor3 = HV.Theme.Control }, 0.2)
-		HV.tween(bugFeatureStroke, { Color = HV.Theme.Stroke, Transparency = 0.42 }, 0.2)
-	end))
-
-	local bugDetailWrap = HV.make("Frame", {
-		BackgroundColor3 = HV.Theme.Control,
-		BackgroundTransparency = 0.2,
-		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 70),
-		LayoutOrder = 2,
-	}, bugCard)
-	corner(bugDetailWrap, 10)
-	local bugDetailStroke = HV.stroke(bugDetailWrap, HV.Theme.Stroke, 1, 0.42)
-	local bugDetailInput = HV.make("TextBox", {
-		ClearTextOnFocus = false,
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(10, 8),
-		Size = UDim2.new(1, -20, 1, -16),
-		PlaceholderText = trHome("Tulis masalahnya di sini..."),
-		PlaceholderColor3 = HV.Theme.Muted,
-		Text = "",
-		TextColor3 = HV.WHITE,
-		TextSize = HV.fsz(11),
-		Font = Enum.Font.GothamSemibold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Top,
-		TextWrapped = true,
-		MultiLine = true,
-		TextEditable = true,
-	}, bugDetailWrap)
-	HV.trackConn(bugDetailInput.Focused:Connect(function()
-		HV.tween(bugDetailWrap, { BackgroundColor3 = HV.Theme.Hover }, 0.16)
-		HV.tween(bugDetailStroke, { Color = HV.WHITE, Transparency = 0.2 }, 0.16)
-	end))
-	HV.trackConn(bugDetailInput.FocusLost:Connect(function()
-		HV.tween(bugDetailWrap, { BackgroundColor3 = HV.Theme.Control }, 0.2)
-		HV.tween(bugDetailStroke, { Color = HV.Theme.Stroke, Transparency = 0.42 }, 0.2)
-	end))
-
-	local bugSendBtn = HV.make("TextButton", {
-		AutoButtonColor = false,
-		BackgroundColor3 = HV.Theme.Accent,
-		Size = UDim2.new(1, 0, 0, 36),
-		Text = trHome("Kirim Laporan"),
-		TextColor3 = HV.WHITE,
-		TextSize = HV.fsz(12),
-		Font = Enum.Font.GothamBold,
-		LayoutOrder = 3,
-	}, bugCard)
-	corner(bugSendBtn, 11)
-	HV.luxFill(bugSendBtn, Color3.fromRGB(108, 96, 184), Color3.fromRGB(68, 58, 128))
-
-	local bugStatus = HV.make("TextLabel", {
-		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 0),
-		AutomaticSize = Enum.AutomaticSize.Y,
-		Text = "",
-		TextColor3 = Color3.fromRGB(200, 198, 222),
-		TextSize = HV.fsz(10),
-		Font = Enum.Font.GothamSemibold,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextWrapped = true,
-		LayoutOrder = 4,
-	}, bugCard)
-	HV.make("UITextSizeConstraint", { MaxTextSize = 10.5, MinTextSize = 8 }, bugStatus)
-
-	-- Pop-up kecil di atas layar saat laporan bug sudah diterima admin.
-	local function showBugToast(titleText, bodyText)
-		if not HV.GUIRefs.ScreenGui then return end
-		local old = HV.GUIRefs.ScreenGui:FindFirstChild("HanxBugAcceptedToast")
-		if old then pcall(function() old:Destroy() end) end
-		local toast = HV.make("Frame", {
-			Name = "HanxBugAcceptedToast",
-			AnchorPoint = Vector2.new(0.5, 0),
-			Position = UDim2.new(0.5, 0, 0, 70),
-			Size = UDim2.fromOffset(320, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			BackgroundColor3 = Color3.fromRGB(24, 40, 34),
+		-- TextButton (bukan Frame) supaya klik di area gelap tertahan dan tidak tembus ke hub di belakang.
+		local overlay = HV.make("TextButton", {
+			Name = "HanxBugModal",
+			AutoButtonColor = false,
+			Text = "",
+			BackgroundColor3 = Color3.fromRGB(6, 4, 16),
+			BackgroundTransparency = 0.45,
 			BorderSizePixel = 0,
-		}, HV.GUIRefs.ScreenGui)
-		corner(toast, 14)
-		HV.stroke(toast, Color3.fromRGB(80, 220, 150), 1, 0.25)
-		HV.pad(toast, 12, 12, 10, 10)
-		listLayout(toast, Enum.FillDirection.Vertical, 4)
+			Size = UDim2.fromScale(1, 1),
+			Position = UDim2.fromScale(0, 0),
+			ZIndex = 90,
+		}, HV.GUIRefs.Root)
+
+		local panel = HV.make("Frame", {
+			Name = "Panel",
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.fromScale(0.5, 0.5),
+			Size = UDim2.fromOffset(360, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			BackgroundColor3 = Color3.fromRGB(28, 26, 54),
+			BorderSizePixel = 0,
+			ZIndex = 91,
+		}, overlay)
+		corner(panel, 20)
+		HV.stroke(panel, Color3.fromRGB(132, 112, 204), 1, 0.35)
+		HV.pad(panel, 14, 14, 12, 12)
+		listLayout(panel, Enum.FillDirection.Vertical, 8)
+
+		local head = HV.make("Frame", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 30),
+			LayoutOrder = 0,
+		}, panel)
+		local headBadge = HV.make("Frame", {
+			BackgroundColor3 = Color3.fromRGB(150, 80, 200),
+			BorderSizePixel = 0,
+			Size = UDim2.fromOffset(26, 26),
+			Position = UDim2.fromOffset(0, 2),
+		}, head)
+		corner(headBadge, 8)
+		HV.addIcon(headBadge, "message-square", 13, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 		HV.make("TextLabel", {
 			BackgroundTransparency = 1,
-			Size = UDim2.new(1, 0, 0, 0),
-			AutomaticSize = Enum.AutomaticSize.Y,
-			Text = titleText,
-			TextColor3 = Color3.fromRGB(170, 245, 200),
+			Position = UDim2.fromOffset(34, 0),
+			Size = UDim2.new(1, -34 - 34, 1, 0),
+			Text = trHome("LAPOR BUG"),
+			TextColor3 = HV.WHITE,
 			TextSize = HV.fsz(13),
 			Font = Enum.Font.GothamBold,
 			TextXAlignment = Enum.TextXAlignment.Left,
-			TextWrapped = true,
-		}, toast)
+		}, head)
+		local closeBtn = HV.make("TextButton", {
+			AutoButtonColor = false,
+			AnchorPoint = Vector2.new(1, 0.5),
+			Position = UDim2.new(1, 0, 0.5, 0),
+			Size = UDim2.fromOffset(28, 28),
+			BackgroundColor3 = HV.Theme.Control,
+			BackgroundTransparency = 0.2,
+			Text = "×",
+			TextColor3 = HV.WHITE,
+			TextSize = HV.fsz(15),
+			Font = Enum.Font.GothamBold,
+		}, head)
+		corner(closeBtn, 9)
+
 		HV.make("TextLabel", {
 			BackgroundTransparency = 1,
 			Size = UDim2.new(1, 0, 0, 0),
 			AutomaticSize = Enum.AutomaticSize.Y,
-			Text = bodyText,
-			TextColor3 = Color3.fromRGB(220, 240, 228),
-			TextSize = HV.fsz(11),
+			Text = trHome("Laporan langsung ke admin HANX HUB. Tulis fitur dan masalahnya."),
+			TextColor3 = Color3.fromRGB(204, 200, 228),
+			TextSize = HV.fsz(10.5),
 			Font = Enum.Font.GothamSemibold,
 			TextXAlignment = Enum.TextXAlignment.Left,
 			TextWrapped = true,
-		}, toast)
-		task.delay(8, function()
-			if toast and toast.Parent then pcall(function() toast:Destroy() end) end
-		end)
-	end
+			LayoutOrder = 1,
+		}, panel)
 
-	-- Cek berkala apakah laporan sudah di-Accept admin (maks 30 menit).
-	local function watchBugReport(reportId, uname)
-		if not reportId then return end
-		task.spawn(function()
-			local deadline = os.clock() + 1800
-			while os.clock() < deadline do
-				task.wait(10)
-				local ok2, d2 = HV.supabaseRpc("hanx_bug_report_status", {
-					p_id = reportId,
-					p_roblox_username = uname,
-				})
-				if ok2 and type(d2) == "table" and d2.ok == true and d2.found == true
-					and (d2.accepted == true or d2.status == "diterima" or d2.status == "selesai") then
-					if bugStatus and bugStatus.Parent then
-						bugStatus.Text = trHome("Laporan bug kamu sudah diterima admin. Terima kasih!")
-						bugStatus.TextColor3 = Color3.fromRGB(150, 235, 180)
-					end
-					showBugToast(trHome("Laporan bug diterima!"), trHome("Terima kasih sudah bantu HANX HUB."))
-					break
-				end
-			end
-		end)
-	end
+		local featureWrap = HV.make("Frame", {
+			BackgroundColor3 = Color3.fromRGB(12, 10, 24),
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 32),
+			LayoutOrder = 2,
+		}, panel)
+		corner(featureWrap, 10)
+		local featureStroke = HV.stroke(featureWrap, HV.Theme.Stroke, 1, 0.42)
+		local featureInput = HV.make("TextBox", {
+			ClearTextOnFocus = false,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(10, 0),
+			Size = UDim2.new(1, -20, 1, 0),
+			PlaceholderText = trHome("Nama fitur (mis. ESP Pallet)"),
+			PlaceholderColor3 = Color3.fromRGB(128, 124, 160),
+			Text = "",
+			TextColor3 = HV.WHITE,
+			TextSize = HV.fsz(11),
+			Font = Enum.Font.GothamBold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextEditable = true,
+		}, featureWrap)
+		HV.trackConn(featureInput.Focused:Connect(function()
+			HV.tween(featureWrap, { BackgroundColor3 = Color3.fromRGB(24, 20, 48) }, 0.16)
+			HV.tween(featureStroke, { Color = HV.WHITE, Transparency = 0.2 }, 0.16)
+		end))
+		HV.trackConn(featureInput.FocusLost:Connect(function()
+			HV.tween(featureWrap, { BackgroundColor3 = Color3.fromRGB(12, 10, 24) }, 0.2)
+			HV.tween(featureStroke, { Color = HV.Theme.Stroke, Transparency = 0.42 }, 0.2)
+		end))
 
-	local bugBusy = false
-	HV.trackConn(bugSendBtn.MouseButton1Click:Connect(function()
-		if bugBusy then return end
-		local fitur = string.gsub(bugFeatureInput.Text or "", "^%s*(.-)%s*$", "%1")
-		local ket = string.gsub(bugDetailInput.Text or "", "^%s*(.-)%s*$", "%1")
-		if fitur == "" then fitur = "Umum" end
-		if #ket < 5 then
-			bugStatus.Text = trHome("Tulis dulu masalahnya.")
-			bugStatus.TextColor3 = Color3.fromRGB(255, 196, 120)
-			return
-		end
-		if #ket > 300 then ket = string.sub(ket, 1, 300) end
-		bugBusy = true
-		bugSendBtn.Text = trHome("Mengirim laporan...")
-		bugStatus.Text = ""
-		task.spawn(function()
-			local uname = ""
-			pcall(function() uname = LocalPlayer.Name end)
-			local ok, data = HV.supabaseRpc("hanx_bug_report_send", {
-				p_roblox_username = uname,
-				p_fitur = string.sub(fitur, 1, 60),
-				p_keterangan = ket,
-			})
-			bugBusy = false
-			if not bugSendBtn or not bugSendBtn.Parent then return end
-			bugSendBtn.Text = trHome("Kirim Laporan")
-			if ok and type(data) == "table" and data.ok == true then
-				bugStatus.Text = trHome("Laporan terkirim. Terima kasih!")
-				bugStatus.TextColor3 = Color3.fromRGB(150, 235, 180)
-				bugDetailInput.Text = ""
-				watchBugReport(data.id, uname)
-			elseif ok and type(data) == "table" and data.error == "too_fast" then
-				bugStatus.Text = trHome("Terlalu cepat. Tunggu sebentar sebelum kirim lagi.")
-				bugStatus.TextColor3 = Color3.fromRGB(255, 196, 120)
-			elseif ok and type(data) == "table" and data.error == "empty_detail" then
-				bugStatus.Text = trHome("Tulis dulu masalahnya.")
-				bugStatus.TextColor3 = Color3.fromRGB(255, 196, 120)
+		local detailWrap = HV.make("Frame", {
+			BackgroundColor3 = Color3.fromRGB(12, 10, 24),
+			BackgroundTransparency = 0.05,
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, 86),
+			LayoutOrder = 3,
+		}, panel)
+		corner(detailWrap, 10)
+		local detailStroke = HV.stroke(detailWrap, HV.Theme.Stroke, 1, 0.42)
+		local detailInput = HV.make("TextBox", {
+			ClearTextOnFocus = false,
+			BackgroundTransparency = 1,
+			Position = UDim2.fromOffset(10, 8),
+			Size = UDim2.new(1, -20, 1, -16),
+			PlaceholderText = trHome("Tulis masalahnya di sini (min. 10 huruf)..."),
+			PlaceholderColor3 = Color3.fromRGB(128, 124, 160),
+			Text = "",
+			TextColor3 = HV.WHITE,
+			TextSize = HV.fsz(11),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextYAlignment = Enum.TextYAlignment.Top,
+			TextWrapped = true,
+			MultiLine = true,
+			TextEditable = true,
+		}, detailWrap)
+		HV.trackConn(detailInput.Focused:Connect(function()
+			HV.tween(detailWrap, { BackgroundColor3 = Color3.fromRGB(24, 20, 48) }, 0.16)
+			HV.tween(detailStroke, { Color = HV.WHITE, Transparency = 0.2 }, 0.16)
+		end))
+		HV.trackConn(detailInput.FocusLost:Connect(function()
+			HV.tween(detailWrap, { BackgroundColor3 = Color3.fromRGB(12, 10, 24) }, 0.2)
+			HV.tween(detailStroke, { Color = HV.Theme.Stroke, Transparency = 0.42 }, 0.2)
+		end))
+
+		local sendBtn = HV.make("TextButton", {
+			AutoButtonColor = false,
+			BackgroundColor3 = HV.Theme.Accent,
+			Size = UDim2.new(1, 0, 0, 36),
+			Text = trHome("Kirim Laporan"),
+			TextColor3 = HV.WHITE,
+			TextSize = HV.fsz(12),
+			Font = Enum.Font.GothamBold,
+			LayoutOrder = 4,
+		}, panel)
+		corner(sendBtn, 11)
+		local sendGrad = HV.luxFill(sendBtn, Color3.fromRGB(108, 96, 184), Color3.fromRGB(68, 58, 128))
+		local bugReady = false
+		local function syncSendBtn()
+			local ket = string.gsub(detailInput.Text or "", "^%s*(.-)%s*$", "%1")
+			bugReady = (#ket >= 10)
+			if bugReady then
+				sendGrad.Enabled = true
+				sendBtn.TextColor3 = HV.WHITE
 			else
-				bugStatus.Text = trHome("Gagal kirim. Coba lagi nanti.")
-				bugStatus.TextColor3 = Color3.fromRGB(255, 120, 120)
+				sendGrad.Enabled = false
+				sendBtn.BackgroundColor3 = Color3.fromRGB(16, 14, 30)
+				sendBtn.TextColor3 = Color3.fromRGB(118, 114, 148)
 			end
-		end)
-	end))
+		end
+		syncSendBtn()
+		HV.trackConn(detailInput:GetPropertyChangedSignal("Text"):Connect(syncSendBtn))
+
+		local statusLbl = HV.make("TextLabel", {
+			BackgroundTransparency = 1,
+			Size = UDim2.new(1, 0, 0, 0),
+			AutomaticSize = Enum.AutomaticSize.Y,
+			Text = "",
+			TextColor3 = Color3.fromRGB(200, 198, 222),
+			TextSize = HV.fsz(10),
+			Font = Enum.Font.GothamSemibold,
+			TextXAlignment = Enum.TextXAlignment.Left,
+			TextWrapped = true,
+			LayoutOrder = 5,
+		}, panel)
+		HV.make("UITextSizeConstraint", { MaxTextSize = 10.5, MinTextSize = 8 }, statusLbl)
+
+		HV.trackConn(closeBtn.MouseButton1Click:Connect(function()
+			if overlay and overlay.Parent then pcall(function() overlay:Destroy() end) end
+		end))
+
+		-- Pop-up kecil di atas layar saat laporan bug sudah diterima admin.
+		local function showBugToast(titleText, bodyText)
+			if not HV.GUIRefs.ScreenGui then return end
+			local old = HV.GUIRefs.ScreenGui:FindFirstChild("HanxBugAcceptedToast")
+			if old then pcall(function() old:Destroy() end) end
+			-- Toast kecil & ramah HP: bisa disentuh untuk menutup, hilang sendiri setelah 6 detik.
+			local toast = HV.make("TextButton", {
+				Name = "HanxBugAcceptedToast",
+				AutoButtonColor = false,
+				Text = "",
+				AnchorPoint = Vector2.new(0.5, 0),
+				Position = UDim2.new(0.5, 0, 0, 70),
+				Size = UDim2.fromOffset(236, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				BackgroundColor3 = Color3.fromRGB(18, 34, 28),
+				BackgroundTransparency = 0.06,
+				BorderSizePixel = 0,
+			}, HV.GUIRefs.ScreenGui)
+			corner(toast, 12)
+			HV.stroke(toast, Color3.fromRGB(72, 200, 140), 1, 0.35)
+			HV.pad(toast, 12, 12, 8, 8)
+			listLayout(toast, Enum.FillDirection.Vertical, 2)
+			HV.make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				Text = "✓ " .. titleText,
+				TextColor3 = Color3.fromRGB(170, 245, 200),
+				TextSize = HV.fsz(11.5),
+				Font = Enum.Font.GothamBold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = true,
+			}, toast)
+			HV.make("TextLabel", {
+				BackgroundTransparency = 1,
+				Size = UDim2.new(1, 0, 0, 0),
+				AutomaticSize = Enum.AutomaticSize.Y,
+				Text = bodyText,
+				TextColor3 = Color3.fromRGB(206, 228, 216),
+				TextSize = HV.fsz(9.5),
+				Font = Enum.Font.GothamSemibold,
+				TextXAlignment = Enum.TextXAlignment.Left,
+				TextWrapped = true,
+			}, toast)
+			local closeToast = function()
+				if toast and toast.Parent then pcall(function() toast:Destroy() end) end
+			end
+			toast.MouseButton1Click:Connect(closeToast)
+			task.delay(6, closeToast)
+		end
+
+		-- Cek berkala apakah laporan sudah di-Accept admin (maks 30 menit).
+		local function watchBugReport(reportId, uname)
+			if not reportId then return end
+			task.spawn(function()
+				local deadline = os.clock() + 1800
+				while os.clock() < deadline do
+					task.wait(10)
+					local ok2, d2 = HV.supabaseRpc("hanx_bug_report_status", {
+						p_id = reportId,
+						p_roblox_username = uname,
+					})
+					if ok2 and type(d2) == "table" and d2.ok == true and d2.found == true
+						and (d2.accepted == true or d2.status == "diterima" or d2.status == "selesai") then
+						if statusLbl and statusLbl.Parent then
+							statusLbl.Text = trHome("Laporan bug kamu sudah diterima admin. Terima kasih!")
+							statusLbl.TextColor3 = Color3.fromRGB(150, 235, 180)
+						end
+						showBugToast(trHome("Laporan bug diterima!"), trHome("Terima kasih sudah bantu HANX HUB."))
+						break
+					end
+				end
+			end)
+		end
+
+		local bugBusy = false
+		HV.trackConn(sendBtn.MouseButton1Click:Connect(function()
+			if bugBusy or not bugReady then return end
+			local fitur = string.gsub(featureInput.Text or "", "^%s*(.-)%s*$", "%1")
+			local ket = string.gsub(detailInput.Text or "", "^%s*(.-)%s*$", "%1")
+			if fitur == "" then fitur = "Umum" end
+			if #ket < 10 then
+				statusLbl.Text = trHome("Tulis masalahnya minimal 10 huruf.")
+				statusLbl.TextColor3 = Color3.fromRGB(255, 196, 120)
+				return
+			end
+			if #ket > 300 then ket = string.sub(ket, 1, 300) end
+			bugBusy = true
+			sendBtn.Text = trHome("Mengirim laporan...")
+			statusLbl.Text = ""
+			task.spawn(function()
+				local uname = ""
+				pcall(function() uname = LocalPlayer.Name end)
+				local ok, data = HV.supabaseRpc("hanx_bug_report_send", {
+					p_roblox_username = uname,
+					p_fitur = string.sub(fitur, 1, 60),
+					p_keterangan = ket,
+				})
+				bugBusy = false
+				if not sendBtn or not sendBtn.Parent then return end
+				sendBtn.Text = trHome("Kirim Laporan")
+				if ok and type(data) == "table" and data.ok == true then
+					statusLbl.Text = trHome("Laporan terkirim. Terima kasih!")
+					statusLbl.TextColor3 = Color3.fromRGB(150, 235, 180)
+					detailInput.Text = ""
+					watchBugReport(data.id, uname)
+					task.delay(3, function()
+						if overlay and overlay.Parent then pcall(function() overlay:Destroy() end) end
+					end)
+				elseif ok and type(data) == "table" and data.error == "too_fast" then
+					local waitSec = math.max(1, math.ceil(tonumber(data.wait_seconds) or 0))
+					local isId = (HV.LangState and HV.LangState.Code == "ID")
+					statusLbl.Text = isId and ("Tunggu " .. waitSec .. " detik lagi.") or ("Wait " .. waitSec .. " seconds before sending again.")
+					statusLbl.TextColor3 = Color3.fromRGB(255, 196, 120)
+				elseif ok and type(data) == "table" and data.error == "empty_detail" then
+					statusLbl.Text = trHome("Tulis masalahnya minimal 10 huruf.")
+					statusLbl.TextColor3 = Color3.fromRGB(255, 196, 120)
+				else
+					statusLbl.Text = trHome("Gagal kirim. Coba lagi nanti.")
+					statusLbl.TextColor3 = Color3.fromRGB(255, 120, 120)
+				end
+			end)
+		end))
+	end
+
+	HV.openBugModal = openBugModal
 
 	-- Home: dua kolom tersusun rapat tanpa baris kosong dan tanpa scroll.
 	local homeLayout = HV.ActiveLayout
@@ -12786,7 +12898,7 @@ function HV.buildHome()
 			obj.Parent = homeLayout.left
 			obj.LayoutOrder = i
 		end
-		for i, obj in ipairs({ redeemCard, linkYt, linkDiscord, linkWebsite, bugCard }) do
+		for i, obj in ipairs({ redeemCard, linkYt, linkDiscord, linkWebsite }) do
 			obj.Parent = homeLayout.right
 			obj.LayoutOrder = i
 		end
