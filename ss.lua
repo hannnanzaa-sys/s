@@ -784,6 +784,7 @@ HV.FeatureState = {
 	FakePerkPerfectLanding  = false,
 	FakePerkAdrenalineRush  = false,
 	FakePerkEyesOfHeaven    = false,
+	FakePerkEyesRange       = 120,
 	AutoRun                 = false,
 	AutoDodgeCrouch         = false,
 	AutoDodgeSpear          = false,
@@ -1353,6 +1354,7 @@ do
 			FakePerkPerfectLanding = HV.FeatureState.FakePerkPerfectLanding == true,
 			FakePerkAdrenalineRush = HV.FeatureState.FakePerkAdrenalineRush == true,
 			FakePerkEyesOfHeaven = HV.FeatureState.FakePerkEyesOfHeaven == true,
+			FakePerkEyesRange = HV.safeClamp(tonumber(HV.FeatureState.FakePerkEyesRange) or 120, 20, 250),
 			AutoRun = HV.FeatureState.AutoRun == true,
 			AutoDodgeCrouch = HV.FeatureState.AutoDodgeCrouch == true,
 			AutoDodgeSpear = HV.FeatureState.AutoDodgeSpear == true,
@@ -1637,6 +1639,7 @@ do
 		HV.FeatureState.FakePerkPerfectLanding = (data.FakePerkPerfectLanding == true)
 		HV.FeatureState.FakePerkAdrenalineRush = (data.FakePerkAdrenalineRush == true)
 		HV.FeatureState.FakePerkEyesOfHeaven = (data.FakePerkEyesOfHeaven == true)
+		HV.FeatureState.FakePerkEyesRange = HV.safeClamp(tonumber(data.FakePerkEyesRange) or 120, 20, 250)
 		HV.FeatureState.AutoRun = (data.AutoRun == true) or (data.AutoRunPC == true) or (data.AutoRunMobile == true)
 		HV.FeatureState.AutoDodgeCrouch = (data.AutoDodgeCrouch == true)
 		HV.FeatureState.AutoDodgeSpear = (data.AutoDodgeSpear == true)
@@ -1776,6 +1779,7 @@ do
 		invokeCallback("Survivor / FP_PerfectLanding", HV.FeatureState.FakePerkPerfectLanding)
 		invokeCallback("Survivor / FP_AdrenalineRush", HV.FeatureState.FakePerkAdrenalineRush)
 		invokeCallback("Survivor / FP_EyesOfHeaven", HV.FeatureState.FakePerkEyesOfHeaven)
+		invokeCallback("Survivor / FP_EyesRange", HV.FeatureState.FakePerkEyesRange)
 		invokeCallback("Survivor / FakePerks", HV.FeatureState.FakePerksEnable)
 		invokeCallback("Survivor / AutoRun", HV.FeatureState.AutoRun == true)
 		invokeCallback("Survivor / AutoDodgeCrouchRange", HV.FeatureState.AutoDodgeCrouchRange)
@@ -3088,7 +3092,7 @@ HV.ID_DICT = {
 	["Max Distance"] = "Jarak Maksimal", ["Camera Smoothness"] = "Kehalusan Kamera",
 	["Aim Head"] = "Bidik Kepala", ["Hold to Lock"] = "Tahan untuk Lock", ["Target Zombie/SCP"] = "Target Zombie/SCP",
 	["Smoothness"] = "Kehalusan", ["Killer Perks Info"] = "Info Perk Killer",
-	["Quick Recovery"] = "Quick Recovery", ["Perfect Landing"] = "Perfect Landing", ["Adrenaline Rush"] = "Adrenaline Rush", ["Eyes of Heaven"] = "Eyes of Heaven",
+	["Quick Recovery"] = "Quick Recovery", ["Perfect Landing"] = "Perfect Landing", ["Adrenaline Rush"] = "Adrenaline Rush", 
 	["Moonwalk V2"] = "Moonwalk V2", ["TOF FOV Aim"] = "TOF FOV Aim", ["Twist of Fate • Skill Check"] = "Twist of Fate • Skill Check",
 	["TOF VIP Omni-Aim"] = "TOF VIP Omni-Aim", ["Auto Dagger"] = "Auto Dagger",
 	["Silent Aim Butcher (VIP)"] = "Silent Aim Butcher (VIP)", ["Silent Veil (VIP)"] = "Silent Veil (VIP)",
@@ -19690,242 +19694,251 @@ HanxFakePerks = (function()
 		VaultWindow = 1,
 	}
 
-	-- ===== FAKE EYES OF HEAVEN: highlight pallet & window dalam jarak tertentu =====
-	API.EoHRange = 200
-	API.EoHMaxObjects = 120
-	API.EoHPalletColor = Color3.fromRGB(224, 176, 255) -- Mauve (ungu)
-	API.EoHWindowColor = Color3.fromRGB(0, 166, 147)   -- Persian (hijau)
-	API.EoHObjects = {}
-	API.EoHLastScan = 0
-	API.EoHLastUpdate = 0
-	API.EoHPallets = nil
-	API.EoHWindows = nil
+	-- ===== FAKE EYES OF HEAVEN (logic terbaru): aura pallet & window/vault =====
+	-- Efek: aura ungu (Mauve) di pallet dan aura hijau (Persian) di window/vault dalam range.
+	local EOH = {
+		MinRange = 20,
+		MaxRange = 250,
+		MaxAuras = 30,
+		IncludePalletwrong = true,
+		PalletColor = Color3.fromRGB(224, 176, 255),
+		WindowColor = Color3.fromRGB(0, 166, 147),
+		UpdateEvery = 0.2,
+		range = 120,
+	}
+	local function eohClampRange(v, lo, hi, default)
+		v = tonumber(v)
+		if not v or v ~= v then return default end
+		return math.clamp(math.floor(v + 0.5), lo, hi)
+	end
+	local function eohSliderValue(frac, lo, hi)
+		frac = tonumber(frac) or 0
+		if frac ~= frac then frac = 0 end
+		return lo + math.floor(math.clamp(frac, 0, 1) * (hi - lo) + 0.5)
+	end
+	-- Ambil kandidat <= range, urut terdekat, maksimal cap.
+	local function eohSelectTargets(cands, range, cap)
+		local inRange = {}
+		for _, c in ipairs(cands) do
+			local d = c.dist
+			if type(d) == "number" and d == d and d <= range then inRange[#inRange + 1] = c end
+		end
+		table.sort(inRange, function(a, b) return a.dist < b.dist end)
+		while #inRange > cap do table.remove(inRange) end
+		return inRange
+	end
 
-	local function eohEntryRemove(obj)
-		local e = API.EoHObjects[obj]
-		if not e then return end
-		API.EoHObjects[obj] = nil
-		if e.hl then pcall(function() e.hl:Destroy() end) end
-		if e.box then pcall(function() e.box:Destroy() end) end
-		if e.bottomPart and e.bottomPart.Parent and e.origTrans ~= nil then
-			pcall(function()
-				if e.bottomPart:GetAttribute("HanxEoHOrigTrans") == e.origTrans then
-					e.bottomPart.Transparency = e.origTrans
-					e.bottomPart:SetAttribute("HanxEoHOrigTrans", nil)
+	local eohPallets = {}
+	local eohWindows = {}
+	local eohAuras = {}
+	local eohBoxes = {}
+	local eohPointCache = {}
+	local eohScan = { root = "?", seen = 0, done = false, err = nil, trig = 0, trigSkipped = 0 }
+	local eohLastStats = { pal = 0, win = 0, palTotal = 0, winTotal = 0 }
+	local eohAlive = true
+
+	local function eohIsPalletName(n)
+		return n == "Pallet" or (EOH.IncludePalletwrong and n == "Palletwrong")
+	end
+
+	local function eohConsider(obj)
+		local n = obj.Name
+		if eohIsPalletName(n) then
+			if obj:IsA("BasePart") or obj:IsA("Model") or obj:IsA("Folder") then
+				local p = obj.Parent
+				if not (p and eohIsPalletName(p.Name) and (p:IsA("Model") or p:IsA("BasePart"))) then
+					eohPallets[obj] = true
 				end
-			end)
-		end
-	end
-
-	function API.EoHClear()
-		for obj in pairs(API.EoHObjects) do
-			eohEntryRemove(obj)
-		end
-		API.EoHObjects = {}
-		API.EoHPallets = nil
-		API.EoHWindows = nil
-		API.EoHLastScan = 0
-	end
-
-	-- Nama window harus persis (bukan "mengandung Window") supaya rumah/bangunan
-	-- tidak ikut ter-highlight.
-	local function eohIsWindowName(n)
-		if type(n) ~= "string" then return false end
-		if n == "Window" or n == "VaultPoint" or n == "VaultTrigger" then return true end
-		if string.match(n, "^Window[%d_%-]*$") or string.match(n, "^VaultPoint[%d_%-]*$") then return true end
-		return false
-	end
-
-	local function eohAddWindowObj(d, windows)
-		if not d or not d.Parent then return end
-		local obj = nil
-		if d:IsA("BasePart") then
-			-- VaultTrigger ada di dalam model "Window": highlight model-nya
-			-- supaya seluruh kusen/jendela kelihatan, bukan cuma pemicunya.
-			local p = d.Parent
-			if p and p:IsA("Model") then
-				obj = p
-			else
-				obj = d
 			end
-		elseif d:IsA("Model") then
-			obj = d
-		else
-			local p = d.Parent
-			if p and p:IsA("BasePart") then obj = p end
+		elseif n == "VaultTrigger" then
+			eohScan.trig = eohScan.trig + 1
+			local m = obj.Parent
+			if m and m:IsA("Model") then eohWindows[m] = true else eohScan.trigSkipped = eohScan.trigSkipped + 1 end
 		end
-		if not obj then return end
-		-- abaikan objek raksasa (mis. rumah / bangunan)
-		local ok, size = pcall(function()
-			if obj:IsA("BasePart") then return obj.Size end
-			return obj:GetExtentsSize()
-		end)
-		if ok and size then
-			local mx = math.max(size.X, size.Y, size.Z)
-			if mx > 20 then return end
-		end
-		windows[obj] = true
 	end
 
-	local function eohScanWindows(root, windows)
-		if not root then return end
-		for _, d in ipairs(root:GetDescendants()) do
-			if eohIsWindowName(d.Name) then
-				eohAddWindowObj(d, windows)
+	local function eohTargetPos(obj)
+		if obj:IsA("BasePart") then return obj.Position end
+		if obj:IsA("Model") then
+			local ok, cf = pcall(obj.GetPivot, obj)
+			if ok and cf then return cf.Position end
+		end
+		local p = obj:FindFirstChildWhichIsA("BasePart", true)
+		return p and p.Position or nil
+	end
+
+	local function eohHasPalletPoint(obj)
+		local c = eohPointCache[obj]
+		local now = os.clock()
+		if c and (c.ok or now - c.t < 2) then return c.ok end
+		local ok = false
+		if obj:FindFirstChild("PalletPoint", true) or obj:FindFirstChild("PalletPointSlide", true) then ok = true end
+		local a = obj.Parent
+		local steps = 0
+		while not ok and a and steps < 2 do
+			if a == workspace or a.Name == "Pallets" or a.Name == "Map" then break end
+			if a:FindFirstChild("PalletPoint", true) or a:FindFirstChild("PalletPointSlide", true) then ok = true end
+			a = a.Parent
+			steps = steps + 1
+		end
+		eohPointCache[obj] = { ok = ok, t = now }
+		return ok
+	end
+
+	local function eohWindowPart(model)
+		local p = model:FindFirstChild("Bottom")
+		if p and p:IsA("BasePart") then return p end
+		local best, bestSize = nil, 0
+		for _, part in ipairs(model:GetChildren()) do
+			if part:IsA("BasePart") and part.Name ~= "VaultTrigger" and part.Name ~= "inviswall"
+				and part.Size.Magnitude > bestSize then
+				best, bestSize = part, part.Size.Magnitude
 			end
 		end
+		return best
 	end
 
-	local function eohScan()
-		local pallets, windows = {}, {}
-		-- Tag "VaultPoint" adalah penanda window/vault resmi dari game.
-		pcall(function()
-			for _, t in ipairs(CollectionService:GetTagged("VaultPoint")) do
-				eohAddWindowObj(t, windows)
-			end
-		end)
-		local map = workspace:FindFirstChild("Map") or workspace
-		if map then
-			pcall(function()
-				for _, d in ipairs(map:GetDescendants()) do
-					local n = d.Name
-					if n == "PalletPoint" or n == "PalletPointSlide" or n == "Pallet" or n == "Palletwrong" then
-						local model = (HV.palletModelFor and HV.palletModelFor(d)) or d
-						if model then pallets[model] = true end
-					elseif eohIsWindowName(n) then
-						eohAddWindowObj(d, windows)
-					end
-				end
-				if next(windows) == nil then
-					eohScanWindows(workspace, windows)
-				end
-			end)
-		end
-		API.EoHPallets = pallets
-		API.EoHWindows = windows
-	end
-
-	function API.UpdateEyesOfHeaven()
-		if not API.On or not API.On.EyesOfHeaven then return end
-		local char = LocalPlayer.Character
-		local root = char and char:FindFirstChild("HumanoidRootPart")
-		if not root then
-			API.EoHClear()
+	local function eohSetWindowBox(model, color)
+		local b = eohBoxes[model]
+		if b and b.Parent then
+			b.Color3 = color
 			return
 		end
-		local now = tick()
-		if (not API.EoHPallets) or (not API.EoHWindows) or (now - (API.EoHLastScan or 0) >= 4) then
-			API.EoHLastScan = now
-			eohScan()
-		end
-
-		local range = API.EoHRange or 200
-		local cand = {}
-		local function collect(set, kind, color)
-			if not set then return end
-			for obj in pairs(set) do
-				if not obj or not obj.Parent then
-					set[obj] = nil
-				else
-					local pos = HV.getObjectPosition and HV.getObjectPosition(obj) or nil
-					if pos then
-						local dist = (pos - root.Position).Magnitude
-						if dist <= range then
-							cand[#cand + 1] = { obj = obj, dist = dist, kind = kind, color = color }
-						end
-					end
-				end
-			end
-		end
-		collect(API.EoHPallets, "pallet", API.EoHPalletColor)
-		collect(API.EoHWindows, "window", API.EoHWindowColor)
-		table.sort(cand, function(a, b) return a.dist < b.dist end)
-
-		local want = {}
-		for i = 1, math.min(#cand, API.EoHMaxObjects or 24) do
-			want[cand[i].obj] = cand[i]
-		end
-
-		for obj in pairs(API.EoHObjects) do
-			if not want[obj] then
-				eohEntryRemove(obj)
-			end
-		end
-
-		for obj, c in pairs(want) do
-			if obj.Parent then
-				local e = API.EoHObjects[obj]
-				if not e or not e.hl or not e.hl.Parent then
-					local hl = Instance.new("Highlight")
-					hl.Name = "__HanxEyesOfHeaven__"
-					hl.Adornee = obj
-					hl.FillColor = c.color
-					hl.OutlineColor = c.color
-					hl.FillTransparency = 0.72
-					hl.OutlineTransparency = 0.05
-					hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
-					hl.Parent = obj
-					e = { hl = hl, kind = c.kind }
-					API.EoHObjects[obj] = e
-				else
-					e.hl.FillColor = c.color
-					e.hl.OutlineColor = c.color
-					e.hl.Enabled = true
-				end
-				if c.kind == "window" then
-					-- Logic sama dengan ESP Vault: kotak BoxHandleAdornment di part
-					-- jendela + Highlight di model. Kotak tetap kelihatan walau
-					-- part-nya transparan.
-					if not e.box or not e.box.Parent then
-						local bottom = e.bottomPart
-						if not (bottom and bottom.Parent) then
-							bottom = nil
-							if obj:IsA("BasePart") then
-								bottom = obj
-							elseif obj:IsA("Model") then
-								local b = obj:FindFirstChild("Bottom")
-								if b and b:IsA("BasePart") then bottom = b end
-								if not bottom then
-									local bestSize = 0
-									for _, p in ipairs(obj:GetDescendants()) do
-										if p:IsA("BasePart") and p.Name ~= "VaultTrigger" and p.Name ~= "inviswall" and p.Size.Magnitude > bestSize then
-											bestSize = p.Size.Magnitude
-											bottom = p
-										end
-									end
-								end
-								if not bottom then
-									local bestSize = 0
-									for _, p in ipairs(obj:GetDescendants()) do
-										if p:IsA("BasePart") and p.Size.Magnitude > bestSize then
-											bestSize = p.Size.Magnitude
-											bottom = p
-										end
-									end
-								end
-							end
-						end
-						if bottom then
-							e.bottomPart = bottom
-							-- Jangan ubah Transparency part; cukup kotak tipis + Highlight.
-							local box = Instance.new("BoxHandleAdornment")
-							box.Name = "HanxEoHWindowBox"
-							box.Adornee = bottom
-							box.Size = bottom.Size
-							box.Color3 = c.color
-							box.Transparency = 0.82
-							box.AlwaysOnTop = true
-							box.ZIndex = 5
-							box.Parent = bottom
-							e.box = box
-						end
-					else
-						e.box.Color3 = c.color
-					end
-				end
-			end
-		end
+		local part = eohWindowPart(model)
+		if not part then return end
+		b = Instance.new("BoxHandleAdornment")
+		b.Name = "Hanx_EyesOfHeavenBox"
+		b.Adornee = part
+		b.Size = part.Size
+		b.Color3 = color
+		b.Transparency = 0.3
+		b.AlwaysOnTop = true
+		b.ZIndex = 5
+		b.Parent = part
+		eohBoxes[model] = b
 	end
+
+	local function eohRemoveAura(target)
+		local h = eohAuras[target]
+		if h then pcall(function() h:Destroy() end) eohAuras[target] = nil end
+		local b = eohBoxes[target]
+		if b then pcall(function() b:Destroy() end) eohBoxes[target] = nil end
+	end
+
+	local function eohClearAuras()
+		for target in pairs(eohAuras) do eohRemoveAura(target) end
+		for target in pairs(eohBoxes) do eohRemoveAura(target) end
+	end
+
+	local function eohSetAura(target, color)
+		local h = eohAuras[target]
+		if h and h.Parent then
+			h.FillColor = color
+			h.OutlineColor = color
+			return
+		end
+		h = Instance.new("Highlight")
+		h.Name = "Hanx_EyesOfHeaven"
+		h.Adornee = target
+		h.FillColor = color
+		h.OutlineColor = color
+		h.FillTransparency = 0.65
+		h.OutlineTransparency = 0
+		h.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+		h.Parent = target
+		eohAuras[target] = h
+	end
+
+	local function eohCollectCandidates(rootPos)
+		local cands = {}
+		local palTotal, winTotal = 0, 0
+		for obj in pairs(eohPallets) do
+			if obj.Parent then
+				palTotal = palTotal + 1
+				local pos = eohTargetPos(obj)
+				if pos then cands[#cands + 1] = { obj = obj, kind = "pallet", dist = (pos - rootPos).Magnitude } end
+			else
+				eohPallets[obj] = nil
+				eohPointCache[obj] = nil
+			end
+		end
+		for obj in pairs(eohWindows) do
+			if obj.Parent then
+				winTotal = winTotal + 1
+				local pos = eohTargetPos(obj)
+				if pos then cands[#cands + 1] = { obj = obj, kind = "window", dist = (pos - rootPos).Magnitude } end
+			else
+				eohWindows[obj] = nil
+			end
+		end
+		return cands, palTotal, winTotal
+	end
+
+	local function eohTick()
+		if not (API.Enabled and API.On and API.On.EyesOfHeaven) then
+			eohClearAuras()
+			return
+		end
+		EOH.range = eohClampRange(HV.FeatureState.FakePerkEyesRange, EOH.MinRange, EOH.MaxRange, 120)
+		local char = LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if not root then eohClearAuras() return end
+		local cands, palTotal, winTotal = eohCollectCandidates(root.Position)
+		local chosen = eohSelectTargets(cands, EOH.range, EOH.MaxAuras)
+		local keep = {}
+		local nPal, nWin = 0, 0
+		for _, c in ipairs(chosen) do
+			keep[c.obj] = true
+			if c.kind == "pallet" then
+				nPal = nPal + 1
+				eohSetAura(c.obj, EOH.PalletColor)
+			else
+				nWin = nWin + 1
+				eohSetAura(c.obj, EOH.WindowColor)
+				eohSetWindowBox(c.obj, EOH.WindowColor)
+			end
+		end
+		for target in pairs(eohAuras) do
+			if not keep[target] or not target.Parent then eohRemoveAura(target) end
+		end
+		eohLastStats = { pal = nPal, win = nWin, palTotal = palTotal, winTotal = winTotal }
+	end
+
+	function API.SetEyesRange(v)
+		HV.FeatureState.FakePerkEyesRange = eohClampRange(v, EOH.MinRange, EOH.MaxRange, 120)
+		EOH.range = HV.FeatureState.FakePerkEyesRange
+	end
+	function API.GetEyesStats()
+		return eohLastStats, eohScan
+	end
+
+	-- pindai peta sekali, lalu ikuti objek baru
+	task.spawn(function()
+		local ok, err = pcall(function()
+			local root = workspace:FindFirstChild("Map") or workspace
+			eohScan.root = root:GetFullName()
+			local n = 0
+			for _, obj in ipairs(root:GetDescendants()) do
+				if not eohAlive then return end
+				eohConsider(obj)
+				n = n + 1
+				eohScan.seen = n
+				if n % 400 == 0 then task.wait() end
+			end
+		end)
+		eohScan.done = ok
+		if not ok then eohScan.err = tostring(err) end
+	end)
+	API.Conns.EyesOfHeavenWatch = { workspace.DescendantAdded:Connect(function(obj)
+		if eohAlive then eohConsider(obj) end
+	end) }
+	task.spawn(function()
+		while eohAlive do
+			local ok, err = pcall(eohTick)
+			if not ok then warn("[EyesOfHeaven] " .. tostring(err)) end
+			task.wait(EOH.UpdateEvery)
+		end
+	end)
 
 	local function getUserGui()
 		return LocalPlayer:FindFirstChild("PlayerGui")
@@ -20087,7 +20100,7 @@ HanxFakePerks = (function()
 				API.PLAnnounced = false
 			end
 			if name == "EyesOfHeaven" then
-				API.EoHClear()
+				eohClearAuras()
 			end
 			applySpeed()
 			return
@@ -20157,9 +20170,7 @@ HanxFakePerks = (function()
 				end))
 			end)
 		elseif name == "EyesOfHeaven" then
-			API.EoHLastScan = 0
-			API.EoHLastUpdate = 0
-			pcall(API.UpdateEyesOfHeaven)
+			pcall(eohTick)
 		end
 	end
 
@@ -20174,7 +20185,6 @@ HanxFakePerks = (function()
 			API.On = {}
 			for name in pairs(API.Conns) do disconnect(name) end
 			API.Buffs = {}
-			API.EoHClear()
 			applySpeed()
 		end
 	end
@@ -20195,13 +20205,6 @@ HanxFakePerks = (function()
 			acc = acc + dt
 			if acc < 0.1 then return end
 			acc = 0
-			if API.On and API.On.EyesOfHeaven then
-				local nowEoH = tick()
-				if nowEoH - (API.EoHLastUpdate or 0) >= 0.25 then
-					API.EoHLastUpdate = nowEoH
-					pcall(API.UpdateEyesOfHeaven)
-				end
-			end
 			if next(API.Buffs) == nil then return end
 			local now = tick()
 			local ended = false
@@ -20230,33 +20233,6 @@ HanxFakePerks = (function()
 			end
 			applySpeed()
 		end)
-	end
-
-	-- [DEBUG EYES OF HEAVEN] Jalankan getgenv().HanxDebugEyesOfHeaven() di executor
-	getgenv().HanxDebugEyesOfHeaven = function()
-		pcall(eohScan)
-		local wn, pn = 0, 0
-		local samples = {}
-		for obj in pairs(API.EoHWindows or {}) do
-			wn = wn + 1
-			if #samples < 15 then
-				local ok, nm = pcall(function()
-					local sz = obj:IsA("BasePart") and obj.Size or (obj:IsA("Model") and obj:GetExtentsSize() or Vector3.zero)
-					return obj.Name .. " [" .. obj.ClassName .. "] <- " .. tostring(obj.Parent and obj.Parent.Name) .. " size=" .. tostring(math.floor(math.max(sz.X, sz.Y, sz.Z)))
-				end)
-				table.insert(samples, ok and nm or "?")
-			end
-		end
-		for _ in pairs(API.EoHPallets or {}) do pn = pn + 1 end
-		print(string.format("[HANX EoH] toggle=%s windows=%d pallets=%d highlighted=%d", tostring(API.On and API.On.EyesOfHeaven == true), wn, pn, (function() local c = 0 for _ in pairs(API.EoHObjects or {}) do c = c + 1 end return c end)()))
-		for _, s in ipairs(samples) do print("[HANX EoH] " .. s) end
-		local tagged = CollectionService:GetTagged("VaultPoint")
-		print("[HANX EoH] tagged VaultPoint=" .. #tagged)
-		for i = 1, math.min(#tagged, 10) do
-			local t = tagged[i]
-			print("[HANX EoH] tag: " .. tostring(t and t.Name) .. " [" .. tostring(t and t.ClassName) .. "] <- " .. tostring(t and t.Parent and t.Parent.Name))
-		end
-		return { windows = wn, pallets = pn }
 	end
 
 	HV.SharedEnv.HanxFakePerks = API
@@ -22381,7 +22357,26 @@ HanxAutoRun = (function()
 	-- membuat kontrol game macet total sampai keluar aplikasi lalu join lagi.
 	-- Sekarang hanya pakai keypress/keyrelease atau VirtualInputManager. Kalau dua-duanya
 	-- tidak tersedia, jalur PC tidak melakukan apa-apa (lebih baik daripada macet).
-	local function pressShift(down)
+	-- [FIX FOKUS WINDOW] keypress/keyrelease itu tombol global OS: kalau Roblox
+	-- tidak fokus (misal lagi buka browser/Discord), Shift tetap ditekan ke
+	-- aplikasi lain sehingga ketikan jadi huruf besar / shortcut kacau.
+	-- Sekarang Auto Run hanya menahan Shift saat jendela Roblox fokus.
+	local focused = true
+	pcall(function()
+		if type(UIS.WindowFocused) == "boolean" then focused = UIS.WindowFocused end
+	end)
+	local focusConns = {}
+	local pressShift
+	local bindFocus
+	local function isFocused()
+		return focused == true
+	end
+	pressShift = function(down)
+		if down and not isFocused() then
+			-- Jendela Roblox tidak fokus: jangan kirim tombol ke aplikasi lain.
+			if type(keyrelease) == "function" then pcall(function() keyrelease(0x10) end) end
+			return false
+		end
 		if type(keypress) == "function" and type(keyrelease) == "function" then
 			local ok1 = pcall(function()
 				if down then keypress(0x10) else keyrelease(0x10) end
@@ -22397,14 +22392,34 @@ HanxAutoRun = (function()
 		return false
 	end
 
+	bindFocus = function()
+		if #focusConns > 0 then return end
+		pcall(function()
+			focusConns[#focusConns + 1] = UIS.WindowFocused:Connect(function()
+				focused = true
+				if API.PcOn and API.PcThread then pcall(pressShift, true) end
+			end)
+			focusConns[#focusConns + 1] = UIS.WindowFocusReleased:Connect(function()
+				focused = false
+				if API.PcOn then pcall(pressShift, false) end
+			end)
+		end)
+	end
+
 	local function startPc()
+		bindFocus()
 		if API.PcThread then pcall(task.cancel, API.PcThread) end
 		API.PcThread = task.spawn(function()
 			while API.PcOn do
-				pressShift(true)
-				-- [FIX LAG] Tombol Shift cuma perlu ditahan sekali; tidak perlu dikirim
-				-- 10x/detik (tiap kirim = firesignal ke semua handler InputBegan game).
-				task.wait(1)
+				-- Hanya tahan Shift kalau Roblox sedang fokus; kalau pindah
+				-- aplikasi lain, Shift dilepas dan tidak mengganggu ketikan.
+				if isFocused() then
+					pressShift(true)
+					task.wait(0.5)
+				else
+					pressShift(false)
+					task.wait(0.15)
+				end
 			end
 			pressShift(false)
 			API.PcThread = nil
@@ -24150,6 +24165,10 @@ function HV.buildSurvivor()
 	end
 	HV.Callbacks["Survivor / FP_EyesOfHeaven"] = function(v)
 		fpSubToggle("FakePerkEyesOfHeaven", "EyesOfHeaven", v)
+	end
+	HV.Callbacks["Survivor / FP_EyesRange"] = function(v)
+		HV.FeatureState.FakePerkEyesRange = HV.safeClamp(tonumber(v) or 120, 20, 250)
+		if HanxFakePerks and HanxFakePerks.SetEyesRange then HanxFakePerks.SetEyesRange(HV.FeatureState.FakePerkEyesRange) end
 	end
 
 	-- [HANX PATCH] status debug: baca getgenv().HanxHubV4_TofStatus kapan saja
@@ -26233,6 +26252,7 @@ function HV.buildSurvivor()
 			{ Type = "toggle", Label = "Perfect Landing", Default = false, Key = "Survivor / FP_PerfectLanding", GetState = function() return HV.FeatureState.FakePerkPerfectLanding == true end },
 			{ Type = "toggle", Label = "Adrenaline Rush", Default = false, Key = "Survivor / FP_AdrenalineRush", GetState = function() return HV.FeatureState.FakePerkAdrenalineRush == true end },
 			{ Type = "toggle", Label = "Eyes of Heaven", Default = false, Key = "Survivor / FP_EyesOfHeaven", GetState = function() return HV.FeatureState.FakePerkEyesOfHeaven == true end },
+			{ Type = "slider", Label = "Eyes of Heaven Range", Min = 20, Max = 250, Default = 120, Suffix = " studs", Key = "Survivor / FP_EyesRange", GetState = function() return HV.FeatureState.FakePerkEyesRange or 120 end },
 		},
 	})
 
