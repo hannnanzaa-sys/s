@@ -18082,41 +18082,42 @@ HanxAutoParry = (function()
 	local function track(c) conns[#conns + 1] = c; return c end
 	local DBG = { LastAnimId = "", LastAnimAt = 0, LastSuccessAt = 0, LastSuccessAnim = "", LastSuccessTp = -1, Attempts = 0, LastAttemptAt = 0, LastFireAt = 0, SeenAnims = {}, LastErr = "" }
 
-	-- Nilai tuning. Semua BELUM dikalibrasi untuk build game mana pun.
+	-- Nilai tuning. Dioptimasi anti-fake-hit + support ping tinggi + prioritas VIP.
 	local TUNE = {
-		LeadMs = 80,            -- jeda parry sampai di server sebelum pukulan; harus muat di parry window
+		LeadMs = 70,            -- jeda parry sampai di server sebelum pukulan
 		RttScale = 1.0,         -- porsi ping (round trip) yang dikompensasi
-		ReachPad = 0.6,         -- stud tambahan di atas jangkauan hasil belajar
-		MinAimDot = 0.0,        -- killer harus mengarah ke badan kita (1 = lurus)
-		PointBlank = 4.0,       -- sedekat ini arah hadap diabaikan (stud)
+		ReachPad = 0.75,        -- stud tambahan di atas jangkauan hasil belajar
+		MinAimDot = 0.28,       -- killer harus mengarah ke badan kita (lebih ketat)
+		PointBlank = 4.0,       -- sedekat ini arah hadap lebih longgar
 		SwingSec = 0.15,        -- prediksi gerak killer selain delay sinyal
-		MaxFireTp = 0.35,       -- lewat posisi anim ini parry dianggap telat
-		AimDecideSec = 0.15,    -- killer harus sudah mengarah ke kita dalam jeda ini sejak anim mulai
-		FakeConfirmSec = 0,     -- tunggu anim hidup selama ini sebelum parry (0 = agresif)
+		MaxFireTp = 0.32,       -- lewat posisi anim ini parry dianggap telat
+		AimDecideSec = 0.12,    -- killer harus sudah mengarah ke kita dalam jeda ini
+		FakeConfirmSec = 0.03,  -- tunggu anim hidup sebentar (anti fake hit)
 		RelockSec = 0.18,       -- jarak minimum antar parry
-		LearnByPriority = false, -- true = semua anim prioritas Action dianggap serangan (boros dagger)
+		LearnByPriority = false,
 		MaxSamples = 9,
-		StrictAttackIds = true, -- true = hanya ID serangan di ATTACK_IDS
-		CarryGraceSec = 2.0,    -- tanpa parry selama ini setelah lepas dari gendongan
-		CarryRadius = 3.0,      -- jarak datar (stud) yang dianggap digendong
-		CarryLift = 1.0,        -- tinggi minimum di atas root killer (stud)
-		PointBlankMinDot = -0.5, -- sedekat apa pun, killer yang membelakangi = fake
-		AutoRangeSpeed = 16,    -- stud/detik untuk tambahan range dari ping
-		AutoRangeMax = 5,       -- batas tambahan range dari ping (stud)
-		JitterK = 1.5,          -- seberapa besar lonjakan ping ikut dikompensasi
-		MaxPingComp = 0.8,      -- batas kompensasi (detik), cukup untuk ping tinggi
-		MaxRangeBonus = 8,      -- batas tambahan range saat dikejar (stud)
+		StrictAttackIds = true,
+		CarryGraceSec = 2.0,
+		CarryRadius = 3.0,
+		CarryLift = 1.0,
+		PointBlankMinDot = -0.35, -- sedekat apa pun, killer yang membelakangi = fake
+		AutoRangeSpeed = 18,    -- stud/detik untuk tambahan range dari ping
+		AutoRangeMax = 6.5,     -- batas tambahan range dari ping (stud) - support ping tinggi
+		JitterK = 1.6,
+		MaxPingComp = 0.85,     -- support ping 100+
+		MaxRangeBonus = 9,
 	}
 	-- [animId] = { tp = detik saat pukulan mendarat, reach = stud }. Kosong = belum diketahui.
 	local HIT_DATA = {}
 	local hitSamples = {}
 
 	-- Aturan per tier; nilai yang tidak ditulis di sini diambil dari TUNE
+	-- VIP jauh lebih ketat terhadap fake hit
 	local function rules(t) return setmetatable(t, { __index = TUNE }) end
 	local VIP_MODES = {
-		Aman     = rules({ Learned = true, MinAimDot = 0.35, AimDecideSec = 0.10, PointBlank = 0,   MaxFireTp = 0.30 }),
-		Seimbang = rules({ Learned = true, MinAimDot = 0.0,  AimDecideSec = 0.15, PointBlank = 4.0, MaxFireTp = 0.35 }),
-		Agresif  = rules({ Learned = true, MinAimDot = -0.3, AimDecideSec = 0.20, PointBlank = 5.0, MaxFireTp = 0.50 }),
+		Aman     = rules({ Learned = true, MinAimDot = 0.48, AimDecideSec = 0.08, PointBlank = 3.2, MaxFireTp = 0.28, FakeConfirmSec = 0.05 }),
+		Seimbang = rules({ Learned = true, MinAimDot = 0.38, AimDecideSec = 0.10, PointBlank = 4.0, MaxFireTp = 0.32, FakeConfirmSec = 0.04 }),
+		Agresif  = rules({ Learned = true, MinAimDot = 0.22, AimDecideSec = 0.14, PointBlank = 5.0, MaxFireTp = 0.42, FakeConfirmSec = 0.02 }),
 	}
 	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
 	local LEARN_MIN_SAMPLES = 3
@@ -18149,6 +18150,64 @@ HanxAutoParry = (function()
 		["129669521834246"] = true, -- Put Away Spear
 	}
 	local DISCOVERED_ATTACK_IDS = {}
+	-- ===== PERSISTENT ATTACK ID + HIT DATA (per device, survive rejoin/reload) =====
+	local PARRY_STORE_PATH = "hanx_parry_anims_v1.json"
+	local function loadParryStore()
+		pcall(function()
+			if type(isfile) ~= "function" or type(readfile) ~= "function" then return end
+			if not isfile(PARRY_STORE_PATH) then return end
+			local raw = readfile(PARRY_STORE_PATH)
+			local data = HV.HttpService:JSONDecode(raw)
+			if type(data) ~= "table" then return end
+			if type(data.discovered) == "table" then
+				for id, v in pairs(data.discovered) do
+					if v and tostring(id) ~= "" then
+						DISCOVERED_ATTACK_IDS[tostring(id)] = true
+					end
+				end
+			end
+			if type(data.hit) == "table" then
+				for id, rec in pairs(data.hit) do
+					if type(rec) == "table" and type(rec.tp) == "number" then
+						HIT_DATA[tostring(id)] = {
+							tp    = tonumber(rec.tp) or 0.22,
+							reach = tonumber(rec.reach) or 7,
+							n     = math.clamp(tonumber(rec.n) or 1, 1, 30),
+						}
+					end
+				end
+			end
+		end)
+	end
+	local function saveParryStore()
+		pcall(function()
+			if type(writefile) ~= "function" then return end
+			local out = { discovered = {}, hit = {} }
+			for id in pairs(DISCOVERED_ATTACK_IDS) do
+				out.discovered[tostring(id)] = true
+			end
+			for id, rec in pairs(HIT_DATA) do
+				if type(rec) == "table" then
+					out.hit[tostring(id)] = {
+						tp    = rec.tp,
+						reach = rec.reach,
+						n     = rec.n,
+					}
+				end
+			end
+			writefile(PARRY_STORE_PATH, HV.HttpService:JSONEncode(out))
+		end)
+	end
+	loadParryStore()
+	-- simpan ID hanya sekali, tidak pernah ditimpa / spam
+	local function rememberAttackId(sid)
+		sid = tostring(sid or "")
+		if sid == "" or DISCOVERED_ATTACK_IDS[sid] then return false end
+		DISCOVERED_ATTACK_IDS[sid] = true
+		saveParryStore()
+		return true
+	end
+
 	-- Pool serangan per killer; build game tidak diketahui
 	local ATTACK_IDS = {}
 	for id in string.gmatch(table.concat({
@@ -18175,8 +18234,10 @@ HanxAutoParry = (function()
 	local function IsAttackAnim(id)
 		if id == nil or id == "" then return false end
 		if SKIP_IDS[id] or SPECIAL_NAMES[id] or SKILL_IDS[id] then return false end
+		-- Allow discovered permanently even when StrictAttackIds is true
+		if DISCOVERED_ATTACK_IDS[id] then return true end
 		if TUNE.StrictAttackIds then return ATTACK_IDS[id] == true end
-		return ATTACK_IDS[id] == true or LUNGE_IDS[id] == true or DISCOVERED_ATTACK_IDS[id] == true
+		return ATTACK_IDS[id] == true or LUNGE_IDS[id] == true
 	end
 
 	local function isKillerChar(plr, char)
@@ -18810,12 +18871,24 @@ HanxAutoParry = (function()
 			prio = track.Priority
 		end)
 		if id == "" or SKIP_IDS[id] or SPECIAL_NAMES[id] then return false, id end
-		for _, bad in ipairs({ "idle", "walk", "run", "sprint", "strafe", "jump", "fall", "land", "swim", "climb", "sit", "crouch", "emote", "dance", "stun", "carry", "hook", "generator", "repair", "vault", "pallet", "spear", "throw" }) do
+		-- Tolak semua yang bukan serangan
+		for _, bad in ipairs({
+			"idle", "walk", "run", "sprint", "strafe", "jump", "fall", "land", "swim", "climb",
+			"sit", "crouch", "emote", "dance", "stun", "carry", "hook", "generator", "repair",
+			"vault", "pallet", "spear", "throw", "grab", "pickup", "putaway", "equip", "unequip",
+			"reload", "skill", "ability", "power", "special", "ult", "morph", "transform",
+			"laugh", "taunt", "win", "lose", "death", "down", "getup", "revive", "heal",
+		}) do
 			if string.find(name, bad, 1, true) then return false, id end
 		end
-		for _, kw in ipairs({ "attack", "slash", "swing", "hit", "lunge", "strike", "stab", "cleave", "chop", "bite", "claw" }) do
+		-- Hanya terima keyword serangan murni
+		for _, kw in ipairs({
+			"attack", "slash", "swing", "hit", "lunge", "strike", "stab", "cleave",
+			"chop", "bite", "claw", "smack", "bash", "punch", "kick", "swipe", "maul",
+		}) do
 			if string.find(name, kw, 1, true) then return true, id end
 		end
+		-- LearnByPriority tetap false default → tidak ambil Action random
 		if TUNE.LearnByPriority and (prio == Enum.AnimationPriority.Action or prio == Enum.AnimationPriority.Action2
 			or prio == Enum.AnimationPriority.Action3 or prio == Enum.AnimationPriority.Action4) then
 			return true, id
@@ -18834,11 +18907,36 @@ HanxAutoParry = (function()
 		return 1
 	end
 
-	-- PURE: apakah serangan akan sampai ke badan kita
-	local function attackReachesMe(gap, aimDot, closing, horizon, reach, tune)
-		local predicted = gap - rangeBonus(closing, horizon, tune.MaxRangeBonus)
+	-- PURE: serangan benar-benar mengancam badan (anti buang dagger)
+	-- anyDir = true → boleh dari arah mana pun (termasuk ngejar dari belakang)
+	local function attackReachesMe(gap, aimDot, closing, horizon, reach, tune, vipStrict, anyDir)
+		local predicted = gap - rangeBonus(closing, horizon, tune.MaxRangeBonus or 8)
 		if predicted > reach then return false end
-		return (gap <= tune.PointBlank and aimDot >= tune.PointBlankMinDot) or aimDot >= tune.MinAimDot
+
+		-- Fake swing di tempat / menjauh jauh → selalu tolak (buang dagger)
+		if closing < -2.5 and gap > 7 then
+			return false
+		end
+
+		-- Point blank: hampir selalu valid (kecuali benar-benar membelakangi ekstrem)
+		if gap <= (tune.PointBlank or 4) then
+			if anyDir then return true end
+			return aimDot >= (tune.PointBlankMinDot or -0.45)
+		end
+
+		-- AnyDir aktif (bebas hadap): cukup jarak masuk + tidak fake swing
+		if anyDir then
+			-- Saat ngejar / dekat, prioritaskan jarak, bukan arah hadap
+			if gap <= reach * 1.05 then return true end
+			-- Sedang mendekat dengan cepat juga valid
+			if closing > 2.0 and gap <= reach * 1.25 then return true end
+			return false
+		end
+
+		-- Mode normal (harus mengarah ke badan)
+		local minDot = vipStrict and 0.40 or (tune.MinAimDot or 0.25)
+		if aimDot < minDot then return false end
+		return true
 	end
 
 	-- jarak root killer ke bagian badan kita yang terdekat, plus arah hadapnya
@@ -18906,6 +19004,8 @@ HanxAutoParry = (function()
 		list[#list + 1] = found
 		if #list > TUNE.MaxSamples then table.remove(list, 1) end
 		HIT_DATA[found.id] = { tp = median(list, "tp"), reach = median(list, "reach"), n = #list }
+		rememberAttackId(found.id)
+		saveParryStore()
 	end
 
 	-- Notif di layar (tidak butuh console). Throttle biar tidak spam.
@@ -19113,13 +19213,22 @@ HanxAutoParry = (function()
 						reach = math.max(cfg.Range, data.reach + rule.ReachPad) + pingAdd
 						lastTp = data.tp + 0.1
 					end
-					DBG.RangeBonus = pingAdd + rangeBonus(closing, horizon, rule.MaxRangeBonus)
-					local connects = aimedEarly and tp <= lastTp
-						and (os.clock() - startT) >= rule.FakeConfirmSec
+					DBG.RangeBonus = pingAdd + rangeBonus(closing, horizon, rule.MaxRangeBonus or 8)
+					local vipStrict = (activeTier() == "vip")
+					local confirmWait = vipStrict and math.max(rule.FakeConfirmSec or 0, 0.04) or (rule.FakeConfirmSec or 0)
+					-- anyDir = bebas hadap (termasuk saat killer ngejar dari belakang)
+					local connects = aimedEarly
+						and tp <= lastTp
+						and (os.clock() - startT) >= confirmWait
 						and not isCancelled(track)
-						and (attackReachesMe(gap, aimDot, closing, horizon, reach, rule)
-							or (anyDir and gap - rangeBonus(closing, horizon, rule.MaxRangeBonus) <= reach)
-							or (cfg.Hitbox and aimDot >= rule.MinAimDot and threatInRange(myHRP, kHRP, char)))
+						and (
+							attackReachesMe(gap, aimDot, closing, horizon, reach, rule, vipStrict, anyDir)
+							or (cfg.Hitbox and threatInRange(myHRP, kHRP, char) and gap <= reach * 1.1)
+						)
+					-- VIP: jangan fire terlalu dekat ke akhir anim (cegah miss karena telat)
+					if vipStrict and data and tp > (data.tp * 0.92) then
+						connects = false
+					end
 					if connects then
 						DBG.Attempts = DBG.Attempts + 1
 						DBG.LastAttemptAt = os.clock()
@@ -19148,15 +19257,15 @@ HanxAutoParry = (function()
 				pcall(function()
 					local id = string.match(tostring(t.Animation and t.Animation.AnimationId or ""), "%d+") or ""
 					if id == "" then return end
-					if TUNE.StrictAttackIds and not IsAttackAnim(id) then
-						return
-					end
+					-- 1) Coba pelajari dulu jika ini anim serangan murni (hanya attack keywords)
 					if not IsAttackAnim(id) then
-						-- pelajari anim serangan killer baru
 						local safe, sid = isSafeKillerAttack(t, char)
-						if safe and sid ~= "" then DISCOVERED_ATTACK_IDS[sid] = true end
-						if not IsAttackAnim(id) then return end
+						if safe and sid ~= "" then
+							rememberAttackId(sid) -- simpan permanen, hanya serangan
+						end
 					end
+					-- 2) Setelah discovery, cek lagi. Kalau tetap bukan serangan → skip
+					if not IsAttackAnim(id) then return end
 					DBG.LastAnimId = id
 					DBG.LastAnimAt = os.clock()
 					DBG.SeenAnims[id] = true
