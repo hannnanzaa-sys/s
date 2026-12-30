@@ -2986,6 +2986,7 @@ HV.ID_DICT = {
 	["LOCKED • EXP "] = "TERKUNCI • EXP ", ["EXPIRING IN "] = "HABIS DALAM ",
 	["LOCKED • SAVED VIP"] = "TERKUNCI • VIP TERSIMPAN", ["LOCKED • REDEEMED"] = "TERKUNCI • TERPAKAI",
 	["SAVE VIP"] = "SIMPAN VIP", ["VIP ACTIVE • EXP: "] = "VIP AKTIF • EXP: ",
+	["ACTIVE"] = "AKTIF", ["VIP access • activates automatically"] = "Akses VIP • aktif otomatis",
 	["Verifying..."] = "Memeriksa...", ["Checking ID bind, EXP & usage..."] = "Cek ikatan ID, EXP & penggunaan...",
 	["Survivor ESP"] = "ESP Survivor", ["Survivor Color"] = "Warna Survivor",
 	["Killer ESP"] = "ESP Killer", ["Killer Color"] = "Warna Killer",
@@ -12080,160 +12081,217 @@ function HV.buildHome()
 	-- ===== REDEEM KEY =====
 	local redeemCard = HV.make("Frame", {
 		Name = "HomeRedeem",
-		BackgroundColor3 = Color3.fromRGB(28, 26, 54),
+		BackgroundColor3 = Color3.fromRGB(22, 20, 44),
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = HV.nextOrder(HV.GUIRefs.RightColumn),
 	}, HV.GUIRefs.RightColumn)
-	corner(redeemCard, 22)
-	local redeemStroke = HV.stroke(redeemCard, HV.Theme.Stroke, 1, 0.4)
-	HV.pad(redeemCard, 12, 12, 10, 10)
-	listLayout(redeemCard, Enum.FillDirection.Vertical, 8)
+	corner(redeemCard, 20)
+	local redeemStroke = HV.stroke(redeemCard, Color3.fromRGB(130, 120, 206), 1, 0.62)
+	HV.pad(redeemCard, 11, 11, 10, 10)
+	listLayout(redeemCard, Enum.FillDirection.Vertical, 7)
 
-	local redeemGrad = Instance.new("UIGradient")
-	redeemGrad.Rotation = 25
-	redeemGrad.Color = ColorSequence.new({
-		ColorSequenceKeypoint.new(0, Color3.fromRGB(38, 36, 76)),
-		ColorSequenceKeypoint.new(1, Color3.fromRGB(20, 19, 40)),
+	local redeemCardGrad = Instance.new("UIGradient")
+	redeemCardGrad.Rotation = 25
+	redeemCardGrad.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, Color3.fromRGB(34, 30, 66)),
+		ColorSequenceKeypoint.new(0.55, Color3.fromRGB(19, 18, 38)),
+		ColorSequenceKeypoint.new(1, Color3.fromRGB(12, 11, 24)),
 	})
-	redeemGrad.Parent = redeemCard
+	redeemCardGrad.Parent = redeemCard
 	do
-		local ti = TweenInfo.new(9, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true)
-		local t = TweenService:Create(redeemGrad, ti, { Rotation = redeemGrad.Rotation + 360 })
+		local ti = TweenInfo.new(12, Enum.EasingStyle.Linear, Enum.EasingDirection.InOut, -1, true)
+		local t = TweenService:Create(redeemCardGrad, ti, { Rotation = redeemCardGrad.Rotation + 360 })
 		t:Play()
 	end
 
+	-- Header: badge + judul + pil status (rapi, tidak tabrakan)
 	local redeemTitleRow = HV.make("Frame", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, 0, 0, 30),
+		Size = UDim2.new(1, 0, 0, 28),
 		LayoutOrder = 0,
 	}, redeemCard)
 	local redeemTitleLayout = listLayout(redeemTitleRow, Enum.FillDirection.Horizontal, 8)
 	redeemTitleLayout.VerticalAlignment = Enum.VerticalAlignment.Center
 	local redeemBadge = HV.make("Frame", {
-		BackgroundColor3 = HV.Theme.AccentDeep,
+		BackgroundColor3 = Color3.fromRGB(104, 92, 196),
 		BorderSizePixel = 0,
 		Size = UDim2.fromOffset(28, 28),
 		LayoutOrder = 0,
 	}, redeemTitleRow)
 	corner(redeemBadge, 9)
-	HV.stroke(redeemBadge, Color3.fromRGB(130, 124, 180), 1, 0.4)
+	HV.luxFill(redeemBadge, Color3.fromRGB(118, 104, 214), Color3.fromRGB(70, 60, 140), 90)
+	HV.stroke(redeemBadge, Color3.fromRGB(160, 150, 232), 1, 0.55)
 	HV.addIcon(redeemBadge, "key-round", 14, HV.WHITE, UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
 
 	local redeemTitle = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Size = UDim2.new(1, -36, 1, 0),
-		Text = "REDEEM KEY",
+		Size = UDim2.new(1, -110, 1, 0),
+		Text = trHome("REDEEM KEY"),
 		TextColor3 = HV.WHITE,
 		TextSize = HV.fsz(13),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		LayoutOrder = 1,
 	}, redeemTitleRow)
-	HV.make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 11 }, redeemTitle)
+	HV.make("UITextSizeConstraint", { MaxTextSize = 13, MinTextSize = 10 }, redeemTitle)
 
+	-- Kotak key: tampil key asli, ikon copy di kanan.
 	local keyWrap = HV.make("Frame", {
-		BackgroundColor3 = HV.Theme.Control,
-		BackgroundTransparency = 0.2,
+		BackgroundColor3 = Color3.fromRGB(14, 13, 28),
+		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, 0, 0, 34),
+		Size = UDim2.new(1, 0, 0, 36),
 		LayoutOrder = 1,
 	}, redeemCard)
-	corner(keyWrap, 10)
-	local keyWrapStroke = HV.stroke(keyWrap, HV.Theme.Stroke, 1, 0.42)
-	HV.addIcon(keyWrap, "key-round", 13, Color3.fromRGB(160, 156, 194), UDim2.new(0, 10, 0.5, 0), Vector2.new(0, 0.5))
+	corner(keyWrap, 11)
+	local keyWrapStroke = HV.stroke(keyWrap, Color3.fromRGB(58, 54, 96), 1, 0.3)
+	HV.addIcon(keyWrap, "key-round", 13, Color3.fromRGB(160, 154, 212), UDim2.new(0, 12, 0.5, 0), Vector2.new(0, 0.5))
 
 	local keyInput = HV.make("TextBox", {
 		ClearTextOnFocus = false,
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(30, 0),
-		Size = UDim2.new(1, -102, 1, 0),
+		Position = UDim2.fromOffset(33, 0),
+		Size = UDim2.new(1, -68, 1, 0),
 		PlaceholderText = "HANX-XXXX-XXXX",
-		PlaceholderColor3 = HV.Theme.Muted,
+		PlaceholderColor3 = Color3.fromRGB(108, 104, 150),
 		Text = HV.safeToString(HV.State.Key, ""),
-		TextColor3 = HV.WHITE,
+		TextColor3 = Color3.fromRGB(240, 238, 252),
 		TextSize = HV.fsz(12),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = true,
 		TextEditable = not HV.State.RedeemLocked,
 	}, keyWrap)
+	HV.make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 7 }, keyInput)
 
-	-- Pill "ACTIVE" modern di kanan kotak key (muncul saat VIP aktif / key tersimpan).
-	local keyActivePill = HV.make("Frame", {
-		Name = "KeyActivePill",
-		BackgroundColor3 = Color3.fromRGB(34, 112, 78),
-		BackgroundTransparency = 0.1,
-		BorderSizePixel = 0,
+	-- Label key saat terkunci (tidak bisa diklik / diketik sama sekali).
+	local keyDisplay = HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Position = UDim2.fromOffset(33, 0),
+		Size = UDim2.new(1, -68, 1, 0),
+		Text = HV.safeToString(HV.State.Key, ""),
+		TextColor3 = Color3.fromRGB(240, 246, 243),
+		TextSize = HV.fsz(12),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextScaled = true,
+		Visible = false,
+		Active = false,
+	}, keyWrap)
+	HV.make("UITextSizeConstraint", { MaxTextSize = 12, MinTextSize = 7 }, keyDisplay)
+
+	local keyCopyBtn = HV.make("TextButton", {
+		Name = "KeyCopyBtn",
+		AutoButtonColor = false,
+		BackgroundTransparency = 1,
+		Text = "",
 		Visible = false,
 		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, -7, 0.5, 0),
-		Size = UDim2.fromOffset(56, 20),
+		Position = UDim2.new(1, -8, 0.5, 0),
+		Size = UDim2.fromOffset(24, 24),
 	}, keyWrap)
-	corner(keyActivePill, 10)
-	HV.stroke(keyActivePill, Color3.fromRGB(110, 230, 170), 1, 0.45)
+	local keyCopyIcon = HV.addIcon(keyCopyBtn, "copy", 12, Color3.fromRGB(152, 146, 204), UDim2.fromScale(0.5, 0.5), Vector2.new(0.5, 0.5))
+	HV.trackConn(keyCopyBtn.MouseButton1Click:Connect(function()
+		local k = HV.safeToString(HV.State.Key, "")
+		if k == "" then return end
+		HV.copyToClip(k)
+		HV.setIconGlyph(keyCopyIcon, "check", 12, Color3.fromRGB(150, 226, 186))
+		task.delay(1.1, function()
+			if keyCopyIcon then HV.setIconGlyph(keyCopyIcon, "copy", 12, Color3.fromRGB(152, 146, 204)) end
+		end)
+	end))
+
+	-- Pil status halus di kanan header (LayoutOrder 2 supaya di ujung kanan).
+	local keyActivePill = HV.make("Frame", {
+		Name = "KeyActivePill",
+		BackgroundColor3 = Color3.fromRGB(24, 40, 36),
+		BackgroundTransparency = 0.08,
+		BorderSizePixel = 0,
+		Visible = false,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 0, 0.5, 0),
+		Size = UDim2.fromOffset(58, 21),
+		LayoutOrder = 2,
+	}, redeemTitleRow)
+	corner(keyActivePill, 11)
+	HV.stroke(keyActivePill, Color3.fromRGB(96, 190, 150), 1, 0.55)
 	local keyActiveDot = HV.make("Frame", {
-		BackgroundColor3 = Color3.fromRGB(120, 255, 180),
+		BackgroundColor3 = Color3.fromRGB(120, 232, 166),
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0, 0.5),
 		Position = UDim2.new(0, 8, 0.5, 0),
-		Size = UDim2.fromOffset(6, 6),
+		Size = UDim2.fromOffset(5, 5),
 	}, keyActivePill)
 	corner(keyActiveDot, 3)
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 18, 0.5, 0),
-		Size = UDim2.new(1, -20, 1, 0),
-		Text = "ACTIVE",
-		TextColor3 = Color3.fromRGB(222, 255, 236),
+		Position = UDim2.new(0, 17, 0.5, 0),
+		Size = UDim2.new(1, -19, 1, 0),
+		Text = trHome("ACTIVE"),
+		TextColor3 = Color3.fromRGB(182, 234, 206),
 		TextSize = HV.fsz(9),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, keyActivePill)
 
 	HV.trackConn(keyInput.Focused:Connect(function()
-		HV.tween(keyWrap, { BackgroundColor3 = HV.Theme.Hover }, 0.16)
-		HV.tween(keyWrapStroke, { Color = HV.WHITE, Transparency = 0.2 }, 0.16)
+		if HV.State.RedeemLocked then return end
+		HV.tween(keyWrap, { BackgroundColor3 = Color3.fromRGB(22, 20, 44) }, 0.16)
+		HV.tween(keyWrapStroke, { Color = Color3.fromRGB(140, 130, 218), Transparency = 0.25 }, 0.16)
 	end))
 	HV.trackConn(keyInput.FocusLost:Connect(function()
-		HV.tween(keyWrap, { BackgroundColor3 = HV.Theme.Control }, 0.2)
-		HV.tween(keyWrapStroke, { Color = HV.Theme.Stroke, Transparency = 0.42 }, 0.2)
+		HV.tween(keyWrap, { BackgroundColor3 = Color3.fromRGB(14, 13, 28) }, 0.2)
+		HV.tween(keyWrapStroke, { Color = Color3.fromRGB(58, 54, 96), Transparency = 0.3 }, 0.2)
 	end))
 
+	-- Tombol utama: gradient halus, teks putih bersih, tanpa ikon.
 	local redeemBtn = HV.make("TextButton", {
 		AutoButtonColor = false,
-		BackgroundColor3 = HV.State.RedeemLocked and HV.Theme.AccentDeep or HV.Theme.Accent,
+		BackgroundColor3 = Color3.fromRGB(96, 84, 186),
 		Size = UDim2.new(1, 0, 0, 38),
+		Text = "",
+		LayoutOrder = 2,
+	}, redeemCard)
+	corner(redeemBtn, 12)
+	local redeemBtnGrad = HV.luxFill(redeemBtn, Color3.fromRGB(106, 94, 200), Color3.fromRGB(68, 58, 140), 90)
+	HV.stroke(redeemBtn, Color3.fromRGB(160, 150, 232), 1, 0.68)
+
+	local redeemBtnLabel = HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0.5, 0.5),
+		Position = UDim2.fromScale(0.5, 0.5),
+		Size = UDim2.new(1, -16, 1, 0),
 		Text = trHome(HV.State.RedeemLocked and "SAVE VIP" or "Redeem VIP Key"),
 		TextColor3 = HV.WHITE,
 		TextSize = HV.fsz(13),
 		Font = Enum.Font.GothamBold,
-		LayoutOrder = 2,
-	}, redeemCard)
-	corner(redeemBtn, 11)
-	HV.luxFill(redeemBtn, Color3.fromRGB(108, 96, 184), Color3.fromRGB(68, 58, 128))
+		TextXAlignment = Enum.TextXAlignment.Center,
+		TextYAlignment = Enum.TextYAlignment.Center,
+	}, redeemBtn)
 
+	-- Baris status: teks bersih tanpa ikon.
 	local statusBox = HV.make("Frame", {
-		BackgroundColor3 = HV.Theme.Control,
-		BackgroundTransparency = 0.45,
+		BackgroundColor3 = Color3.fromRGB(13, 12, 26),
+		BackgroundTransparency = 0.1,
 		BorderSizePixel = 0,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		LayoutOrder = 3,
 	}, redeemCard)
 	corner(statusBox, 10)
-	HV.stroke(statusBox, HV.Theme.Stroke, 1, 0.55)
-	HV.pad(statusBox, 9, 9, 6, 6)
-
+	HV.stroke(statusBox, Color3.fromRGB(52, 48, 88), 1, 0.55)
+	HV.pad(statusBox, 11, 10, 6, 6)
 	local statusSub = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = trHome(HV.State.StatusMsg),
-		TextColor3 = Color3.fromRGB(190, 188, 212),
+		TextColor3 = Color3.fromRGB(176, 170, 214),
 		TextSize = HV.fsz(10),
-		Font = Enum.Font.GothamSemibold,
+		Font = Enum.Font.GothamMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
 	}, statusBox)
@@ -12242,34 +12300,60 @@ function HV.buildHome()
 	local isBusy = false
 	local function syncHomeVip(isVip, expiringSoon, remSec, pulse)
 		if not redeemCard or not redeemCard.Parent then return end
-		keyInput.TextEditable = (not HV.State.RedeemLocked) and (not isBusy)
+		local locked = (HV.State.RedeemLocked == true) or (isVip == true)
 		local realKey = HV.safeToString(HV.State.Key, "")
 		keyInput.Text = realKey
-		local keyLocked = (isVip == true) or (HV.State.RedeemLocked == true)
-		keyActivePill.Visible = keyLocked
-		keyActiveDot.BackgroundColor3 = expiringSoon and Color3.fromRGB(255, 196, 120) or Color3.fromRGB(120, 255, 180)
+		keyDisplay.Text = realKey
+		-- Terkunci: kotak input disembunyikan, diganti label biasa (tidak bisa diklik/diketik).
+		keyInput.Visible = (not locked)
+		keyInput.TextEditable = (not locked) and (not isBusy)
+		keyDisplay.Visible = locked
+		keyCopyBtn.Visible = (realKey ~= "")
+		keyActivePill.Visible = locked
+		-- Tombol tidak bisa ditekan saat VIP aktif/terkunci atau sedang memeriksa.
+		redeemBtn.Active = (not locked) and (not isBusy)
+		redeemBtn.Selectable = false
 		if expiringSoon then
 			local secLabel = string.format("%.1fs", math.max(0, remSec or 0))
-			redeemStroke.Color = HV.WHITE
-			redeemBtn.BackgroundColor3 = pulse and HV.Theme.Accent or HV.Theme.AccentDeep
-			redeemBtn.TextColor3 = HV.WHITE
-			redeemBtn.Text = trHome("SAVE VIP • EXP " .. secLabel)
+			redeemStroke.Transparency = 0.45
+			keyWrap.BackgroundColor3 = Color3.fromRGB(26, 21, 15)
+			keyWrapStroke.Color = Color3.fromRGB(190, 140, 82)
+			keyWrapStroke.Transparency = 0.5
+			keyDisplay.TextColor3 = Color3.fromRGB(246, 232, 208)
+			keyActiveDot.BackgroundColor3 = Color3.fromRGB(244, 190, 112)
+			redeemBtnGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, pulse and Color3.fromRGB(150, 106, 48) or Color3.fromRGB(124, 88, 40)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(92, 64, 30)),
+			})
+			redeemBtnLabel.Text = trHome("SAVE VIP • EXP " .. secLabel)
 			statusSub.Text = trHome("EXPIRING IN " .. secLabel)
-			statusSub.TextColor3 = HV.WHITE
+			statusSub.TextColor3 = Color3.fromRGB(240, 214, 170)
 		elseif isVip then
-			redeemStroke.Color = HV.WHITE
-			HV.tween(redeemBtn, { BackgroundColor3 = HV.Theme.AccentDeep }, 0.2)
-			redeemBtn.TextColor3 = HV.WHITE
-			redeemBtn.Text = trHome("SAVE VIP")
+			redeemStroke.Transparency = 0.45
+			keyWrap.BackgroundColor3 = Color3.fromRGB(15, 26, 25)
+			keyWrapStroke.Color = Color3.fromRGB(74, 148, 114)
+			keyWrapStroke.Transparency = 0.5
+			keyDisplay.TextColor3 = Color3.fromRGB(240, 246, 243)
+			keyActiveDot.BackgroundColor3 = Color3.fromRGB(120, 232, 166)
+			redeemBtnGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(40, 112, 90)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(26, 72, 60)),
+			})
+			redeemBtnLabel.Text = trHome("SAVE VIP")
 			statusSub.Text = trHome((remSec and remSec > 0) and ("VIP ACTIVE • EXP: " .. HV.formatDuration(remSec)) or HV.State.StatusMsg)
-			statusSub.TextColor3 = HV.WHITE
+			statusSub.TextColor3 = Color3.fromRGB(198, 230, 214)
 		elseif not isBusy then
-			redeemStroke.Color = HV.Theme.Stroke
-			HV.tween(redeemBtn, { BackgroundColor3 = HV.Theme.Accent }, 0.2)
-			redeemBtn.TextColor3 = HV.WHITE
-			redeemBtn.Text = trHome("Redeem VIP Key")
+			redeemStroke.Transparency = 0.62
+			keyWrap.BackgroundColor3 = Color3.fromRGB(14, 13, 28)
+			keyWrapStroke.Color = Color3.fromRGB(58, 54, 96)
+			keyWrapStroke.Transparency = 0.3
+			redeemBtnGrad.Color = ColorSequence.new({
+				ColorSequenceKeypoint.new(0, Color3.fromRGB(106, 94, 200)),
+				ColorSequenceKeypoint.new(1, Color3.fromRGB(68, 58, 140)),
+			})
+			redeemBtnLabel.Text = trHome("Redeem VIP Key")
 			statusSub.Text = trHome(HV.State.StatusMsg)
-			statusSub.TextColor3 = Color3.fromRGB(212, 204, 242)
+			statusSub.TextColor3 = Color3.fromRGB(176, 170, 214)
 		end
 	end
 
@@ -12279,10 +12363,11 @@ function HV.buildHome()
 	HV.trackConn(redeemBtn.MouseButton1Click:Connect(function()
 		if HV.State.IsVip == true or HV.State.RedeemLocked == true or isBusy then return end
 		isBusy = true
+		redeemBtn.Active = false
 		local raw = keyInput.Text or ""
-		redeemBtn.Text = trHome("Verifying...")
+		redeemBtnLabel.Text = trHome("Verifying...")
 		statusSub.Text = trHome("Checking ID bind, EXP & usage...")
-		statusSub.TextColor3 = HV.WHITE
+		statusSub.TextColor3 = Color3.fromRGB(214, 210, 245)
 		task.spawn(function()
 			local ok, msg = HV.verifyKeyAgainstWeb(raw)
 			isBusy = false
@@ -12290,17 +12375,15 @@ function HV.buildHome()
 			HV.State.StatusMsg = msg
 			if not ok then
 				statusSub.Text = trHome(msg)
-				statusSub.TextColor3 = HV.WHITE
-				redeemBtn.Text = trHome("Redeem VIP Key")
-				HV.tween(redeemBtn, { BackgroundColor3 = HV.Theme.Accent }, 0.2)
-				redeemBtn.TextColor3 = HV.WHITE
+				statusSub.TextColor3 = Color3.fromRGB(255, 190, 190)
+				redeemBtnLabel.Text = trHome("Redeem VIP Key")
+				redeemBtn.Active = true
 			else
 				HV.tickVipState()
 			end
 			invokeCallback("Home / RedeemKey", { key = HV.State.Key, valid = ok, message = msg })
 		end)
 	end))
-
 	-- ===== LINKS =====
 	local linkYt = HV.addLinkCard(HV.GUIRefs.RightColumn, "YOUTUBE", "play-circle", HV.HANX_ENDPOINTS.youtube, "Home / CopyYoutube", Color3.fromRGB(160, 44, 62))
 	local linkDiscord = HV.addLinkCard(HV.GUIRefs.RightColumn, "DISCORD", "message-square", HV.HANX_ENDPOINTS.discord, "Home / CopyDiscord", Color3.fromRGB(64, 78, 170))
