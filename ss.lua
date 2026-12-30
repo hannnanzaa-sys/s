@@ -2985,6 +2985,7 @@ HV.ID_DICT = {
 	["Copied"] = "Tersalin", ["ID Copied"] = "ID Tersalin",
 	["LOCKED • EXP "] = "TERKUNCI • EXP ", ["EXPIRING IN "] = "HABIS DALAM ",
 	["LOCKED • SAVED VIP"] = "TERKUNCI • VIP TERSIMPAN", ["LOCKED • REDEEMED"] = "TERKUNCI • TERPAKAI",
+	["SAVE VIP"] = "SIMPAN VIP", ["VIP ACTIVE • EXP: "] = "VIP AKTIF • EXP: ",
 	["Verifying..."] = "Memeriksa...", ["Checking ID bind, EXP & usage..."] = "Cek ikatan ID, EXP & penggunaan...",
 	["Survivor ESP"] = "ESP Survivor", ["Survivor Color"] = "Warna Survivor",
 	["Killer ESP"] = "ESP Killer", ["Killer Color"] = "Warna Killer",
@@ -3325,6 +3326,8 @@ function HV.langTranslate(text)
 		s = string.gsub(s, "^LOCKED • EXP ", "TERKUNCI • EXP ")
 		s = string.gsub(s, "^LOCKED • SAVED VIP$", "TERKUNCI • VIP TERSIMPAN")
 		s = string.gsub(s, "^LOCKED • REDEEMED$", "TERKUNCI • TERPAKAI")
+		s = string.gsub(s, "^VIP ACTIVE • EXP: ", "VIP AKTIF • EXP: ")
+		s = string.gsub(s, "^SAVE VIP • EXP ", "SIMPAN VIP • EXP ")
 		s = string.gsub(s, "^(%d+) songs$", "%1 lagu")
 		s = string.gsub(s, "^(%d+) / (%d+) songs$", "%1 / %2 lagu")
 		s = string.gsub(s, "^Time: (.-) | VIP: (.*)$", "Waktu: %1 | VIP: %2")
@@ -5125,12 +5128,25 @@ end
 function HV.runAutoActivate()
 	local hasSaved = HV.restoreSavedVipIfValid()
 	task.spawn(function()
-		local ok, data = HV.httpRequestJson(HV.HANX_ENDPOINTS.auto_activate, {
-			userId = LocalPlayer.UserId,
-			username = LocalPlayer.Name,
+		-- Ambil key aktif langsung dari Supabase (endpoint /api/auto-activate di web tidak ada / 404).
+		local ok, data = HV.supabaseRpc("hanx_get_active_key", {
+			p_roblox_username = LocalPlayer.Name,
 		})
+		if not ok or type(data) ~= "table" or data.ok ~= true then
+			ok, data = HV.httpRequestJson(HV.HANX_ENDPOINTS.auto_activate, {
+				userId = LocalPlayer.UserId,
+				username = LocalPlayer.Name,
+			})
+		end
 		if HV.unloaded or not HV.isTokenValid() then return end
 		if ok and type(data) == "table" then
+			-- ok:true + found:false = tidak ada key aktif untuk username ini.
+			if data.ok == false or data.found == false then
+				if not hasSaved and not HV.State.IsVip then
+					HV.clearSavedVip()
+				end
+				return
+			end
 			local expClock = HV.extractExpiryClock(data)
 			if expClock == -1 or data.expired == true or string.lower(HV.safeToString(data.status, "")) == "expired" then
 				-- Jangan hapus sesi VIP lokal yang masih berlaku hanya karena
@@ -5145,8 +5161,10 @@ function HV.runAutoActivate()
 				end
 				return
 			end
-			if HV.isPayloadVipSuccess(data) then
-				local k = (type(data.key) == "string" and data.key ~= "") and string.upper(data.key) or HV.State.Key
+			if HV.isPayloadVipSuccess(data) or data.found == true or data.ok == true then
+				local k = (type(data.key) == "string" and data.key ~= "") and string.upper(data.key)
+					or (type(data.key_code) == "string" and data.key_code ~= "") and string.upper(data.key_code)
+					or HV.State.Key
 				HV.activateVipSession(k, expClock, data.message or "Auto-activated & saved to ID")
 				invokeCallback("Home / AutoActivate", data)
 			elseif not hasSaved and not HV.State.IsVip then
@@ -12130,16 +12148,49 @@ function HV.buildHome()
 		ClearTextOnFocus = false,
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(30, 0),
-		Size = UDim2.new(1, -40, 1, 0),
+		Size = UDim2.new(1, -102, 1, 0),
 		PlaceholderText = "HANX-XXXX-XXXX",
 		PlaceholderColor3 = HV.Theme.Muted,
-		Text = HV.State.Key,
+		Text = HV.safeToString(HV.State.Key, ""),
 		TextColor3 = HV.WHITE,
 		TextSize = HV.fsz(12),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextEditable = not HV.State.RedeemLocked,
 	}, keyWrap)
+
+	-- Pill "ACTIVE" modern di kanan kotak key (muncul saat VIP aktif / key tersimpan).
+	local keyActivePill = HV.make("Frame", {
+		Name = "KeyActivePill",
+		BackgroundColor3 = Color3.fromRGB(34, 112, 78),
+		BackgroundTransparency = 0.1,
+		BorderSizePixel = 0,
+		Visible = false,
+		AnchorPoint = Vector2.new(1, 0.5),
+		Position = UDim2.new(1, -7, 0.5, 0),
+		Size = UDim2.fromOffset(56, 20),
+	}, keyWrap)
+	corner(keyActivePill, 10)
+	HV.stroke(keyActivePill, Color3.fromRGB(110, 230, 170), 1, 0.45)
+	local keyActiveDot = HV.make("Frame", {
+		BackgroundColor3 = Color3.fromRGB(120, 255, 180),
+		BorderSizePixel = 0,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 8, 0.5, 0),
+		Size = UDim2.fromOffset(6, 6),
+	}, keyActivePill)
+	corner(keyActiveDot, 3)
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		AnchorPoint = Vector2.new(0, 0.5),
+		Position = UDim2.new(0, 18, 0.5, 0),
+		Size = UDim2.new(1, -20, 1, 0),
+		Text = "ACTIVE",
+		TextColor3 = Color3.fromRGB(222, 255, 236),
+		TextSize = HV.fsz(9),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+	}, keyActivePill)
 
 	HV.trackConn(keyInput.Focused:Connect(function()
 		HV.tween(keyWrap, { BackgroundColor3 = HV.Theme.Hover }, 0.16)
@@ -12154,7 +12205,7 @@ function HV.buildHome()
 		AutoButtonColor = false,
 		BackgroundColor3 = HV.State.RedeemLocked and HV.Theme.AccentDeep or HV.Theme.Accent,
 		Size = UDim2.new(1, 0, 0, 38),
-		Text = trHome(HV.State.RedeemLocked and "LOCKED • REDEEMED" or "Redeem VIP Key"),
+		Text = trHome(HV.State.RedeemLocked and "SAVE VIP" or "Redeem VIP Key"),
 		TextColor3 = HV.WHITE,
 		TextSize = HV.fsz(13),
 		Font = Enum.Font.GothamBold,
@@ -12192,20 +12243,25 @@ function HV.buildHome()
 	local function syncHomeVip(isVip, expiringSoon, remSec, pulse)
 		if not redeemCard or not redeemCard.Parent then return end
 		keyInput.TextEditable = (not HV.State.RedeemLocked) and (not isBusy)
+		local realKey = HV.safeToString(HV.State.Key, "")
+		keyInput.Text = realKey
+		local keyLocked = (isVip == true) or (HV.State.RedeemLocked == true)
+		keyActivePill.Visible = keyLocked
+		keyActiveDot.BackgroundColor3 = expiringSoon and Color3.fromRGB(255, 196, 120) or Color3.fromRGB(120, 255, 180)
 		if expiringSoon then
 			local secLabel = string.format("%.1fs", math.max(0, remSec or 0))
 			redeemStroke.Color = HV.WHITE
 			redeemBtn.BackgroundColor3 = pulse and HV.Theme.Accent or HV.Theme.AccentDeep
 			redeemBtn.TextColor3 = HV.WHITE
-			redeemBtn.Text = trHome("LOCKED • EXP " .. secLabel)
+			redeemBtn.Text = trHome("SAVE VIP • EXP " .. secLabel)
 			statusSub.Text = trHome("EXPIRING IN " .. secLabel)
 			statusSub.TextColor3 = HV.WHITE
 		elseif isVip then
 			redeemStroke.Color = HV.WHITE
 			HV.tween(redeemBtn, { BackgroundColor3 = HV.Theme.AccentDeep }, 0.2)
 			redeemBtn.TextColor3 = HV.WHITE
-			redeemBtn.Text = trHome("LOCKED • SAVED VIP")
-			statusSub.Text = trHome((remSec and remSec > 0) and ("VIP SAVED • EXP: " .. HV.formatDuration(remSec)) or HV.State.StatusMsg)
+			redeemBtn.Text = trHome("SAVE VIP")
+			statusSub.Text = trHome((remSec and remSec > 0) and ("VIP ACTIVE • EXP: " .. HV.formatDuration(remSec)) or HV.State.StatusMsg)
 			statusSub.TextColor3 = HV.WHITE
 		elseif not isBusy then
 			redeemStroke.Color = HV.Theme.Stroke
