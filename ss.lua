@@ -717,16 +717,13 @@ HV.FeatureState = {
 	CamDBDV2PitchMin   = -0.55,
 	CamDBDV2PitchMax   = 0.45,
 	CamDBDV2FOV        = 70,
-	HDMode             = false,
 	TofFreeEnable      = false,
 	AutoParryChase     = false,
 	AutoParryAnyDir    = false,
 	TrapSkill          = false,
 	TrapSkillMode      = "Legit",
 	GenSkill           = false,
-	GenSkillMode       = "Normal",
-	GenSkillCenter     = 113,
-	GenSkillHalf       = 7,
+	GenSkillMode       = "Legit",
 	GenSoundMode       = "DBD",
 	AutoPallet         = false,
 	AutoPalletDistance = 9,
@@ -773,7 +770,6 @@ HV.FeatureState = {
 	TofVipBulletSpeed   = 800,
 	TofVipPingComp      = 60,
 	TofVipDropComp      = 100,
-	SkipLoading        = false,
 	InvisVipEnable      = false,
 	InvisGhost          = true,
 	InvisAlpha          = 55,
@@ -787,6 +783,7 @@ HV.FeatureState = {
 	FakePerkQuickRecovery   = false,
 	FakePerkPerfectLanding  = false,
 	FakePerkAdrenalineRush  = false,
+	FakePerkEyesOfHeaven    = false,
 	AutoRun                 = false,
 	AutoDodgeCrouch         = false,
 	AutoDodgeSpear          = false,
@@ -1255,7 +1252,6 @@ do
 				end
 				return out
 			end)(),
-			HDMode             = HV.FeatureState.HDMode == true,
 			TofFreeEnable      = HV.FeatureState.TofFreeEnable == true,
 			TofFreeFov         = HV.safeClamp(HV.FeatureState.TofFreeFov, 15, 180),
 			TofFreeZigZag      = HV.FeatureState.TofFreeZigZag == true,
@@ -1336,13 +1332,10 @@ do
 			CamDBDV2FOV = HV.safeClamp(tonumber(HV.FeatureState.CamDBDV2FOV) or 70, 50, 100),
 			CamZoomOut = HV.FeatureState.CamZoomOut == true,
 			CamZoomOutDistance = HV.safeClamp(tonumber(HV.FeatureState.CamZoomOutDistance) or 80, 10, 500),
-			SkipLoading = HV.FeatureState.SkipLoading == true,
 			TrapSkill = HV.FeatureState.TrapSkill == true,
 			TrapSkillMode = (HV.FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
 			GenSkill = HV.FeatureState.GenSkill == true,
-			GenSkillMode = (function(m) if m == "Instant" then return "Instant" elseif m == "Normal" then return "Normal" else return "Legit" end end)(HV.FeatureState.GenSkillMode),
-			GenSkillCenter = HV.safeClamp(tonumber(HV.FeatureState.GenSkillCenter) or 113, 0, 359),
-			GenSkillHalf = HV.safeClamp(tonumber(HV.FeatureState.GenSkillHalf) or 7, 1, 30),
+			GenSkillMode = (HV.FeatureState.GenSkillMode == "Instant") and "Instant" or "Legit",
 			GenSoundMode = (HV.FeatureState.GenSoundMode == "Normal") and "Normal" or "DBD",
 			AutoPallet = HV.FeatureState.AutoPallet == true,
 			AutoPalletDistance = HV.safeClamp(tonumber(HV.FeatureState.AutoPalletDistance) or 9, 2, 60),
@@ -1359,6 +1352,7 @@ do
 			FakePerkQuickRecovery = HV.FeatureState.FakePerkQuickRecovery == true,
 			FakePerkPerfectLanding = HV.FeatureState.FakePerkPerfectLanding == true,
 			FakePerkAdrenalineRush = HV.FeatureState.FakePerkAdrenalineRush == true,
+			FakePerkEyesOfHeaven = HV.FeatureState.FakePerkEyesOfHeaven == true,
 			AutoRun = HV.FeatureState.AutoRun == true,
 			AutoDodgeCrouch = HV.FeatureState.AutoDodgeCrouch == true,
 			AutoDodgeSpear = HV.FeatureState.AutoDodgeSpear == true,
@@ -1535,7 +1529,6 @@ do
 			end
 		end
 		HV.FeatureState.MusicEnabled       = (data.MusicEnabled == true)
-		HV.FeatureState.HDMode             = vip and (data.HDMode == true) or false
 		HV.FeatureState.KillerOutline      = vip and (data.KillerOutline == true) or false
 		HV.FeatureState.Tracker            = vip and (data.Tracker == true) or false
 		HV.FeatureState.TofFreeEnable      = (data.TofFreeEnable == true)
@@ -1622,14 +1615,11 @@ do
 		HV.FeatureState.CamZoomOutDistance = HV.safeClamp(tonumber(data.CamZoomOutDistance) or 80, 10, 500)
 		if HV.FeatureState.CamZoomOut then HV.FeatureState.CamDBD = false; HV.FeatureState.CamDBDV2 = false end
 		if HV.FeatureState.CamDBDV2 then HV.FeatureState.CamDBD = false end
-		HV.FeatureState.SkipLoading = (data.SkipLoading == true)
 		HV.FeatureState.TrapSkill = (data.TrapSkill == true)
 		HV.FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
 		-- mode lama (Normal/Perfect) otomatis jadi Legit; engine sekarang : Legit | Instant
-		HV.FeatureState.GenSkillMode = (function(m) m = string.upper(tostring(m or "NORMAL")) if m == "INSTANT" then return "Instant" elseif m == "LEGIT" or m == "PERFECT" then return "Legit" else return "Normal" end end)(data.GenSkillMode)
+		HV.FeatureState.GenSkillMode = (string.upper(tostring(data.GenSkillMode or "")) == "INSTANT") and "Instant" or "Legit"
 		HV.FeatureState.GenSkill = (data.GenSkill == true)
-		HV.FeatureState.GenSkillCenter = HV.safeClamp(tonumber(data.GenSkillCenter) or 113, 0, 359)
-		HV.FeatureState.GenSkillHalf = HV.safeClamp(tonumber(data.GenSkillHalf) or 7, 1, 30)
 		HV.FeatureState.GenSoundMode = (string.upper(tostring(data.GenSoundMode or "")) == "NORMAL") and "Normal" or "DBD"
 		HV.FeatureState.AutoPallet = (data.AutoPallet == true)
 		HV.FeatureState.AutoPalletDistance = HV.safeClamp(tonumber(data.AutoPalletDistance) or 9, 2, 60)
@@ -1646,6 +1636,7 @@ do
 		HV.FeatureState.FakePerkQuickRecovery = (data.FakePerkQuickRecovery == true)
 		HV.FeatureState.FakePerkPerfectLanding = (data.FakePerkPerfectLanding == true)
 		HV.FeatureState.FakePerkAdrenalineRush = (data.FakePerkAdrenalineRush == true)
+		HV.FeatureState.FakePerkEyesOfHeaven = (data.FakePerkEyesOfHeaven == true)
 		HV.FeatureState.AutoRun = (data.AutoRun == true) or (data.AutoRunPC == true) or (data.AutoRunMobile == true)
 		HV.FeatureState.AutoDodgeCrouch = (data.AutoDodgeCrouch == true)
 		HV.FeatureState.AutoDodgeSpear = (data.AutoDodgeSpear == true)
@@ -1709,7 +1700,6 @@ do
 		invokeCallback("Misc / MusicCustom", HV.FeatureState.MusicCustom)
 		invokeCallback("Misc / MusicTrack", HV.FeatureState.MusicTrack)
 		invokeCallback("Misc / Music", HV.FeatureState.MusicEnabled)
-		invokeCallback("Misc / HDMode", HV.FeatureState.HDMode)
 		invokeCallback("TOF / FreeFOV", HV.FeatureState.TofFreeFov)
 		invokeCallback("TOF / FreeZigZag", HV.FeatureState.TofFreeZigZag)
 		invokeCallback("TOF / FreeShowCircle", HV.FeatureState.TofFreeShowCircle)
@@ -1752,16 +1742,11 @@ do
 		invokeCallback("Misc / CamDBDV2", HV.FeatureState.CamDBDV2)
 		invokeCallback("Misc / CamZoomOutDistance", HV.FeatureState.CamZoomOutDistance)
 		invokeCallback("Misc / CamZoomOut", HV.FeatureState.CamZoomOut)
-		invokeCallback("Misc / SkipLoading", HV.FeatureState.SkipLoading)
 		if HV.FeatureState.GenSkillMode == "Instant" then
 			invokeCallback("Survivor / GenInstant", true)
-		elseif HV.FeatureState.GenSkillMode == "Normal" then
-			invokeCallback("Survivor / GenNormal", true)
 		else
 			invokeCallback("Survivor / GenLegit", true)
 		end
-		invokeCallback("Survivor / GenCenter", HV.FeatureState.GenSkillCenter)
-		invokeCallback("Survivor / GenHalf", HV.FeatureState.GenSkillHalf)
 		invokeCallback("Survivor / GenSkill", HV.FeatureState.GenSkill)
 		invokeCallback("Survivor / GenSoundMode", HV.FeatureState.GenSoundMode)
 		invokeCallback("Survivor / AutoPalletDistance", HV.FeatureState.AutoPalletDistance)
@@ -1790,6 +1775,7 @@ do
 		invokeCallback("Survivor / FP_QuickRecovery", HV.FeatureState.FakePerkQuickRecovery)
 		invokeCallback("Survivor / FP_PerfectLanding", HV.FeatureState.FakePerkPerfectLanding)
 		invokeCallback("Survivor / FP_AdrenalineRush", HV.FeatureState.FakePerkAdrenalineRush)
+		invokeCallback("Survivor / FP_EyesOfHeaven", HV.FeatureState.FakePerkEyesOfHeaven)
 		invokeCallback("Survivor / FakePerks", HV.FeatureState.FakePerksEnable)
 		invokeCallback("Survivor / AutoRun", HV.FeatureState.AutoRun == true)
 		invokeCallback("Survivor / AutoDodgeCrouchRange", HV.FeatureState.AutoDodgeCrouchRange)
@@ -1905,7 +1891,6 @@ do
 				warn("[HANX] Auto Load VIP callback failed: " .. tostring(k) .. " -> " .. tostring(err))
 			end
 		end
-		HV.FeatureState.HDMode = (data.HDMode == true)
 		HV.FeatureState.KillerOutline = (data.KillerOutline == true)
 		HV.FeatureState.Tracker = (data.Tracker == true)
 		HV.FeatureState.ButcherVipEnabled = (data.ButcherVipEnabled == true)
@@ -1913,7 +1898,6 @@ do
 		HV.FeatureState.TofVipEnable = (data.TofVipEnable == true)
 		HV.FeatureState.InvisVipEnable = (data.InvisVipEnable == true)
 		HV.FeatureState.AutoParryVipEnable = (data.AutoParryVipEnable == true)
-		fire("Misc / HDMode", HV.FeatureState.HDMode)
 		fire("Killer / Tracker", HV.FeatureState.Tracker)
 		fire("Killer / ButcherVip", HV.FeatureState.ButcherVipEnabled)
 		fire("Killer / VeilVip", HV.FeatureState.VeilVipEnabled)
@@ -2981,7 +2965,6 @@ HV.ID_DICT = {
 	["Highlight generator"] = "Tandai generator", ["Highlight pallet"] = "Tandai pallet",
 	["Highlight vault"] = "Tandai vault", ["Highlight SCP objects"] = "Tandai objek SCP",
 	["Highlight bear trap"] = "Tandai bear trap",
-	["Skip camera animation when joining map • VIP"] = "Lewati animasi kamera waktu masuk map • VIP",
 	["Cincin ganda • anti fake • anti miss"] = "Ring ganda • anti fake • anti miss",
 	["Save Config"] = "Simpan Config", ["Load Config"] = "Muat Config",
 	["Reset Position"] = "Reset Posisi", ["Copy Link"] = "Salin Link", ["Copy User ID"] = "Salin User ID",
@@ -3065,7 +3048,6 @@ HV.ID_DICT = {
 	["Track survivors on the map"] = "Lacak survivor di map", ["Aim to Head"] = "Aim ke Kepala",
 	["CLICK"] = "KLIK",
 	["Distance"] = "Jarak", ["Right Side"] = "Sisi Kanan",
-	["Skip Animation"] = "Skip Animasi", ["Skip camera animation when joining map • VIP"] = "Lewati animasi kamera saat masuk map • VIP",
 	["Config Name"] = "Nama Config", ["Type a name, then Save or Load it."] = "Tulis nama, lalu Simpan atau Muat.",
 	["Saved Slots (tap one to Load):"] = "Slot Tersimpan (ketuk untuk Muat):",
 	["No saved slots yet. Tap Save Config first."] = "Belum ada slot. Tekan Simpan Config dulu.",
@@ -3075,16 +3057,15 @@ HV.ID_DICT = {
 	["Server settings, FPS booster & anti AFK"] = "Setting server, FPS booster & anti AFK",
 	["SKILL CHECK TRAPS"] = "SKILL CHECK TRAPS", ["Auto Skill Check Trap"] = "Auto Skill Check Trap",
 	["SKILL CHECK GENERATOR"] = "SKILL CHECK GENERATOR", ["Auto SkillCheck Generator"] = "Auto SkillCheck Generator",
-	["Normal • Legit • Instant • FREE"] = "Normal • Legit • Instant • GRATIS", ["Zone Center"] = "Pusat Zona", ["Zone Half Width"] = "Lebar Setengah Zona", ["Mode Normal"] = "Mode Normal",
+	["Mode Normal"] = "Mode Normal",
 	["Mode Legit"] = "Mode Legit", ["Check Speed"] = "Kecepatan Check",
 	["AUTO PALLET"] = "AUTO PALLET", ["Auto Pallet"] = "Auto Pallet", ["Killer Distance"] = "Jarak Killer",
 	["Low HP Priority"] = "Prioritas HP Rendah", ["DBD style shoulder camera • FREE"] = "Kamera bahu ala DBD • FREE",
 	["Side"] = "Samping", ["Height"] = "Tinggi", ["Lean"] = "Miring", ["Camera Delay"] = "Delay Kamera",
 	["Move Smooth"] = "Halus Jalan", ["Look Smooth"] = "Halus Lihat", ["Sensitivity"] = "Sensitivitas",
 	["Min Pitch"] = "Pitch Bawah", ["Max Pitch"] = "Pitch Atas",
-	["Max graphics, textures & shadows • VIP"] = "Grafis, tekstur & bayangan maksimal • VIP",
 	["Camera Lock (Optional)"] = "Kamera Lock (Opsional)",
-	["HD Mode"] = "Mode HD", ["Auto Load Config"] = "Auto Load Config",
+	["Auto Load Config"] = "Auto Load Config",
 	["Music"] = "Musik", ["Music Player"] = "Pemutar Musik", ["Volume"] = "Volume",
 	["Auto Play"] = "Putar Otomatis", ["Auto Replay"] = "Ulangi Otomatis", ["Auto Next"] = "Lagu Berikutnya",
 	["Search song..."] = "Cari lagu...", ["Off"] = "Mati", ["Paused"] = "Dijeda",
@@ -3107,7 +3088,7 @@ HV.ID_DICT = {
 	["Max Distance"] = "Jarak Maksimal", ["Camera Smoothness"] = "Kehalusan Kamera",
 	["Aim Head"] = "Bidik Kepala", ["Hold to Lock"] = "Tahan untuk Lock", ["Target Zombie/SCP"] = "Target Zombie/SCP",
 	["Smoothness"] = "Kehalusan", ["Killer Perks Info"] = "Info Perk Killer",
-	["Quick Recovery"] = "Quick Recovery", ["Perfect Landing"] = "Perfect Landing", ["Adrenaline Rush"] = "Adrenaline Rush",
+	["Quick Recovery"] = "Quick Recovery", ["Perfect Landing"] = "Perfect Landing", ["Adrenaline Rush"] = "Adrenaline Rush", ["Eyes of Heaven"] = "Eyes of Heaven",
 	["Moonwalk V2"] = "Moonwalk V2", ["TOF FOV Aim"] = "TOF FOV Aim", ["Twist of Fate • Skill Check"] = "Twist of Fate • Skill Check",
 	["TOF VIP Omni-Aim"] = "TOF VIP Omni-Aim", ["Auto Dagger"] = "Auto Dagger",
 	["Silent Aim Butcher (VIP)"] = "Silent Aim Butcher (VIP)", ["Silent Veil (VIP)"] = "Silent Veil (VIP)",
@@ -3207,7 +3188,7 @@ HV.ID_DICT = {
 	["Saves all features, sliders, colors & modes"] = "Menyimpan semua fitur, slider, warna & mode",
 	["Drop instantly when killer enters pallet area • FREE"] = "Drop instan saat killer masuk area pallet • FREE",
 	["Skillcheck Sound"] = "Suara Skillcheck", ["Ori or DBD • FREE"] = "Ori atau DBD • FREE",
-	["SKILL CHECK SOUND"] = "SUARA SKILL CHECK", ["Normal • Legit • Instant • FREE"] = "Normal • Legit • Instant • FREE",
+	["SKILL CHECK SOUND"] = "SUARA SKILL CHECK",
 	["Mode Normal"] = "Mode Normal", ["Mode Legit"] = "Mode Legit", ["Mode Instant"] = "Mode Instant",
 }
 
@@ -5484,14 +5465,10 @@ end
 HV.Callbacks["Misc / BoostFPS"] = function(v)
 	HV.FeatureState.BoostFPS = (v == true)
 	if HV.FeatureState.BoostFPS then
-		if HV.FeatureState.HDMode then
-			HV.FeatureState.HDMode = false
-			invokeCallback("Misc / HDMode", false)
-		end
 		if HV.refreshToggleVisuals then pcall(HV.refreshToggleVisuals) end
 		HV.fpsOnRun()
 	else
-		if not HV.FeatureState.HDMode then antiLagOff() end
+		antiLagOff()
 	end
 end
 
@@ -7895,8 +7872,6 @@ HV.HanxTrendingMusic = (function()
 	return M
 end)()
 
--- ===== HD MODE (VIP): kebalikan anti lag, semua tekstur & grafis maksimal =====
-
 -- ============================================================================
 -- HANX CAMERA DBD V2 -- kamera bebas penuh (jarak, tinggi, pitch, FOV, smooth)
 -- ============================================================================
@@ -8385,292 +8360,7 @@ table.insert(HV.TOFCleanupHooks, function()
 	HV.FeatureState.CamZoomOut = false
 end)
 end
-;(function()
-HV.hdSavedLevel = nil
-HV.Callbacks["Misc / HDMode"] = function(v)
-	HV.FeatureState.HDMode = (v == true) and HV.isVipUnlocked()
-	if HV.FeatureState.HDMode then
-		antiLagOff()
-		if HV.FeatureState.BoostFPS then invokeCallback("Misc / BoostFPS", false) end
-		if HV.hdSavedLevel == nil then
-			pcall(function()
-				local s = settings()
-				if s and s.Rendering then HV.hdSavedLevel = s.Rendering.QualityLevel end
-			end)
-		end
-		setGraphicsQuality(Enum.QualityLevel.Level10)
-	else
-		-- Saat HD Mode mati, kembalikan kualitas grafis seperti sebelumnya (bukan maksimal).
-		if HV.hdSavedLevel ~= nil then
-			pcall(function()
-				local s = settings()
-				if s and s.Rendering then s.Rendering.QualityLevel = HV.hdSavedLevel end
-			end)
-			HV.hdSavedLevel = nil
-		end
-	end
-end
-end)()
-
 table.insert(HV.TOFCleanupHooks, function() antiLagOff() if fullbrightOff then fullbrightOff() end pcall(function() if type(HV.Callbacks["Misc / PingBooster"]) == "function" then HV.Callbacks["Misc / PingBooster"](false) end end) end)
-;(function()
--- ===== SKIP LOADING (VIP) =====
-HV.FeatureState.SkipLoading = false
-HV.skipHidden = {}
-HV.skipBtnAt = {}
-HV.skipScripts = {}
-function HV.skipRestoreLoading()
-	for inst, data in pairs(HV.skipHidden) do
-		pcall(function()
-			if inst and inst.Parent then
-				inst.Visible = data.visible
-				inst.Enabled = data.enabled
-			end
-		end)
-	end
-	table.clear(HV.skipHidden)
-	for inst, wasEnabled in pairs(HV.skipScripts) do
-		pcall(function()
-			if inst and inst.Parent then inst.Enabled = wasEnabled end
-		end)
-	end
-	table.clear(HV.skipScripts)
-end
-
--- Script intro / cutscene dimatikan sementara saat skip aktif.
-function HV.skipDisableIntroScripts()
-	for _, root in ipairs({ LP:FindFirstChild("PlayerScripts"), LP:FindFirstChild("PlayerGui") }) do
-		if root then
-			pcall(function()
-				for _, d in ipairs(root:GetDescendants()) do
-					if d:IsA("LocalScript") and not HV.skipScripts[d] then
-						local n = string.lower(tostring(d.Name))
-						if string.find(n, "intro", 1, true) or string.find(n, "cutscene", 1, true)
-							or string.find(n, "cinematic", 1, true) or string.find(n, "splash", 1, true) then
-							HV.skipScripts[d] = d.Enabled
-							d.Enabled = false
-						end
-					end
-				end
-			end)
-		end
-	end
-end
-
--- Kamera dipegang hub tiap frame, jadi animasi kamera intro tidak bisa jalan.
-HV.skipCamBound = false
-HV.skipSpawnedAt = nil
-HV.skipBindName = "HanxSkipCamera"
-HV.skipTransUntil = 0
-HV.skipLastPos = nil
-HV.skipHadChar = false
-
-function HV.skipCameraStep()
-	if HV.unloaded or not HV.FeatureState.SkipLoading then return end
-	local cam = workspace.CurrentCamera
-	if not cam then return end
-	local char = LP.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	local root = char and (char:FindFirstChild("HumanoidRootPart") or char:FindFirstChild("Head"))
-	if not hum then
-		HV.skipSpawnedAt = nil
-		HV.skipLastPos = nil
-		HV.skipHadChar = false
-		return
-	end
-	local now = os.clock()
-	if not HV.skipSpawnedAt then HV.skipSpawnedAt = now end
-	-- Karakter baru spawn -> anggap sedang transisi masuk map.
-	if not HV.skipHadChar then
-		HV.skipHadChar = true
-		HV.skipTransUntil = now + 8
-	end
-	if root then
-		local pos = root.Position
-		-- Teleport jauh (lobby -> map / antar map) = animasi transisi mulai lagi.
-		if HV.skipLastPos and (pos - HV.skipLastPos).Magnitude > 60 then
-			HV.skipSpawnedAt = now
-			HV.skipTransUntil = now + 8
-			pcall(HV.skipDisableIntroScripts)
-		end
-		HV.skipLastPos = pos
-	end
-	-- 8 detik pertama setelah spawn/teleport, kamera dipegang penuh supaya animasi kamera game tidak jalan.
-	if root and (now - HV.skipSpawnedAt) < 8 then
-		cam.CameraType = Enum.CameraType.Scriptable
-		local look = root.Position + Vector3.new(0, 1.2, 0)
-		local dir = root.CFrame.LookVector
-		cam.CFrame = CFrame.new(look - dir * 12 + Vector3.new(0, 3, 0), look)
-		return
-	end
-	if cam.CameraSubject ~= hum then cam.CameraSubject = hum end
-	if cam.CameraType ~= Enum.CameraType.Custom then cam.CameraType = Enum.CameraType.Custom end
-end
-
-function HV.setSkipCamera(on)
-	if on then
-		if HV.skipCamBound then return end
-		HV.skipCamBound = true
-		HV.skipSpawnedAt = nil
-		pcall(function() RunService:UnbindFromRenderStep(HV.skipBindName) end)
-		pcall(function()
-			RunService:BindToRenderStep(HV.skipBindName, Enum.RenderPriority.Camera.Value + 20, HV.skipCameraStep)
-		end)
-	elseif HV.skipCamBound then
-		HV.skipCamBound = false
-		HV.skipSpawnedAt = nil
-		pcall(function() RunService:UnbindFromRenderStep(HV.skipBindName) end)
-	end
-end
-
-HV.Callbacks["Misc / SkipLoading"] = function(v)
-	HV.FeatureState.SkipLoading = (v == true) and HV.isVipUnlocked()
-	HV.setSkipCamera(HV.FeatureState.SkipLoading)
-	if not HV.FeatureState.SkipLoading then pcall(HV.skipRestoreLoading) end
-end
-
-HV.SKIP_INTRO_KEYWORDS = {
-	"load", "intro", "cinematic", "transition", "cutscene", "story",
-	"location", "splash", "title", "mapname", "camera", "map",
-	"info", "tip", "hint", "announce", "notif",
-}
-HV.SKIP_BUTTON_KEYWORDS = { "skip", "lewati", "continue" }
-HV.SKIP_READY_KEYWORDS = { "ready", "start", "play" }
-HV.SKIP_LOBBY_KEYWORDS = { "lobby", "intermission", "waiting", "ready", "vote" }
-
-function HV.skipNameHasAny(text, list)
-	for _, word in ipairs(list) do
-		if string.find(text, word, 1, true) then return true end
-	end
-	return false
-end
-
--- 1. sembunyikan layar loading / intro / cinematic yang menutup game
-function HV.skipHideIntroGuis(pg, introTime)
-	for _, g in ipairs(pg:GetChildren()) do
-		if g:IsA("ScreenGui") then
-			local n = string.lower(tostring(g.Name))
-			local looksIntro = HV.skipNameHasAny(n, HV.SKIP_INTRO_KEYWORDS)
-			local isOurs = string.find(n, "hanx", 1, true) ~= nil
-			-- saat karakter belum muncul, semua HUD disembunyikan supaya tidak ada animasi
-			if not isOurs and (looksIntro or introTime) then
-				if not HV.skipHidden[g] then
-					HV.skipHidden[g] = { visible = g.Visible, enabled = g.Enabled, intro = introTime }
-				end
-				g.Visible = false
-				g.Enabled = false
-			end
-		end
-	end
-end
-
--- karakter sudah muncul: HUD yang tadi disembunyikan karena intro dikembalikan
-function HV.skipRestoreIntroGuis()
-	for inst, data in pairs(HV.skipHidden) do
-		if data.intro then
-			pcall(function()
-				if inst and inst.Parent then
-					inst.Visible = data.visible
-					inst.Enabled = data.enabled
-				end
-			end)
-			HV.skipHidden[inst] = nil
-		end
-	end
-end
-
--- 1a. saat masih intro: tekan spasi dan klik, script intro dimatikan
-function HV.skipIntroPress()
-	local lastSpam = HV.skipBtnAt.__spam or 0
-	if (os.clock() - lastSpam) > 0.6 then
-		HV.skipBtnAt.__spam = os.clock()
-		pcall(function()
-			local vim = game:GetService("VirtualInputManager")
-			vim:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
-			vim:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
-		end)
-		HV.skipDisableIntroScripts()
-	end
-end
-
--- 1b. lewati animasi kamera: kamera langsung ikut karakter sendiri
-function HV.skipResetCameraToCharacter()
-	local cam = workspace.CurrentCamera
-	local char = LP.Character
-	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if cam and hum then
-		pcall(function()
-			if cam.CameraSubject ~= hum then cam.CameraSubject = hum end
-			if cam.CameraType ~= Enum.CameraType.Custom then cam.CameraType = Enum.CameraType.Custom end
-		end)
-	end
-end
-
--- 3. tombol Ready / Start / Play hanya di dalam GUI lobby / intermission
-function HV.skipButtonInLobbyGui(d, pg)
-	local par = d.Parent
-	for _ = 1, 4 do
-		if not par or par == pg then break end
-		local pn = string.lower(tostring(par.Name))
-		if HV.skipNameHasAny(pn, HV.SKIP_LOBBY_KEYWORDS) then return true end
-		par = par.Parent
-	end
-	return false
-end
-
-function HV.skipClickButton(d)
-	local lastAt = HV.skipBtnAt[d] or 0
-	if (os.clock() - lastAt) > 1.5 then
-		HV.skipBtnAt[d] = os.clock()
-		pcall(function()
-			local conns = getconnections(d.MouseButton1Click)
-			for _, c in ipairs(conns) do pcall(function() c:Fire() end) end
-		end)
-	end
-end
-
--- 2. tekan tombol skip / lewati / continue di mana saja
--- 3. tekan tombol Ready / Start / Play, TAPI hanya di dalam GUI lobby / intermission
-function HV.skipHandleButtons(pg)
-	for _, d in ipairs(pg:GetDescendants()) do
-		if d:IsA("TextButton") and d.Visible then
-			local t = string.lower(tostring(d.Name) .. " " .. tostring(d.Text or ""))
-			local isSkip = HV.skipNameHasAny(t, HV.SKIP_BUTTON_KEYWORDS)
-			local isReady = (not isSkip) and HV.skipNameHasAny(t, HV.SKIP_READY_KEYWORDS) and HV.skipButtonInLobbyGui(d, pg)
-			if isSkip or isReady then
-				HV.skipClickButton(d)
-			end
-		end
-	end
-end
-
-function HV.skipTickOnce()
-	local pg = LP:FindFirstChildOfClass("PlayerGui")
-	if not pg then return end
-	local charNow = LP.Character
-	local humNow = charNow and charNow:FindFirstChildOfClass("Humanoid")
-	local introTime = (humNow == nil) or (os.clock() < HV.skipTransUntil)
-	HV.skipHideIntroGuis(pg, introTime)
-	if not introTime then
-		HV.skipRestoreIntroGuis()
-	end
-	if introTime then
-		HV.skipIntroPress()
-	end
-	HV.skipResetCameraToCharacter()
-	HV.skipHandleButtons(pg)
-end
-
-task.spawn(function()
-	while not HV.unloaded do
-		task.wait(0.6)
-		if HV.FeatureState.SkipLoading and HV.isVipUnlocked() then
-			pcall(HV.skipTickOnce)
-		end
-	end
-end)
-	
-end)()
 
 -- ===== FAST VAULT / ALWAYS VAULT / UNLIMITED VAULT =====
 -- Logic saja; atur lewat toggle hub atau getgenv().HanxVault.Fast / .Always / .Unlimited.
@@ -11278,32 +10968,31 @@ end
 
 
 
--- ===== AUTO SKILL CHECK GENERATOR =====
--- Legit: tekan saat jarum masuk zona. Instant: jarum disapu ke target lalu handler tombol dipanggil.
+-- ===== AUTO SKILL CHECK GENERATOR (logic terbaru) =====
+-- Mode: Legit (tekan saat jarum di zona) / Instant (jarum disapu ke target lalu ditekan)
 -- Toggle & mode dari kartu hub (HV.FeatureState.GenSkill / GenSkillMode = "Legit" | "Instant").
 do
-local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local UIS = game:GetService("UserInputService")
-local GuiService = game:GetService("GuiService")
-local VIM = game:GetService("VirtualInputManager")
-local LocalPlayer = Players.LocalPlayer
-
 if HV.SharedEnv.HanxGenSkillStop then pcall(HV.SharedEnv.HanxGenSkillStop) end
 
-local alive = true
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
 local conns = {}
+local alive = true
 local function setConn(name, conn)
 	if conns[name] then pcall(function() conns[name]:Disconnect() end) end
 	conns[name] = conn
 end
 
-local SC_TouchID = 8822
-local SC_LEAD = 0
-local function scCenter() return tonumber(HV.FeatureState.GenSkillCenter) or 113 end
-local function scHalf() return tonumber(HV.FeatureState.GenSkillHalf) or 7 end
-
+local GuiService = game:GetService("GuiService")
+local VIM = game:GetService("VirtualInputManager")
+local UIS = game:GetService("UserInputService")
+local RS = game:GetService("RunService")
 local SC = { Enabled = false, Mode = "Legit", Busy = false, Connection = nil, PrevRot = nil }
+HV.SharedEnv.HanxSkillCheck = SC
+local SC_TouchID = 8822
+local SC_CENTER = 113.00
+local SC_HALF = 7
+local SC_LEAD = 0
 
 local function SC_PressSpace()
 	pcall(function()
@@ -11344,6 +11033,7 @@ end
 -- Jarum disapu cepat ke target Perfect, lalu handler tombol skill check game dipanggil.
 -- Jeda menyesuaikan ping + balasan server (ditolak = jeda naik, 3x lolos = jeda turun).
 local IN = { srv = 800, srvMin = 740, srvMax = 1100, streak = 0, pings = {}, pingAt = 0, busy = false, bound = {} }
+local RunSvc = game:GetService("RunService")
 
 local function IN_Active()
 	return SC.Enabled and SC.Mode == "Instant"
@@ -11402,11 +11092,11 @@ local function IN_Arm()
 				local a = math.min((os.clock() - t0) * 1000 / ms, 1)
 				L.Rotation = from + (target - from) * a
 				if a >= 1 then break end
-				RunService.Heartbeat:Wait()
+				RunSvc.Heartbeat:Wait()
 			end
 			if C.Visible and IN_Active() and G.Rotation == handled then
 				L.Rotation = target
-				-- suara skillcheck diganti SEBELUM tombol ditekan (lihat modul suara)
+				-- tekanan dari script ga kebaca hook suara: ganti suaranya SEBELUM tombol ditekan
 				if HV.SharedEnv.HanxSkillBeforePress then pcall(HV.SharedEnv.HanxSkillBeforePress) end
 				pcall(IN_Press, A)
 				local tk = os.clock()
@@ -11471,7 +11161,7 @@ end)
 
 local function SC_Start()
 	if SC.Connection then SC.Connection:Disconnect(); SC.Connection = nil end
-	SC.Connection = RunService.RenderStepped:Connect(function(dt)
+	SC.Connection = RS.RenderStepped:Connect(function(dt)
 		if not SC.Enabled then return end
 		if SC.Mode == "Instant" then
 			IN_SamplePing()
@@ -11495,17 +11185,16 @@ local function SC_Start()
 		local prev = SC.PrevRot
 		SC.PrevRot = lr
 		if SC.Busy then return end
-		local C, H = scCenter(), scHalf()
-		local sR = (gr + C - H) % 360
-		local eR = (gr + C + H) % 360
+		local sR = (gr + SC_CENTER - SC_HALF) % 360
+		local eR = (gr + SC_CENTER + SC_HALF) % 360
 		local success = (sR > eR and (lr >= sR or lr <= eR)) or (lr >= sR and lr <= eR)
 		if not success and prev and dt and dt > 0 then
 			local step = ((lr - prev + 180) % 360) - 180
 			if math.abs(step) < 120 then
-				local win = (gr + C) % 360
+				local win = (gr + SC_CENTER) % 360
 				if SC_LEAD > 0 then
 					local ahead = lr + (step / dt) * SC_LEAD
-					success = math.abs(((ahead - win + 180) % 360) - 180) <= H
+					success = math.abs(((ahead - win + 180) % 360) - 180) <= SC_HALF
 				end
 				if not success then
 					local d = ((win - prev + 180) % 360) - 180
@@ -11530,7 +11219,7 @@ local function SC_Stop()
 	IN_Unbind()
 end
 
--- ===== bridge hub (toggle, mode, zona) =====
+-- ===== bridge hub (toggle, mode) =====
 local function setMode(m)
 	SC.Mode = (m == "Instant") and "Instant" or "Legit"
 	HV.FeatureState.GenSkillMode = SC.Mode
@@ -11557,17 +11246,6 @@ HV.Callbacks["Survivor / GenInstant"] = function(v)
 	else
 		pcall(HV.refreshToggleVisuals)
 	end
-end
--- mode Normal sudah dihapus: nilai lama dipetakan ke Legit
-HV.Callbacks["Survivor / GenNormal"] = function() setMode("Legit") end
-
-HV.Callbacks["Survivor / GenCenter"] = function(v)
-	HV.FeatureState.GenSkillCenter = HV.safeClamp(math.floor((tonumber(v) or 113) + 0.5), 0, 359)
-	pcall(HV.refreshToggleVisuals)
-end
-HV.Callbacks["Survivor / GenHalf"] = function(v)
-	HV.FeatureState.GenSkillHalf = HV.safeClamp(math.floor((tonumber(v) or 7) + 0.5), 1, 30)
-	pcall(HV.refreshToggleVisuals)
 end
 
 HV.SharedEnv.HanxGenSkillStop = function()
@@ -19903,6 +19581,243 @@ HanxFakePerks = (function()
 		VaultWindow = 1,
 	}
 
+	-- ===== FAKE EYES OF HEAVEN: highlight pallet & window dalam jarak tertentu =====
+	API.EoHRange = 200
+	API.EoHMaxObjects = 120
+	API.EoHPalletColor = Color3.fromRGB(224, 176, 255) -- Mauve (ungu)
+	API.EoHWindowColor = Color3.fromRGB(0, 166, 147)   -- Persian (hijau)
+	API.EoHObjects = {}
+	API.EoHLastScan = 0
+	API.EoHLastUpdate = 0
+	API.EoHPallets = nil
+	API.EoHWindows = nil
+
+	local function eohEntryRemove(obj)
+		local e = API.EoHObjects[obj]
+		if not e then return end
+		API.EoHObjects[obj] = nil
+		if e.hl then pcall(function() e.hl:Destroy() end) end
+		if e.box then pcall(function() e.box:Destroy() end) end
+		if e.bottomPart and e.bottomPart.Parent and e.origTrans ~= nil then
+			pcall(function()
+				if e.bottomPart:GetAttribute("HanxEoHOrigTrans") == e.origTrans then
+					e.bottomPart.Transparency = e.origTrans
+					e.bottomPart:SetAttribute("HanxEoHOrigTrans", nil)
+				end
+			end)
+		end
+	end
+
+	function API.EoHClear()
+		for obj in pairs(API.EoHObjects) do
+			eohEntryRemove(obj)
+		end
+		API.EoHObjects = {}
+		API.EoHPallets = nil
+		API.EoHWindows = nil
+		API.EoHLastScan = 0
+	end
+
+	-- Nama window harus persis (bukan "mengandung Window") supaya rumah/bangunan
+	-- tidak ikut ter-highlight.
+	local function eohIsWindowName(n)
+		if type(n) ~= "string" then return false end
+		if n == "Window" or n == "VaultPoint" or n == "VaultTrigger" then return true end
+		if string.match(n, "^Window[%d_%-]*$") or string.match(n, "^VaultPoint[%d_%-]*$") then return true end
+		return false
+	end
+
+	local function eohAddWindowObj(d, windows)
+		if not d or not d.Parent then return end
+		local obj = nil
+		if d:IsA("BasePart") then
+			-- VaultTrigger ada di dalam model "Window": highlight model-nya
+			-- supaya seluruh kusen/jendela kelihatan, bukan cuma pemicunya.
+			local p = d.Parent
+			if p and p:IsA("Model") then
+				obj = p
+			else
+				obj = d
+			end
+		elseif d:IsA("Model") then
+			obj = d
+		else
+			local p = d.Parent
+			if p and p:IsA("BasePart") then obj = p end
+		end
+		if not obj then return end
+		-- abaikan objek raksasa (mis. rumah / bangunan)
+		local ok, size = pcall(function()
+			if obj:IsA("BasePart") then return obj.Size end
+			return obj:GetExtentsSize()
+		end)
+		if ok and size then
+			local mx = math.max(size.X, size.Y, size.Z)
+			if mx > 20 then return end
+		end
+		windows[obj] = true
+	end
+
+	local function eohScanWindows(root, windows)
+		if not root then return end
+		for _, d in ipairs(root:GetDescendants()) do
+			if eohIsWindowName(d.Name) then
+				eohAddWindowObj(d, windows)
+			end
+		end
+	end
+
+	local function eohScan()
+		local pallets, windows = {}, {}
+		-- Tag "VaultPoint" adalah penanda window/vault resmi dari game.
+		pcall(function()
+			for _, t in ipairs(CollectionService:GetTagged("VaultPoint")) do
+				eohAddWindowObj(t, windows)
+			end
+		end)
+		local map = workspace:FindFirstChild("Map") or workspace
+		if map then
+			pcall(function()
+				for _, d in ipairs(map:GetDescendants()) do
+					local n = d.Name
+					if n == "PalletPoint" or n == "PalletPointSlide" or n == "Pallet" or n == "Palletwrong" then
+						local model = (HV.palletModelFor and HV.palletModelFor(d)) or d
+						if model then pallets[model] = true end
+					elseif eohIsWindowName(n) then
+						eohAddWindowObj(d, windows)
+					end
+				end
+				if next(windows) == nil then
+					eohScanWindows(workspace, windows)
+				end
+			end)
+		end
+		API.EoHPallets = pallets
+		API.EoHWindows = windows
+	end
+
+	function API.UpdateEyesOfHeaven()
+		if not API.On or not API.On.EyesOfHeaven then return end
+		local char = LocalPlayer.Character
+		local root = char and char:FindFirstChild("HumanoidRootPart")
+		if not root then
+			API.EoHClear()
+			return
+		end
+		local now = tick()
+		if (not API.EoHPallets) or (not API.EoHWindows) or (now - (API.EoHLastScan or 0) >= 4) then
+			API.EoHLastScan = now
+			eohScan()
+		end
+
+		local range = API.EoHRange or 200
+		local cand = {}
+		local function collect(set, kind, color)
+			if not set then return end
+			for obj in pairs(set) do
+				if not obj or not obj.Parent then
+					set[obj] = nil
+				else
+					local pos = HV.getObjectPosition and HV.getObjectPosition(obj) or nil
+					if pos then
+						local dist = (pos - root.Position).Magnitude
+						if dist <= range then
+							cand[#cand + 1] = { obj = obj, dist = dist, kind = kind, color = color }
+						end
+					end
+				end
+			end
+		end
+		collect(API.EoHPallets, "pallet", API.EoHPalletColor)
+		collect(API.EoHWindows, "window", API.EoHWindowColor)
+		table.sort(cand, function(a, b) return a.dist < b.dist end)
+
+		local want = {}
+		for i = 1, math.min(#cand, API.EoHMaxObjects or 24) do
+			want[cand[i].obj] = cand[i]
+		end
+
+		for obj in pairs(API.EoHObjects) do
+			if not want[obj] then
+				eohEntryRemove(obj)
+			end
+		end
+
+		for obj, c in pairs(want) do
+			if obj.Parent then
+				local e = API.EoHObjects[obj]
+				if not e or not e.hl or not e.hl.Parent then
+					local hl = Instance.new("Highlight")
+					hl.Name = "__HanxEyesOfHeaven__"
+					hl.Adornee = obj
+					hl.FillColor = c.color
+					hl.OutlineColor = c.color
+					hl.FillTransparency = 0.72
+					hl.OutlineTransparency = 0.05
+					hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+					hl.Parent = obj
+					e = { hl = hl, kind = c.kind }
+					API.EoHObjects[obj] = e
+				else
+					e.hl.FillColor = c.color
+					e.hl.OutlineColor = c.color
+					e.hl.Enabled = true
+				end
+				if c.kind == "window" then
+					-- Logic sama dengan ESP Vault: kotak BoxHandleAdornment di part
+					-- jendela + Highlight di model. Kotak tetap kelihatan walau
+					-- part-nya transparan.
+					if not e.box or not e.box.Parent then
+						local bottom = e.bottomPart
+						if not (bottom and bottom.Parent) then
+							bottom = nil
+							if obj:IsA("BasePart") then
+								bottom = obj
+							elseif obj:IsA("Model") then
+								local b = obj:FindFirstChild("Bottom")
+								if b and b:IsA("BasePart") then bottom = b end
+								if not bottom then
+									local bestSize = 0
+									for _, p in ipairs(obj:GetDescendants()) do
+										if p:IsA("BasePart") and p.Name ~= "VaultTrigger" and p.Name ~= "inviswall" and p.Size.Magnitude > bestSize then
+											bestSize = p.Size.Magnitude
+											bottom = p
+										end
+									end
+								end
+								if not bottom then
+									local bestSize = 0
+									for _, p in ipairs(obj:GetDescendants()) do
+										if p:IsA("BasePart") and p.Size.Magnitude > bestSize then
+											bestSize = p.Size.Magnitude
+											bottom = p
+										end
+									end
+								end
+							end
+						end
+						if bottom then
+							e.bottomPart = bottom
+							-- Jangan ubah Transparency part; cukup kotak tipis + Highlight.
+							local box = Instance.new("BoxHandleAdornment")
+							box.Name = "HanxEoHWindowBox"
+							box.Adornee = bottom
+							box.Size = bottom.Size
+							box.Color3 = c.color
+							box.Transparency = 0.82
+							box.AlwaysOnTop = true
+							box.ZIndex = 5
+							box.Parent = bottom
+							e.box = box
+						end
+					else
+						e.box.Color3 = c.color
+					end
+				end
+			end
+		end
+	end
+
 	local function getUserGui()
 		return LocalPlayer:FindFirstChild("PlayerGui")
 	end
@@ -20062,6 +19977,9 @@ HanxFakePerks = (function()
 			if name == "PerfectLanding" then
 				API.PLAnnounced = false
 			end
+			if name == "EyesOfHeaven" then
+				API.EoHClear()
+			end
 			applySpeed()
 			return
 		end
@@ -20129,6 +20047,10 @@ HanxFakePerks = (function()
 					lastHealth = newHP
 				end))
 			end)
+		elseif name == "EyesOfHeaven" then
+			API.EoHLastScan = 0
+			API.EoHLastUpdate = 0
+			pcall(API.UpdateEyesOfHeaven)
 		end
 	end
 
@@ -20143,6 +20065,7 @@ HanxFakePerks = (function()
 			API.On = {}
 			for name in pairs(API.Conns) do disconnect(name) end
 			API.Buffs = {}
+			API.EoHClear()
 			applySpeed()
 		end
 	end
@@ -20163,6 +20086,13 @@ HanxFakePerks = (function()
 			acc = acc + dt
 			if acc < 0.1 then return end
 			acc = 0
+			if API.On and API.On.EyesOfHeaven then
+				local nowEoH = tick()
+				if nowEoH - (API.EoHLastUpdate or 0) >= 0.25 then
+					API.EoHLastUpdate = nowEoH
+					pcall(API.UpdateEyesOfHeaven)
+				end
+			end
 			if next(API.Buffs) == nil then return end
 			local now = tick()
 			local ended = false
@@ -20191,6 +20121,33 @@ HanxFakePerks = (function()
 			end
 			applySpeed()
 		end)
+	end
+
+	-- [DEBUG EYES OF HEAVEN] Jalankan getgenv().HanxDebugEyesOfHeaven() di executor
+	getgenv().HanxDebugEyesOfHeaven = function()
+		pcall(eohScan)
+		local wn, pn = 0, 0
+		local samples = {}
+		for obj in pairs(API.EoHWindows or {}) do
+			wn = wn + 1
+			if #samples < 15 then
+				local ok, nm = pcall(function()
+					local sz = obj:IsA("BasePart") and obj.Size or (obj:IsA("Model") and obj:GetExtentsSize() or Vector3.zero)
+					return obj.Name .. " [" .. obj.ClassName .. "] <- " .. tostring(obj.Parent and obj.Parent.Name) .. " size=" .. tostring(math.floor(math.max(sz.X, sz.Y, sz.Z)))
+				end)
+				table.insert(samples, ok and nm or "?")
+			end
+		end
+		for _ in pairs(API.EoHPallets or {}) do pn = pn + 1 end
+		print(string.format("[HANX EoH] toggle=%s windows=%d pallets=%d highlighted=%d", tostring(API.On and API.On.EyesOfHeaven == true), wn, pn, (function() local c = 0 for _ in pairs(API.EoHObjects or {}) do c = c + 1 end return c end)()))
+		for _, s in ipairs(samples) do print("[HANX EoH] " .. s) end
+		local tagged = CollectionService:GetTagged("VaultPoint")
+		print("[HANX EoH] tagged VaultPoint=" .. #tagged)
+		for i = 1, math.min(#tagged, 10) do
+			local t = tagged[i]
+			print("[HANX EoH] tag: " .. tostring(t and t.Name) .. " [" .. tostring(t and t.ClassName) .. "] <- " .. tostring(t and t.Parent and t.Parent.Name))
+		end
+		return { windows = wn, pallets = pn }
 	end
 
 	HV.SharedEnv.HanxFakePerks = API
@@ -24048,6 +24005,7 @@ function HV.buildSurvivor()
 		HanxFakePerks.SetPerk("QuickRecovery", HV.FeatureState.FakePerkQuickRecovery == true)
 		HanxFakePerks.SetPerk("PerfectLanding", HV.FeatureState.FakePerkPerfectLanding == true)
 		HanxFakePerks.SetPerk("AdrenalineRush", HV.FeatureState.FakePerkAdrenalineRush == true)
+		HanxFakePerks.SetPerk("EyesOfHeaven", HV.FeatureState.FakePerkEyesOfHeaven == true)
 		if not HV.FeatureState.FakePerksEnable then HanxFakePerks.Set(false) end
 	end
 	local function fpSubToggle(field, perk, v)
@@ -24064,6 +24022,7 @@ function HV.buildSurvivor()
 			HV.FeatureState.FakePerkQuickRecovery = false
 			HV.FeatureState.FakePerkPerfectLanding = false
 			HV.FeatureState.FakePerkAdrenalineRush = false
+			HV.FeatureState.FakePerkEyesOfHeaven = false
 		end
 		fpSyncPerks()
 	end
@@ -24079,6 +24038,9 @@ function HV.buildSurvivor()
 	end
 	HV.Callbacks["Survivor / FP_AdrenalineRush"] = function(v)
 		fpSubToggle("FakePerkAdrenalineRush", "AdrenalineRush", v)
+	end
+	HV.Callbacks["Survivor / FP_EyesOfHeaven"] = function(v)
+		fpSubToggle("FakePerkEyesOfHeaven", "EyesOfHeaven", v)
 	end
 
 	-- [HANX PATCH] status debug: baca getgenv().HanxHubV4_TofStatus kapan saja
@@ -26142,6 +26104,7 @@ function HV.buildSurvivor()
 				HV.FeatureState.FakePerkQuickRecovery = false
 				HV.FeatureState.FakePerkPerfectLanding = false
 				HV.FeatureState.FakePerkAdrenalineRush = false
+				HV.FeatureState.FakePerkEyesOfHeaven = false
 			end
 			if HanxFakePerks then
 				if HV.FeatureState.FakePerksEnable then
@@ -26149,6 +26112,7 @@ function HV.buildSurvivor()
 					HanxFakePerks.SetPerk("QuickRecovery", HV.FeatureState.FakePerkQuickRecovery == true)
 					HanxFakePerks.SetPerk("PerfectLanding", HV.FeatureState.FakePerkPerfectLanding == true)
 					HanxFakePerks.SetPerk("AdrenalineRush", HV.FeatureState.FakePerkAdrenalineRush == true)
+					HanxFakePerks.SetPerk("EyesOfHeaven", HV.FeatureState.FakePerkEyesOfHeaven == true)
 				else
 					HanxFakePerks.Set(false)
 				end
@@ -26159,6 +26123,7 @@ function HV.buildSurvivor()
 			{ Type = "toggle", Label = "Quick Recovery", Default = false, Key = "Survivor / FP_QuickRecovery", GetState = function() return HV.FeatureState.FakePerkQuickRecovery == true end },
 			{ Type = "toggle", Label = "Perfect Landing", Default = false, Key = "Survivor / FP_PerfectLanding", GetState = function() return HV.FeatureState.FakePerkPerfectLanding == true end },
 			{ Type = "toggle", Label = "Adrenaline Rush", Default = false, Key = "Survivor / FP_AdrenalineRush", GetState = function() return HV.FeatureState.FakePerkAdrenalineRush == true end },
+			{ Type = "toggle", Label = "Eyes of Heaven", Default = false, Key = "Survivor / FP_EyesOfHeaven", GetState = function() return HV.FeatureState.FakePerkEyesOfHeaven == true end },
 		},
 	})
 
