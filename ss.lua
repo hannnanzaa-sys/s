@@ -28,11 +28,11 @@ HV.HANX_ASSETS = {
 }
 
 HV.HANX_ENDPOINTS = {
-	auto_activate = "https://hannxhub.vercel.app/api/auto-activate",
-	verify_key    = "https://hannxhub.vercel.app/api/verify-key",
+	auto_activate = "https://www.hanxhub.my.id/api/auto-activate",
+	verify_key    = "https://www.hanxhub.my.id/api/verify-key",
 	youtube       = "https://www.youtube.com/@HANNXHUB",
 	discord       = "https://discord.gg/VV3Pfnbc5D",
-	website       = "https://hannxhub.vercel.app",
+	website       = "https://www.hanxhub.my.id",
 }
 
 HV.GUARD_TOKEN = tostring(os.clock()) .. "_" .. tostring(math.random(100000, 999999))
