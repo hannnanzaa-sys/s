@@ -28,11 +28,11 @@ HV.HANX_ASSETS = {
 }
 
 HV.HANX_ENDPOINTS = {
-	auto_activate = "https://www.hanxhub.my.id/api/auto-activate",
-	verify_key    = "https://www.hanxhub.my.id/api/verify-key",
+	auto_activate = "https://hannxhub.vercel.app/api/auto-activate",
+	verify_key    = "https://hannxhub.vercel.app/api/verify-key",
 	youtube       = "https://www.youtube.com/@HANNXHUB",
 	discord       = "https://discord.gg/VV3Pfnbc5D",
-	website       = "https://www.hanxhub.my.id",
+	website       = "https://hannxhub.vercel.app",
 }
 
 HV.GUARD_TOKEN = tostring(os.clock()) .. "_" .. tostring(math.random(100000, 999999))
@@ -720,11 +720,10 @@ HV.FeatureState = {
 	TofFreeEnable      = false,
 	AutoParryChase     = false,
 	AutoParryAnyDir    = false,
-	TrapSkill          = false,
-	TrapSkillMode      = "Legit",
 	GenSkill           = false,
 	GenSkillMode       = "Legit",
-	GenSoundMode       = "DBD",
+	TrapSkill          = false,
+	TrapSkillMode      = "Legit",
 	AutoPallet         = false,
 	AutoPalletDistance = 9,
 	VaultEnabled       = false,
@@ -905,6 +904,7 @@ HV.ICON_GLYPHS = {
 	user = "👤", heart = "♥", star = "★", info = "ℹ", check = "✓", chevron = "›",
 	["chevron-down"] = "▾", ["chevron-up"] = "▴", ["chevron-left"] = "◂", ["chevron-right"] = "▸",
 	["mouse-pointer"] = "➤", music = "♪", play = "▶", pause = "⏸",
+	ban = "⊘", ["circle-check"] = "✓", ["circle-x"] = "✕", ["loader-circle"] = "◌",
 	["skip-back"] = "⏮", ["skip-forward"] = "⏭", shuffle = "⇄", ["repeat"] = "↻",
 	["repeat-1"] = "↻¹", trash = "🗑", ["refresh-cw"] = "↻", ["volume-2"] = "🔊",
 }
@@ -1333,11 +1333,10 @@ do
 			CamDBDV2FOV = HV.safeClamp(tonumber(HV.FeatureState.CamDBDV2FOV) or 70, 50, 100),
 			CamZoomOut = HV.FeatureState.CamZoomOut == true,
 			CamZoomOutDistance = HV.safeClamp(tonumber(HV.FeatureState.CamZoomOutDistance) or 80, 10, 500),
-			TrapSkill = HV.FeatureState.TrapSkill == true,
-			TrapSkillMode = (HV.FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
 			GenSkill = HV.FeatureState.GenSkill == true,
 			GenSkillMode = (HV.FeatureState.GenSkillMode == "Instant") and "Instant" or "Legit",
-			GenSoundMode = (HV.FeatureState.GenSoundMode == "Normal") and "Normal" or "DBD",
+			TrapSkill = HV.FeatureState.TrapSkill == true,
+			TrapSkillMode = (HV.FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
 			AutoPallet = HV.FeatureState.AutoPallet == true,
 			AutoPalletDistance = HV.safeClamp(tonumber(HV.FeatureState.AutoPalletDistance) or 9, 2, 60),
 			InvisVipEnable = HV.FeatureState.InvisVipEnable == true,
@@ -1617,12 +1616,10 @@ do
 		HV.FeatureState.CamZoomOutDistance = HV.safeClamp(tonumber(data.CamZoomOutDistance) or 80, 10, 500)
 		if HV.FeatureState.CamZoomOut then HV.FeatureState.CamDBD = false; HV.FeatureState.CamDBDV2 = false end
 		if HV.FeatureState.CamDBDV2 then HV.FeatureState.CamDBD = false end
-		HV.FeatureState.TrapSkill = (data.TrapSkill == true)
-		HV.FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
-		-- mode lama (Normal/Perfect) otomatis jadi Legit; engine sekarang : Legit | Instant
 		HV.FeatureState.GenSkillMode = (string.upper(tostring(data.GenSkillMode or "")) == "INSTANT") and "Instant" or "Legit"
 		HV.FeatureState.GenSkill = (data.GenSkill == true)
-		HV.FeatureState.GenSoundMode = (string.upper(tostring(data.GenSoundMode or "")) == "NORMAL") and "Normal" or "DBD"
+		HV.FeatureState.TrapSkill = (data.TrapSkill == true)
+		HV.FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
 		HV.FeatureState.AutoPallet = (data.AutoPallet == true)
 		HV.FeatureState.AutoPalletDistance = HV.safeClamp(tonumber(data.AutoPalletDistance) or 9, 2, 60)
 		HV.FeatureState.InvisVipEnable = vip and (data.InvisVipEnable == true) or false
@@ -1745,15 +1742,14 @@ do
 		invokeCallback("Misc / CamDBDV2", HV.FeatureState.CamDBDV2)
 		invokeCallback("Misc / CamZoomOutDistance", HV.FeatureState.CamZoomOutDistance)
 		invokeCallback("Misc / CamZoomOut", HV.FeatureState.CamZoomOut)
+		invokeCallback("Survivor / AutoPalletDistance", HV.FeatureState.AutoPalletDistance)
+		invokeCallback("Survivor / AutoPallet", HV.FeatureState.AutoPallet)
 		if HV.FeatureState.GenSkillMode == "Instant" then
 			invokeCallback("Survivor / GenInstant", true)
 		else
 			invokeCallback("Survivor / GenLegit", true)
 		end
 		invokeCallback("Survivor / GenSkill", HV.FeatureState.GenSkill)
-		invokeCallback("Survivor / GenSoundMode", HV.FeatureState.GenSoundMode)
-		invokeCallback("Survivor / AutoPalletDistance", HV.FeatureState.AutoPalletDistance)
-		invokeCallback("Survivor / AutoPallet", HV.FeatureState.AutoPallet)
 		if HV.FeatureState.TrapSkillMode == "Instant" then
 			invokeCallback("Survivor / TrapInstant", true)
 		else
@@ -3034,6 +3030,7 @@ HV.ID_DICT = {
 	["Laser Only When Aim"] = "Laser Hanya Saat Bidik", ["Laser Length"] = "Panjang Laser",
 	["Laser Thickness"] = "Ketebalan Laser", ["Target Box ESP"] = "Kotak Target ESP",
 	["HIT! Floating Tag"] = "Tag Melayang HIT!",
+	["Indikator Stun / Meleset"] = "Indikator Stun / Meleset",
 	["Reach Extend"] = "Tambah Jangkauan", ["Ping Compensation"] = "Kompensasi Ping",
 	["Show VIP Dual Ring"] = "Tampilkan Dual Ring VIP",
 	["Killer Warning Icon"] = "Ikon Peringatan Killer",
@@ -3064,7 +3061,6 @@ HV.ID_DICT = {
 	["Strict anti fake hit • close range • no miss dagger"] = "Anti fake hit ketat • jarak dekat • no miss dagger",
 	["Server settings, FPS booster & anti AFK"] = "Setting server, FPS booster & anti AFK",
 	["SKILL CHECK TRAPS"] = "SKILL CHECK TRAPS", ["Auto Skill Check Trap"] = "Auto Skill Check Trap",
-	["SKILL CHECK GENERATOR"] = "SKILL CHECK GENERATOR", ["Auto SkillCheck Generator"] = "Auto SkillCheck Generator",
 	["Mode Normal"] = "Mode Normal",
 	["Mode Legit"] = "Mode Legit", ["Check Speed"] = "Kecepatan Check",
 	["AUTO PALLET"] = "AUTO PALLET", ["Auto Pallet"] = "Auto Pallet", ["Killer Distance"] = "Jarak Killer",
@@ -3195,8 +3191,7 @@ HV.ID_DICT = {
 	["Asset ID music player & playlist"] = "Asset ID pemutar musik & daftar lagu",
 	["Saves all features, sliders, colors & modes"] = "Menyimpan semua fitur, slider, warna & mode",
 	["Drop instantly when killer enters pallet area • FREE"] = "Drop instan saat killer masuk area pallet • FREE",
-	["Skillcheck Sound"] = "Suara Skillcheck", ["Ori or DBD • FREE"] = "Ori atau DBD • FREE",
-	["SKILL CHECK SOUND"] = "SUARA SKILL CHECK",
+	["SKILL CHECK GENERATOR"] = "SKILL CHECK GENERATOR", ["Auto SkillCheck Generator"] = "Auto SkillCheck Generator",
 	["Mode Normal"] = "Mode Normal", ["Mode Legit"] = "Mode Legit", ["Mode Instant"] = "Mode Instant",
 }
 
@@ -4526,10 +4521,11 @@ function HV.addFeatureRow(parentSection, opts)
 			local initVal = (ctrl.GetState and ctrl.GetState()) or ctrl.Default or minV
 			local curV = HV.safeClamp(tonumber(initVal) or minV, minV, maxV)
 
+			local hasNote = ctrl.Note ~= nil
 			local sRow = HV.make("Frame", {
 				BackgroundColor3 = HV.Theme.Section,
 				BackgroundTransparency = 0.12,
-				Size = UDim2.new(1, 0, 0, 44),
+				Size = UDim2.new(1, 0, 0, hasNote and 66 or 44),
 				LayoutOrder = idx,
 			}, drawer)
 			corner(sRow, 10)
@@ -4572,6 +4568,21 @@ function HV.addFeatureRow(parentSection, opts)
 				Size = UDim2.new(1, 0, 0, 8),
 			}, sRow)
 			corner(bar, 99)
+
+			if hasNote then
+				HV.make("TextLabel", {
+					BackgroundTransparency = 1,
+					Position = UDim2.fromOffset(0, 34),
+					Size = UDim2.new(1, 0, 0, 18),
+					Text = HV.safeToString(ctrl.Note, ""),
+					TextColor3 = Color3.fromRGB(162, 156, 204),
+					TextSize = HV.fsz(8.5),
+					Font = Enum.Font.Gotham,
+					TextXAlignment = Enum.TextXAlignment.Left,
+					TextYAlignment = Enum.TextYAlignment.Top,
+					TextWrapped = true,
+				}, sRow)
+			end
 
 			local ratio = HV.safeClamp((curV - minV) / (maxV - minV), 0, 1)
 			local fill = HV.make("Frame", {
@@ -5000,6 +5011,12 @@ function HV.activateVipSession(cleanedKey, expClock, msg, totalDurationOverride)
 	-- Terapkan ulang semua fitur VIP dari snapshot terakhir supaya engine dan ring ikut aktif begitu VIP terbuka.
 	if type(HV.ConfigManager) == "table" and type(HV.ConfigManager.ApplyVipSnapshot) == "function" then
 		pcall(HV.ConfigManager.ApplyVipSnapshot, HV.SharedEnv.HanxHubV4_LastSnapshot)
+	end
+	-- [HANX PATCH] lapor "Total Script Runs" / "Runs Today" di homepage web ke hanx_script_run.
+	if HV.State.Key and HV.State.Key ~= "" then
+		task.spawn(function()
+			pcall(HV.supabaseRpc, "hanx_script_run", { p_script = "HANX HUB", p_key = HV.State.Key })
+		end)
 	end
 end
 
@@ -10626,384 +10643,8 @@ do
 	end
 end
 
---[[
-    GANTI SUARA SKILLCHECK DBD
-    Logic Auto Skill Check TIDAK diubah. Modul suara cuma:
-      - membiarkan bunyi skillcheck saat muncul sebagai bunyi asli,
-      - me-stop + mute bunyi great asli (pas tap kena),
-      - memutar suara DBD (rbxassetid://131858408278304) pas tap kena.
-    Blok suara berdiri sendiri (do ... end), tidak memakai variabel logic Auto Skill Check.
-    Suara Normal dan Suara DBD dipisah lewat toggle di kartu hub.
---]]
-
--- ===== MODUL SUARA: pengganti suara skillcheck ke DBD =====
-do
-    local Players      = game:GetService("Players")
-    local RunService   = game:GetService("RunService")
-    local SoundService = game:GetService("SoundService")
-    local LocalPlayer  = Players.LocalPlayer
-    local PG           = LocalPlayer:WaitForChild("PlayerGui")
-
-    local DBD_ID             = "rbxassetid://131858408278304"
-    local DBD_VOLUME         = 1
-    local BLOCK_IDS          = { "87743901561619" }
-    local RETRO_WINDOW       = 0.35 -- detik ke belakang: bunyi great yang mulai sebelum sinyal tap
-    local HIT_HOLD           = 0.3  -- detik setelah tap: bunyi great yang mulai sesudah sinyal tap
-    local GREAT_AFTER_APPEAR = 0.2  -- detik setelah prompt terlihat: bunyi ID blokir baru dianggap bunyi great
-    local GUI_NAMES          = { "SkillCheckPromptGui", "SkillCheckPromptGui-con" }
-
-    local function skillAutoOn() return HV.FeatureState.GenSkill == true end
-    local sndState      = HV.SharedEnv.HanxSkillSound or { Normal = (HV.FeatureState.GenSoundMode == "Normal"), Dbd = (HV.FeatureState.GenSoundMode ~= "Normal") }
-    HV.SharedEnv.HanxSkillSound = sndState
-    local function normalSoundOn() return sndState.Normal ~= false end
-    local function dbdSoundOn() return sndState.Dbd ~= false end
-    local function muteOriginalNeeded() return dbdSoundOn() or not normalSoundOn() end
-    local skillGui      = nil
-    local promptVisible = false
-    local promptSince   = 0
-    local lastDbdAt     = 0
-    local blocked       = {}
-    local originals     = setmetatable({}, { __mode = "k" })
-    local mutedInsts    = setmetatable({}, { __mode = "k" })
-    local registry      = setmetatable({}, { __mode = "k" })
-
-    for _, id in ipairs(BLOCK_IDS) do
-        local d = tostring(id):match("%d+")
-        if d then blocked[d] = true end
-    end
-
-    local dbdPlayer = Instance.new("Sound")
-    dbdPlayer.Name = "MiniHub_DBD_Skillcheck"
-    dbdPlayer.SoundId = DBD_ID
-    dbdPlayer.Volume = DBD_VOLUME
-    dbdPlayer.Parent = SoundService
-
-    local function digits(id)
-        if type(id) ~= "string" then return "" end
-        return id:match("%d+") or ""
-    end
-
-    local function idOf(inst)
-        local ok, res = pcall(function()
-            if inst.ClassName == "Sound" then return inst.SoundId end
-            if inst.ClassName == "AudioPlayer" then return inst.Asset end
-        end)
-        if ok and res ~= nil then return tostring(res) end
-        return ""
-    end
-
-    local function markOriginal(id)
-        local d = digits(id)
-        if d == "" or d == digits(DBD_ID) then return end
-        if blocked[d] == nil then
-            blocked[d] = true
-        end
-    end
-
-    local function isDbdId(inst)
-        return digits(idOf(inst)) == digits(DBD_ID)
-    end
-
-    local function isBlockedId(inst)
-        local d = digits(idOf(inst))
-        return d ~= "" and blocked[d] ~= nil and d ~= digits(DBD_ID)
-    end
-
-    local hitUntil = 0
-
-    -- Objek suara yang jelas milik skillcheck (di dalam GUI skillcheck atau namanya mengandung skill/qte/great/perfect)
-    local function isSkillObject(inst)
-        if skillGui then
-            local ok, res = pcall(inst.IsDescendantOf, inst, skillGui)
-            if ok and res then return true end
-        end
-        local n = string.lower(inst.Name or "")
-        return (n:find("skill") or n:find("qte") or n:find("great") or n:find("perfect")) ~= nil
-    end
-
-    -- Konteks skillcheck: HANYA saat tap kena (great) DAN hanya suara milik skillcheck.
-    local function isSkillContext(inst)
-        return hitUntil > os.clock() and isSkillObject(inst)
-    end
-
-    -- Jendela bunyi great pakai ID blokir: saat tap kena, ATAU saat prompt sudah terlihat
-    -- cukup lama (jarum sudah jalan). Bunyi sebelum prompt muncul tidak kena mute.
-    local function inGreatWindow(now)
-        if hitUntil > now then return true end
-        return promptVisible and (now - promptSince) >= GREAT_AFTER_APPEAR
-    end
-
-    local function isSkillSound(inst)
-        if isDbdId(inst) then return false end
-        if isSkillContext(inst) then
-            markOriginal(idOf(inst))
-            return true
-        end
-        return false
-    end
-
-    local function playDbd()
-        if not skillAutoOn() or not dbdSoundOn() then return end
-        local now = os.clock()
-        if (now - lastDbdAt) < 0.08 then return end
-        lastDbdAt = now
-        pcall(function()
-            dbdPlayer:Stop()
-            dbdPlayer.TimePosition = 0
-            dbdPlayer.Volume = DBD_VOLUME
-            dbdPlayer:Play()
-        end)
-    end
-
-    -- Matikan suara asli (stop + mute)
-    -- AUTO OFF: lepas semua mute dan kembalikan volume asli (off beneran off)
-    local function releaseMutes()
-        for inst in pairs(mutedInsts) do
-            local o = originals[inst]
-            if o and o.volume ~= nil then pcall(function() inst.Volume = o.volume end) end
-            mutedInsts[inst] = nil
-        end
-    end
-    HV.SharedEnv.HanxSkillReleaseMutes = releaseMutes
-    HV.SharedEnv.HanxSkillBeforePress = function() hitUntil = os.clock() + 0.25 end
-
-    local function handleSound(inst, source)
-        if not skillAutoOn() then return end
-        if not muteOriginalNeeded() then return end
-        if isDbdId(inst) then return end
-        local skill = isSkillSound(inst) or (isBlockedId(inst) and inGreatWindow(os.clock()))
-        if not skill and not mutedInsts[inst] then return end
-
-        local isNew = originals[inst] == nil
-        if isNew then
-            if inst.ClassName == "Sound" then
-                originals[inst] = { id = inst.SoundId, volume = inst.Volume }
-            else
-                local ok, vol = pcall(function() return inst.Volume end)
-                originals[inst] = { id = idOf(inst), volume = ok and vol or nil }
-            end
-        end
-        mutedInsts[inst] = true
-        pcall(function() inst:Stop() end)
-        pcall(function() inst.Volume = 0 end)
-    end
-
-    -- Penangkapan bunyi great (pas tap kena). Bunyi saat prompt muncul tidak disentuh.
-    local recentStarts = setmetatable({}, { __mode = "k" })
-    local lastPlaying  = setmetatable({}, { __mode = "k" })
-
-    local function noteStart(inst)
-        if inst ~= dbdPlayer then recentStarts[inst] = os.clock() end
-    end
-
-    local function isLooping(inst)
-        local ok, res = pcall(function()
-            if inst.ClassName == "Sound" then return inst.Looped end
-            return inst.Looping
-        end)
-        return ok and res == true
-    end
-
-    local function catchHitSounds(now)
-        for inst in pairs(recentStarts) do
-            local t = recentStarts[inst]
-            if inst ~= dbdPlayer and (now - t) <= RETRO_WINDOW then
-                recentStarts[inst] = nil
-                -- hanya suara milik skillcheck; suara lain dibiarkan
-                if isSkillObject(inst) and not isDbdId(inst) and not isLooping(inst) then
-                    handleSound(inst, "retro")
-                end
-            end
-        end
-    end
-
-    local lastHitAt = 0
-
-    -- Bunyi DBD hanya saat tap/hit skillcheck (hasil keluar), bukan saat prompt muncul.
-    local function onHitSignal(isSuccess, fromClient)
-        if not skillAutoOn() or not isSuccess then return end
-        if not muteOriginalNeeded() then return end
-        local now = os.clock()
-        local minGap = fromClient and 0.8 or 0.15
-        if (now - lastHitAt) < minGap then return end
-        lastHitAt = now
-        hitUntil = now + HIT_HOLD
-        catchHitSounds(now)
-        playDbd()
-    end
-
-    -- Deteksi prompt skillcheck game (dua nama GUI dipakai game)
-    task.spawn(function()
-        while true do
-            local gui = nil
-            for _, gn in ipairs(GUI_NAMES) do
-                gui = PG:FindFirstChild(gn) or PG:FindFirstChild(gn, true)
-                if gui then break end
-            end
-            if gui ~= skillGui then skillGui = gui end
-            task.wait(0.5)
-        end
-    end)
-
-    RunService.RenderStepped:Connect(function()
-        local check = nil
-        if skillGui then
-            check = skillGui:FindFirstChild("Check") or skillGui:FindFirstChild("Check", true)
-        end
-        local vis = false
-        if check and check:IsA("GuiObject") then
-            vis = check.Visible and skillGui.Enabled ~= false
-        end
-        if vis and not promptVisible then promptSince = os.clock() end
-        promptVisible = vis
-    end)
-
-    -- Registri Sound/AudioPlayer untuk polling (jalan walau hook tidak tersedia)
-    local function register(inst)
-        if inst:IsA("Sound") or inst:IsA("AudioPlayer") then registry[inst] = true end
-    end
-    for _, d in ipairs(game:GetDescendants()) do register(d) end
-    game.DescendantAdded:Connect(register)
-
-    RunService.Heartbeat:Connect(function()
-        if not skillAutoOn() or not muteOriginalNeeded() then return end
-        for inst in pairs(registry) do
-            if inst ~= dbdPlayer then
-                local playing = false
-                local ok = pcall(function()
-                    if inst.ClassName == "Sound" then
-                        playing = inst.Playing
-                    else
-                        playing = inst.IsPlaying
-                    end
-                end)
-                if ok and playing then
-                    if not lastPlaying[inst] then noteStart(inst) end
-                    lastPlaying[inst] = true
-                    if mutedInsts[inst] then
-                        pcall(function() inst:Stop() end)
-                        pcall(function() inst.Volume = 0 end)
-                    elseif isSkillSound(inst) or (isBlockedId(inst) and inGreatWindow(os.clock())) then
-                        handleSound(inst, "poll")
-                    end
-                else
-                    lastPlaying[inst] = false
-                end
-            end
-        end
-    end)
-
-    -- Fallback: SkillCheckResultEvent.OnClientEvent kalau hook FireServer tidak jalan
-    task.spawn(function()
-        local rs = game:FindFirstChild("ReplicatedStorage")
-        local remotes = rs and rs:FindFirstChild("Remotes")
-        local gen = remotes and remotes:FindFirstChild("Generator")
-        local resultEvent = gen and gen:FindFirstChild("SkillCheckResultEvent")
-        if not resultEvent then return end
-        resultEvent.OnClientEvent:Connect(function(okArg)
-            if skillAutoOn() then
-                if not (type(okArg) == "boolean" and okArg == false) then
-                    onHitSignal(true, true)
-                end
-            end
-        end)
-    end)
-
-    -- Hook: FireServer skillcheck (hanya membaca, tidak mengubah argumen) + Play/SoundId/Plying
-    local skipSoundHooks = type(getgenv) == "function" and getgenv().HanxSkipSoundHooks == true -- diagnostik: set sebelum execute hub
-    if not skipSoundHooks and type(hookmetamethod) == "function" and type(newcclosure) == "function" and type(getnamecallmethod) == "function" then
-        pcall(function()
-            local oldNamecall
-            oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
-                local method = getnamecallmethod()
-                if not (type(checkcaller) == "function" and checkcaller()) and typeof(self) == "Instance" then
-                    local firstArg = ...
-                    pcall(function()
-                        if method == "Play" then
-                            local cls = self.ClassName
-                            if (cls == "Sound" or cls == "AudioPlayer") and skillAutoOn() and muteOriginalNeeded() then
-                                noteStart(self)
-                                handleSound(self, "play")
-                            end
-                        elseif method == "FireServer" then
-                            local rName = self.Name
-                            if rName == "SkillCheckResultEvent" or rName == "Skillcheckvalidated"
-                                or rName == "KingScourgeHit" or rName == "SkillCheckFailEvent" then
-                                local okArg = firstArg
-                                if type(okArg) ~= "boolean" then okArg = true end
-                                if rName == "SkillCheckFailEvent" then
-									okArg = (HV.FeatureState.GenSkill == true and HV.FeatureState.GenSkillMode == "Instant") and true or false
-                                end
-                                onHitSignal(okArg, false)
-                            end
-                        end
-                
-                    end)
-                end
-                return oldNamecall(self, ...)
-            end))
-        end)
-
-        pcall(function()
-            local oldNewIndex
-            oldNewIndex = hookmetamethod(game, "__newindex", newcclosure(function(self, key, value)
-                pcall(function()
-                    if not (type(checkcaller) == "function" and checkcaller()) and skillAutoOn() and muteOriginalNeeded() and typeof(self) == "Instance" then
-                        local cls = self.ClassName
-                        if cls == "Sound" then
-                            if key == "SoundId" then
-                                local d = digits(value)
-                                if d ~= "" and d ~= digits(DBD_ID) then
-                                    if (blocked[d] ~= nil and inGreatWindow(os.clock())) or isSkillContext(self) then
-                                        markOriginal(value)
-                                        if originals[self] == nil then
-                                            originals[self] = { id = tostring(value), volume = self.Volume }
-                                        end
-                                        mutedInsts[self] = true
-                                        pcall(function() oldNewIndex(self, "Volume", 0) end)
-                                    end
-                                end
-                            elseif key == "Playing" and value == true then
-                                noteStart(self)
-                                handleSound(self, "play")
-                            end
-                        elseif cls == "AudioPlayer" then
-                            if key == "Playing" and value == true then
-                                noteStart(self)
-                                handleSound(self, "play")
-                            elseif key == "Asset" or key == "AssetId" then
-                                local d = digits(value)
-                                if d ~= "" and d ~= digits(DBD_ID) then
-                                    if (blocked[d] ~= nil and inGreatWindow(os.clock())) or isSkillContext(self) then
-                                        markOriginal(value)
-                                        if originals[self] == nil then
-                                            local ok, vol = pcall(function() return self.Volume end)
-                                            originals[self] = { id = tostring(value), volume = ok and vol or nil }
-                                        end
-                                        mutedInsts[self] = true
-                                        pcall(function() oldNewIndex(self, "Volume", 0) end)
-                                    end
-                                end
-                            end
-                        end
-                    end
-                end)
-                return oldNewIndex(self, key, value)
-            end))
-        end)
-    end
-end
 
 
-HV.Callbacks["Survivor / GenSoundMode"] = function(v)
-	local mode = (v == "Normal") and "Normal" or "DBD"
-	HV.FeatureState.GenSoundMode = mode
-	local s = HV.SharedEnv.HanxSkillSound
-	if s then
-		s.Normal = (mode == "Normal")
-		s.Dbd = (mode == "DBD")
-	end
-end
 
 
 
@@ -11011,293 +10652,282 @@ end
 -- Mode: Legit (tekan saat jarum di zona) / Instant (jarum disapu ke target lalu ditekan)
 -- Toggle & mode dari kartu hub (HV.FeatureState.GenSkill / GenSkillMode = "Legit" | "Instant").
 do
-if HV.SharedEnv.HanxGenSkillStop then pcall(HV.SharedEnv.HanxGenSkillStop) end
+	if HV.SharedEnv.HanxGenSkillStop then pcall(HV.SharedEnv.HanxGenSkillStop) end
 
-local Players = game:GetService("Players")
-local LocalPlayer = Players.LocalPlayer
-local conns = {}
-local alive = true
-local function setConn(name, conn)
-	if conns[name] then pcall(function() conns[name]:Disconnect() end) end
-	conns[name] = conn
-end
-
-local GuiService = game:GetService("GuiService")
-local VIM = game:GetService("VirtualInputManager")
-local UIS = game:GetService("UserInputService")
-local RS = game:GetService("RunService")
-local SC = { Enabled = false, Mode = "Legit", Busy = false, Connection = nil, PrevRot = nil }
-HV.SharedEnv.HanxSkillCheck = SC
-local SC_TouchID = 8822
-local SC_CENTER = 113.00
-local SC_HALF = 7
-local SC_LEAD = 0
-
-local function SC_PressSpace()
-	pcall(function()
-		VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
-		task.wait()
-		VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
-	end)
-end
-local function SC_GetActionTarget()
-	local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	if not pGui then return nil end
-	for _, guiName in ipairs({ "Survivor-mob", "Survivor" }) do
-		local gui = pGui:FindFirstChild(guiName)
-		local ctl = gui and gui:FindFirstChild("Controls")
-		local action = ctl and ctl:FindFirstChild("action")
-		if action then return action:FindFirstChild("check") or action end
+	local LocalPlayer = game:GetService("Players").LocalPlayer
+	local conns = {}
+	local function setConn(name, conn)
+		if conns[name] then pcall(function() conns[name]:Disconnect() end) end
+		conns[name] = conn
 	end
-	return nil
-end
-local function SC_TriggerMobileButton()
-	local b = SC_GetActionTarget()
-	if b and b:IsA("GuiObject") then
-		local p, sz = b.AbsolutePosition, b.AbsoluteSize
-		local i = GuiService:GetGuiInset()
-		local cx, cy = p.X + (sz.X / 2) + i.X, p.Y + (sz.Y / 2) + i.Y
-		pcall(function()
-			VIM:SendTouchEvent(SC_TouchID, 0, cx, cy)
-			task.wait(0.01)
-			VIM:SendTouchEvent(SC_TouchID, 2, cx, cy)
-		end)
-	end
-end
-local function SC_Click()
-	if UIS.TouchEnabled then SC_TriggerMobileButton() else SC_PressSpace() end
-end
 
--- ===== ENGINE INSTANT =====
--- Jarum disapu cepat ke target Perfect, lalu handler tombol skill check game dipanggil.
--- Jeda menyesuaikan ping + balasan server (ditolak = jeda naik, 3x lolos = jeda turun).
-local IN = { srv = 800, srvMin = 740, srvMax = 1100, streak = 0, pings = {}, pingAt = 0, busy = false, bound = {} }
-local RunSvc = game:GetService("RunService")
+	    local GuiService = game:GetService("GuiService")
+	    local VIM = game:GetService("VirtualInputManager")
+	    local UIS = game:GetService("UserInputService")
+	    local RS = game:GetService("RunService")
+	    local genv = HV.SharedEnv
+	    local SC = { Enabled = false, Mode = "Legit", Busy = false, Connection = nil, PrevRot = nil }
+	    genv.HanxSkillCheck = SC
+	    local SC_TouchID = 8822
+	    local SC_CENTER = 113.00
+	    local SC_HALF = 7
+	    local SC_LEAD = 0
 
-local function IN_Active()
-	return SC.Enabled and SC.Mode == "Instant"
-end
-local function IN_SamplePing()
-	local now = os.clock()
-	if now - IN.pingAt < 0.4 then return end
-	IN.pingAt = now
-	local ok, v = pcall(function() return LocalPlayer:GetNetworkPing() end)
-	if ok and type(v) == "number" then IN.pings[#IN.pings + 1] = { now, v * 1000 } end
-end
-local function IN_PingLow()
-	local now, lo = os.clock(), nil
-	for i = #IN.pings, 1, -1 do
-		local e = IN.pings[i]
-		if now - e[1] > 10 then table.remove(IN.pings, i)
-		elseif not lo or e[2] < lo then lo = e[2] end
-	end
-	if lo then return lo end
-	local ok, v = pcall(function() return LocalPlayer:GetNetworkPing() end)
-	return (ok and type(v) == "number") and v * 1000 or 0
-end
-local function IN_Press(action)
-	if getconnections then
-		local fired = false
-		for _, c in ipairs(getconnections(action.MouseButton1Down)) do
-			local f = c.Function
-			local ok, src = pcall(function() return getfenv(f).script end)
-			if f and ok and src and src.Name:lower():find("skillcheck", 1, true) then
-				pcall(f); fired = true
-			end
-		end
-		if fired then return end
-	end
-	if firesignal then firesignal(action.MouseButton1Down) end
-end
-local function IN_TrapVisible(check)
-	local a, b = check:FindFirstChild("TrapPerfect"), check:FindFirstChild("TrapGoal")
-	return (a and a.Visible) or (b and b.Visible) or false
-end
-local function IN_Arm()
-	if IN.busy or not IN_Active() or not IN.check then return end
-	IN.busy = true
-	local C, L, G, A = IN.check, IN.line, IN.goal, IN.action
-	task.spawn(function()
-		task.wait()
-		-- skill check bear trap ditangani card TRAP
-		if IN_TrapVisible(C) then IN.busy = false return end
-		local handled = G.Rotation
-		if C.Visible and IN_Active() then
-			local target = handled + 109 + math.random(-4, 4)
-			local sinceEv = (IN.evT and os.clock() - IN.evT < 3) and (os.clock() - IN.evT) * 1000 or 520
-			local ms = math.max(30, IN.srv - 2 * IN_PingLow() - sinceEv)
-			local from, t0 = L.Rotation, os.clock()
-			while IN_Active() and C.Visible and G.Rotation == handled do
-				local a = math.min((os.clock() - t0) * 1000 / ms, 1)
-				L.Rotation = from + (target - from) * a
-				if a >= 1 then break end
-				RunSvc.Heartbeat:Wait()
-			end
-			if C.Visible and IN_Active() and G.Rotation == handled then
-				L.Rotation = target
-				-- tekanan dari script ga kebaca hook suara: ganti suaranya SEBELUM tombol ditekan
-				if HV.SharedEnv.HanxSkillBeforePress then pcall(HV.SharedEnv.HanxSkillBeforePress) end
-				pcall(IN_Press, A)
-				local tk = os.clock()
-				IN.pressT, IN.pressInst = tk, true
-				task.delay(1, function()
-					if IN.pressInst and IN.pressT == tk then
-						IN.pressInst = false
-						IN.streak = IN.streak + 1
-						if IN.streak >= 3 then IN.streak, IN.srv = 0, math.max(IN.srvMin, IN.srv - 10) end
-					end
-				end)
-			end
-		end
-		task.wait(0.12)
-		IN.busy = false
-		if IN_Active() and C.Visible and G.Rotation ~= handled then IN_Arm() end
-	end)
-end
-local function IN_Unbind()
-	for _, c in ipairs(IN.bound) do pcall(function() c:Disconnect() end) end
-	table.clear(IN.bound)
-	IN.check, IN.line, IN.goal, IN.action = nil, nil, nil, nil
-	IN.busy, IN.pressInst = false, false
-end
-local function IN_Bind()
-	local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	local g = pGui and pGui:FindFirstChild("SkillCheckPromptGui")
-	local c = g and g:FindFirstChild("Check")
-	local l = c and c:FindFirstChild("Line")
-	local gl = c and c:FindFirstChild("Goal")
-	local m = pGui and (pGui:FindFirstChild("Survivor-mob") or pGui:FindFirstChild("Survivor"))
-	local ctl = m and m:FindFirstChild("Controls")
-	local a = ctl and ctl:FindFirstChild("action")
-	if not (c and l and gl and a) then return end
-	if c == IN.check and a == IN.action then return end
-	IN_Unbind()
-	IN.check, IN.line, IN.goal, IN.action = c, l, gl, a
-	IN.bound[1] = c:GetPropertyChangedSignal("Visible"):Connect(function() if c.Visible then IN_Arm() end end)
-	IN.bound[2] = gl:GetPropertyChangedSignal("Rotation"):Connect(function() if c.Visible then IN_Arm() end end)
-	if c.Visible then IN_Arm() end
-end
+	    local function SC_PressSpace()
+	        pcall(function()
+	            VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+	            task.wait()
+	            VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+	        end)
+	    end
+	    local function SC_GetActionTarget()
+	        local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	        if not pGui then return nil end
+	        for _, guiName in ipairs({ "Survivor-mob", "Survivor" }) do
+	            local gui = pGui:FindFirstChild(guiName)
+	            local ctl = gui and gui:FindFirstChild("Controls")
+	            local action = ctl and ctl:FindFirstChild("action")
+	            if action then return action:FindFirstChild("check") or action end
+	        end
+	        return nil
+	    end
+	    local function SC_TriggerMobileButton()
+	        local b = SC_GetActionTarget()
+	        if b and b:IsA("GuiObject") then
+	            local p, sz = b.AbsolutePosition, b.AbsoluteSize
+	            local i = GuiService:GetGuiInset()
+	            local cx, cy = p.X + (sz.X / 2) + i.X, p.Y + (sz.Y / 2) + i.Y
+	            pcall(function()
+	                VIM:SendTouchEvent(SC_TouchID, 0, cx, cy)
+	                task.wait(0.01)
+	                VIM:SendTouchEvent(SC_TouchID, 2, cx, cy)
+	            end)
+	        end
+	    end
+	    local function SC_Click()
+	        if UIS.TouchEnabled then SC_TriggerMobileButton() else SC_PressSpace() end
+	    end
 
--- waktu SkillCheckEvent (generator + heal) dan penolakan dari server
-task.spawn(function()
-	local rem = game:GetService("ReplicatedStorage"):WaitForChild("Remotes", 20)
-	for _, fn in ipairs({ "Generator", "Healing" }) do
-		local f = rem and rem:WaitForChild(fn, 20)
-		local r = f and f:WaitForChild("SkillCheckEvent", 20)
-		if r and alive then setConn("SC_Event_" .. fn, r.OnClientEvent:Connect(function() IN.evT = os.clock() end)) end
-	end
-	local gf = rem and rem:FindFirstChild("Generator")
-	local fr = gf and gf:WaitForChild("SkillCheckFailEvent", 20)
-	if fr and alive then
-		setConn("SC_Fail", fr.OnClientEvent:Connect(function()
-			if IN.pressInst and os.clock() - (IN.pressT or 0) < 0.8 then
-				IN.pressInst, IN.streak = false, 0
-				IN.srv = math.min(IN.srvMax, IN.srv + 50)
-			end
-		end))
-	end
-end)
+	    local IN = { srv = 800, srvMin = 740, srvMax = 1100, streak = 0, pings = {}, pingAt = 0, busy = false, bound = {} }
+	    local RunSvc = game:GetService("RunService")
 
-local function SC_Start()
-	if SC.Connection then SC.Connection:Disconnect(); SC.Connection = nil end
-	SC.Connection = RS.RenderStepped:Connect(function(dt)
-		if not SC.Enabled then return end
-		if SC.Mode == "Instant" then
-			IN_SamplePing()
-			IN_Bind()
-			return
-		end
-		local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-		local prompt = pGui and pGui:FindFirstChild("SkillCheckPromptGui")
-		local check = prompt and prompt:FindFirstChild("Check")
-		if not check or not check.Visible then
-			SC.PrevRot = nil
-			return
-		end
-		local tp0, tg0 = check:FindFirstChild("TrapPerfect"), check:FindFirstChild("TrapGoal")
-		if (tp0 and tp0.Visible) or (tg0 and tg0.Visible) then return end -- skill check trap ditangani card TRAP
-		local line = check:FindFirstChild("Line")
-		local goal = check:FindFirstChild("Goal")
-		if not line or not goal then return end
-		local lr = line.Rotation % 360
-		local gr = goal.Rotation % 360
-		local prev = SC.PrevRot
-		SC.PrevRot = lr
-		if SC.Busy then return end
-		local sR = (gr + SC_CENTER - SC_HALF) % 360
-		local eR = (gr + SC_CENTER + SC_HALF) % 360
-		local success = (sR > eR and (lr >= sR or lr <= eR)) or (lr >= sR and lr <= eR)
-		if not success and prev and dt and dt > 0 then
-			local step = ((lr - prev + 180) % 360) - 180
-			if math.abs(step) < 120 then
-				local win = (gr + SC_CENTER) % 360
-				if SC_LEAD > 0 then
-					local ahead = lr + (step / dt) * SC_LEAD
-					success = math.abs(((ahead - win + 180) % 360) - 180) <= SC_HALF
-				end
-				if not success then
-					local d = ((win - prev + 180) % 360) - 180
-					if step >= 0 then success = d >= 0 and d <= step
-					else success = d <= 0 and d >= step end
-				end
-			end
-		end
-		if success then
-			SC.Busy = true
-			task.spawn(function()
-				SC_Click()
-				task.wait(0.05); SC.Busy = false
-			end)
-		end
-	end)
-	setConn("SC_Main", SC.Connection)
-end
-local function SC_Stop()
-	if SC.Connection then SC.Connection:Disconnect(); SC.Connection = nil end
-	SC.Busy = false; SC.PrevRot = nil
-	IN_Unbind()
-end
+	    local function IN_Active()
+	        return SC.Enabled and SC.Mode == "Instant"
+	    end
+	    local function IN_SamplePing()
+	        local now = os.clock()
+	        if now - IN.pingAt < 0.4 then return end
+	        IN.pingAt = now
+	        local ok, v = pcall(function() return LocalPlayer:GetNetworkPing() end)
+	        if ok and type(v) == "number" then IN.pings[#IN.pings + 1] = { now, v * 1000 } end
+	    end
+	    local function IN_PingLow()
+	        local now, lo = os.clock(), nil
+	        for i = #IN.pings, 1, -1 do
+	            local e = IN.pings[i]
+	            if now - e[1] > 10 then table.remove(IN.pings, i)
+	            elseif not lo or e[2] < lo then lo = e[2] end
+	        end
+	        if lo then return lo end
+	        local ok, v = pcall(function() return LocalPlayer:GetNetworkPing() end)
+	        return (ok and type(v) == "number") and v * 1000 or 0
+	    end
+	    local function IN_Press(action)
+	        if getconnections then
+	            local fired = false
+	            for _, c in ipairs(getconnections(action.MouseButton1Down)) do
+	                local f = c.Function
+	                local ok, src = pcall(function() return getfenv(f).script end)
+	                if f and ok and src and src.Name:lower():find("skillcheck", 1, true) then
+	                    pcall(f); fired = true
+	                end
+	            end
+	            if fired then return end
+	        end
+	        if firesignal then firesignal(action.MouseButton1Down) end
+	    end
+	    local function IN_TrapVisible(check)
+	        local a, b = check:FindFirstChild("TrapPerfect"), check:FindFirstChild("TrapGoal")
+	        return (a and a.Visible) or (b and b.Visible) or false
+	    end
+	    local function IN_Arm()
+	        if IN.busy or not IN_Active() or not IN.check then return end
+	        IN.busy = true
+	        local C, L, G, A = IN.check, IN.line, IN.goal, IN.action
+	        task.spawn(function()
+	            task.wait()
+	            if IN_TrapVisible(C) then IN.busy = false return end
+	            local handled = G.Rotation
+	            if C.Visible and IN_Active() then
+	                local target = handled + 109 + math.random(-4, 4)
+	                local sinceEv = (IN.evT and os.clock() - IN.evT < 3) and (os.clock() - IN.evT) * 1000 or 520
+	                local ms = math.max(30, IN.srv - 2 * IN_PingLow() - sinceEv)
+	                local from, t0 = L.Rotation, os.clock()
+	                while IN_Active() and C.Visible and G.Rotation == handled do
+	                    local a = math.min((os.clock() - t0) * 1000 / ms, 1)
+	                    L.Rotation = from + (target - from) * a
+	                    if a >= 1 then break end
+	                    RunSvc.Heartbeat:Wait()
+	                end
+	                if C.Visible and IN_Active() and G.Rotation == handled then
+	                    L.Rotation = target
+	                    if genv.HanxSCSound and genv.HanxSCSound.Instant then pcall(genv.HanxSCSound.Instant) end
+	                    pcall(IN_Press, A)
+	                    local tk = os.clock()
+	                    IN.pressT, IN.pressInst = tk, true
+	                    task.delay(1, function()
+	                        if IN.pressInst and IN.pressT == tk then
+	                            IN.pressInst = false
+	                            IN.streak = IN.streak + 1
+	                            if IN.streak >= 3 then IN.streak, IN.srv = 0, math.max(IN.srvMin, IN.srv - 10) end
+	                        end
+	                    end)
+	                end
+	            end
+	            task.wait(0.12)
+	            IN.busy = false
+	            if IN_Active() and C.Visible and G.Rotation ~= handled then IN_Arm() end
+	        end)
+	    end
+	    local function IN_Unbind()
+	        for _, c in ipairs(IN.bound) do pcall(function() c:Disconnect() end) end
+	        table.clear(IN.bound)
+	        IN.check, IN.line, IN.goal, IN.action = nil, nil, nil, nil
+	        IN.busy, IN.pressInst = false, false
+	    end
+	    local function IN_Bind()
+	        local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	        local g = pGui and pGui:FindFirstChild("SkillCheckPromptGui")
+	        local c = g and g:FindFirstChild("Check")
+	        local l = c and c:FindFirstChild("Line")
+	        local gl = c and c:FindFirstChild("Goal")
+	        local m = pGui and (pGui:FindFirstChild("Survivor-mob") or pGui:FindFirstChild("Survivor"))
+	        local ctl = m and m:FindFirstChild("Controls")
+	        local a = ctl and ctl:FindFirstChild("action")
+	        if not (c and l and gl and a) then return end
+	        if c == IN.check and a == IN.action then return end
+	        IN_Unbind()
+	        IN.check, IN.line, IN.goal, IN.action = c, l, gl, a
+	        IN.bound[1] = c:GetPropertyChangedSignal("Visible"):Connect(function() if c.Visible then IN_Arm() end end)
+	        IN.bound[2] = gl:GetPropertyChangedSignal("Rotation"):Connect(function() if c.Visible then IN_Arm() end end)
+	        if c.Visible then IN_Arm() end
+	    end
 
--- ===== bridge hub (toggle, mode) =====
-local function setMode(m)
-	SC.Mode = (m == "Instant") and "Instant" or "Legit"
-	HV.FeatureState.GenSkillMode = SC.Mode
-	SC.Busy, SC.PrevRot = false, nil
-	IN_Unbind()
-	pcall(HV.refreshToggleVisuals)
-end
+	    task.spawn(function()
+	        local rem = game:GetService("ReplicatedStorage"):WaitForChild("Remotes", 20)
+	        for _, fn in ipairs({ "Generator", "Healing" }) do
+	            local f = rem and rem:WaitForChild(fn, 20)
+	            local r = f and f:WaitForChild("SkillCheckEvent", 20)
+	            if r then setConn("Hanx_SC_Event" .. fn, r.OnClientEvent:Connect(function() IN.evT = os.clock() end)) end
+	        end
+	        local gf = rem and rem:FindFirstChild("Generator")
+	        local fr = gf and gf:WaitForChild("SkillCheckFailEvent", 20)
+	        if fr then
+	            setConn("Hanx_SC_Fail", fr.OnClientEvent:Connect(function()
+	                if IN.pressInst and os.clock() - (IN.pressT or 0) < 0.8 then
+	                    IN.pressInst, IN.streak = false, 0
+	                    IN.srv = math.min(IN.srvMax, IN.srv + 50)
+	                end
+	            end))
+	        end
+	    end)
 
-HV.Callbacks["Survivor / GenSkill"] = function(v)
-	SC.Enabled = (v == true)
-	HV.FeatureState.GenSkill = SC.Enabled
-	if SC.Enabled then SC_Start() else SC_Stop() end
-	if not SC.Enabled and HV.SharedEnv.HanxSkillReleaseMutes then pcall(HV.SharedEnv.HanxSkillReleaseMutes) end
-	pcall(HV.refreshToggleVisuals)
-end
-HV.Callbacks["Survivor / GenLegit"] = function(v)
-	if v == true then setMode("Legit") else pcall(HV.refreshToggleVisuals) end
-end
-HV.Callbacks["Survivor / GenInstant"] = function(v)
-	if v == true then
-		setMode("Instant")
-	elseif SC.Mode == "Instant" then
-		setMode("Legit")
-	else
+	    local function SC_Start()
+	        if SC.Connection then SC.Connection:Disconnect(); SC.Connection = nil end
+	        SC.Connection = RS.RenderStepped:Connect(function(dt)
+	            if not SC.Enabled then return end
+	            if SC.Mode == "Instant" then
+	                IN_SamplePing()
+	                IN_Bind()
+	                return
+	            end
+	            local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	            local prompt = pGui and pGui:FindFirstChild("SkillCheckPromptGui")
+	            local check = prompt and prompt:FindFirstChild("Check")
+	            if not check or not check.Visible then
+	                SC.PrevRot = nil
+	                return
+	            end
+	            local tp0, tg0 = check:FindFirstChild("TrapPerfect"), check:FindFirstChild("TrapGoal")
+	            if (tp0 and tp0.Visible) or (tg0 and tg0.Visible) then return end
+	            local line = check:FindFirstChild("Line")
+	            local goal = check:FindFirstChild("Goal")
+	            if not line or not goal then return end
+	            local lr = line.Rotation % 360
+	            local gr = goal.Rotation % 360
+	            local prev = SC.PrevRot
+	            SC.PrevRot = lr
+	            if SC.Busy then return end
+	            local sR = (gr + SC_CENTER - SC_HALF) % 360
+	            local eR = (gr + SC_CENTER + SC_HALF) % 360
+	            local success = (sR > eR and (lr >= sR or lr <= eR)) or (lr >= sR and lr <= eR)
+	            if not success and prev and dt and dt > 0 then
+	                local step = ((lr - prev + 180) % 360) - 180
+	                if math.abs(step) < 120 then
+	                    local win = (gr + SC_CENTER) % 360
+	                    if SC_LEAD > 0 then
+	                        local ahead = lr + (step / dt) * SC_LEAD
+	                        success = math.abs(((ahead - win + 180) % 360) - 180) <= SC_HALF
+	                    end
+	                    if not success then
+	                        local d = ((win - prev + 180) % 360) - 180
+	                        if step >= 0 then success = d >= 0 and d <= step
+	                        else success = d <= 0 and d >= step end
+	                    end
+	                end
+	            end
+	            if success then
+	                SC.Busy = true
+	                task.spawn(function()
+	                    SC_Click()
+	                    task.wait(0.05); SC.Busy = false
+	                end)
+	            end
+	        end)
+	        setConn("Hanx_SkillCheck", SC.Connection)
+	    end
+	    local function SC_Stop()
+	        if SC.Connection then SC.Connection:Disconnect(); SC.Connection = nil end
+	        SC.Busy = false; SC.PrevRot = nil
+	        IN_Unbind()
+	    end
+
+	-- ===== bridge hub (toggle, mode) =====
+	local function setMode(m)
+		SC.Mode = (m == "Instant") and "Instant" or "Legit"
+		HV.FeatureState.GenSkillMode = SC.Mode
+		SC.Busy, SC.PrevRot = false, nil
+		IN_Unbind()
 		pcall(HV.refreshToggleVisuals)
 	end
-end
 
-HV.SharedEnv.HanxGenSkillStop = function()
-	alive = false
-	SC.Enabled = false
-	HV.FeatureState.GenSkill = false
-	SC_Stop()
-	for name in pairs(conns) do setConn(name, nil) end
-	if HV.SharedEnv.HanxSkillReleaseMutes then pcall(HV.SharedEnv.HanxSkillReleaseMutes) end
-	HV.SharedEnv.HanxGenSkillStop = nil
-end
-end
+	HV.Callbacks["Survivor / GenSkill"] = function(v)
+		SC.Enabled = (v == true)
+		HV.FeatureState.GenSkill = SC.Enabled
+		if SC.Enabled then SC_Start() else SC_Stop() end
+		pcall(HV.refreshToggleVisuals)
+	end
+	HV.Callbacks["Survivor / GenLegit"] = function(v)
+		if v == true then setMode("Legit") else pcall(HV.refreshToggleVisuals) end
+	end
+	HV.Callbacks["Survivor / GenInstant"] = function(v)
+		if v == true then
+			setMode("Instant")
+		elseif SC.Mode == "Instant" then
+			setMode("Legit")
+		else
+			pcall(HV.refreshToggleVisuals)
+		end
+	end
 
+	HV.SharedEnv.HanxGenSkillStop = function()
+		SC.Enabled = false
+		HV.FeatureState.GenSkill = false
+		SC_Stop()
+		for name in pairs(conns) do setConn(name, nil) end
+		HV.SharedEnv.HanxGenSkillStop = nil
+	end
+end
 
 -- ===== AUTO PALLET () =====
 -- Killer masuk area pallet (dan beneran mendekat, bukan fake) -> pallet langsung di-drop lewat remote.
@@ -12952,34 +12582,91 @@ function HV.getGeneratorCorePart(obj)
 	return nil
 end
 
--- [FIX PALLET ESP] Naik dari objek pallet ke model pallet utuh (mis. Newpallet),
--- berhenti di Map / Pallets / Workspace. Highlight dipasang ke model utuh supaya
--- semua bagian pallet kena, bukan cuma 1 part.
+-- [FIX PALLET ESP] Hanya ambil bagian pallet yang terlihat, bukan seluruh rak/ruangan.
+-- Model pallet dicari paling dekat saja, lalu part tak terlihat (point/hitbox/area) dibuang.
+local PALLET_SKIP_PARTS = {
+	palletpoint = true, palletpointslide = true, hitbox = true, inviswall = true,
+	invisible = true, zone = true, area = true, trigger = true, range = true,
+	prompt = true, attachment = true, detection = true,
+}
+function HV.isPalletMarkerName(name)
+	return name == "Pallet" or name == "Palletwrong" or name == "PalletPoint" or name == "PalletPointSlide"
+end
+function HV.isVisiblePalletPart(p, anchorPos)
+	if not (p and p:IsA("BasePart")) then return false end
+	local ln = string.lower(HV.safeToString(p.Name, ""))
+	if PALLET_SKIP_PARTS[ln] then return false end
+	local tr = tonumber(p.Transparency) or 0
+	if tr >= 0.85 then return false end
+	local sz = p.Size
+	if math.max(sz.X, sz.Y, sz.Z) > 30 then return false end
+	if anchorPos and (p.Position - anchorPos).Magnitude > 14 then return false end
+	return true
+end
+function HV.collectPalletParts(obj)
+	if not obj then return {} end
+	local out, seen = {}, {}
+	local function addPart(p)
+		if p and not seen[p] then
+			seen[p] = true
+			out[#out + 1] = p
+		end
+	end
+	local anchorPos = obj:IsA("BasePart") and obj.Position or nil
+
+	-- 1) Cari model pallet terdekat (maks 4 tingkat ke atas), berhenti sebelum Map/Pallets/Workspace.
+	local model = obj:IsA("Model") and obj or nil
+	if not model then
+		local a = obj.Parent
+		local depth = 0
+		while a and a ~= HV.Workspace and a.Name ~= "Map" and a.Name ~= "Pallets" and depth < 4 do
+			if a:IsA("Model") then model = a; break end
+			if not a:IsA("Folder") and not a:IsA("BasePart") then break end
+			a = a.Parent
+			depth += 1
+		end
+	end
+
+	-- 2) Kumpulkan part terlihat di dalam model pallet, dibatasi jarak dekat titik pallet.
+	if model then
+		local modelParts = model:GetDescendants()
+		local partCount = 0
+		for _, p in ipairs(modelParts) do
+			if p:IsA("BasePart") then partCount += 1 end
+		end
+		-- model raksasa (rak/ruangan) ditolak supaya tidak ikut kena highlight
+		if partCount > 60 then model = nil else
+			for _, p in ipairs(modelParts) do
+				if HV.isVisiblePalletPart(p, anchorPos) then addPart(p) end
+			end
+		end
+	end
+
+	-- 3) Fallback: pakai part bernama Pallet/Palletwrong yang terdekat/terlihat.
+	if #out == 0 then
+		if obj:IsA("BasePart") and HV.isVisiblePalletPart(obj, anchorPos) then addPart(obj) end
+		local root = obj:IsA("Model") and obj or (obj.Parent or obj)
+		for _, d in ipairs(root:GetDescendants()) do
+			if (d.Name == "Pallet" or d.Name == "Palletwrong") and HV.isVisiblePalletPart(d, anchorPos) then
+				addPart(d)
+				break
+			end
+		end
+	end
+	return out
+end
+
 function HV.palletModelFor(obj)
 	if not obj then return nil end
-	local best = obj:IsA("Model") and obj or nil
-	local anc = obj.Parent
-	while anc and anc ~= HV.Workspace and anc.Name ~= "Map" and anc.Name ~= "Pallets" do
-		if anc:IsA("Model") then
-			best = anc
-		elseif not anc:IsA("Folder") then
-			break
-		end
-		anc = anc.Parent
-	end
-	if best then return best end
-	-- fallback: part/MeshPart bernama "Pallet" di dalam objek
-	if obj:IsA("BasePart") then return obj end
-	local mesh = obj:FindFirstChild("Pallet", true)
-	if mesh and mesh:IsA("BasePart") then return mesh end
-	return obj:FindFirstChildWhichIsA("BasePart", true)
+	local parts = HV.collectPalletParts(obj)
+	return parts[1] or (obj:IsA("BasePart") and obj or nil)
 end
 
 -- Pallet asli dikenali dari PalletPoint / PalletPointSlide (sama seperti Auto Pallet).
 function HV.cachePalletRoot(point)
-	local target = HV.palletModelFor(point)
-	if target then HV.HanxFullVisuals.CachedPallet[target] = true end
-	return target
+	local parts = HV.collectPalletParts(point)
+	for _, p in ipairs(parts) do HV.HanxFullVisuals.CachedPallet[p] = true end
+	return parts[1]
 end
 
 function HV.cacheObject(obj)
@@ -12989,8 +12676,7 @@ function HV.cacheObject(obj)
 		HV.HanxFullVisuals.CachedSCP[obj] = true
 	end
 	if obj.Name == "Pallet" or obj.Name == "Palletwrong" then
-		local target = HV.palletModelFor(obj)
-		HV.HanxFullVisuals.CachedPallet[target or obj] = true
+		for _, p in ipairs(HV.collectPalletParts(obj)) do HV.HanxFullVisuals.CachedPallet[p] = true end
 	elseif obj.Name == "PalletPoint" or obj.Name == "PalletPointSlide" then
 		HV.cachePalletRoot(obj)
 	end
@@ -18305,10 +17991,14 @@ HanxAutoParry = (function()
 	-- Aturan per tier; nilai yang tidak ditulis di sini diambil dari TUNE
 	-- VIP jauh lebih ketat terhadap fake hit
 	local function rules(t) return setmetatable(t, { __index = TUNE }) end
+	-- AimDecideSec & MaxFireTp dinaikin dikit dari versi sebelumnya: window lama kelewat
+	-- sempit buat killer yang muter badan pas windup / anim yang belum ke-learn, bikin
+	-- real attack kereject sbg "fake: tidak mengarah saat mulai" padahal bukan fake.
+	-- FakeConfirmSec & PointBlank(MinDot) dibiarin - itu yang beneran nahan fake hit.
 	local VIP_MODES = {
-		Aman     = rules({ Learned = true, MinAimDot = 0.48, AimDecideSec = 0.08, PointBlank = 3.2, MaxFireTp = 0.28, FakeConfirmSec = 0.05 }),
-		Seimbang = rules({ Learned = true, MinAimDot = 0.38, AimDecideSec = 0.10, PointBlank = 4.0, MaxFireTp = 0.32, FakeConfirmSec = 0.04 }),
-		Agresif  = rules({ Learned = true, MinAimDot = 0.22, AimDecideSec = 0.14, PointBlank = 5.0, MaxFireTp = 0.42, FakeConfirmSec = 0.02 }),
+		Aman     = rules({ Learned = true, MinAimDot = 0.48, AimDecideSec = 0.12, PointBlank = 3.2, MaxFireTp = 0.34, FakeConfirmSec = 0.05 }),
+		Seimbang = rules({ Learned = true, MinAimDot = 0.38, AimDecideSec = 0.14, PointBlank = 4.0, MaxFireTp = 0.38, FakeConfirmSec = 0.04 }),
+		Agresif  = rules({ Learned = true, MinAimDot = 0.22, AimDecideSec = 0.18, PointBlank = 5.0, MaxFireTp = 0.50, FakeConfirmSec = 0.02 }),
 	}
 	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
 	local LEARN_MIN_SAMPLES = 3
@@ -19125,7 +18815,9 @@ HanxAutoParry = (function()
 		end
 
 		-- Mode normal (harus mengarah ke badan)
-		local minDot = vipStrict and 0.40 or (tune.MinAimDot or 0.25)
+		-- vipStrict dulu ngoverride total ke 0.40, ngebunuh beda Aman/Seimbang/Agresif
+		-- (Agresif = 0.22 jadi ketat 0.40). Sekarang cuma naikin dikit dari mode yg dipilih.
+		local minDot = (tune.MinAimDot or 0.25) + (vipStrict and 0.05 or 0)
 		if aimDot < minDot then return false end
 		return true
 	end
@@ -19417,7 +19109,10 @@ HanxAutoParry = (function()
 							or (cfg.Hitbox and threatInRange(myHRP, kHRP, char) and gap <= reach * 1.1)
 						)
 					-- VIP: jangan fire terlalu dekat ke akhir anim (cegah miss karena telat)
-					if vipStrict and data and tp > (data.tp * 0.92) then
+					-- dulu cutoff di 92% dari data.tp doang -> nyisain ~0.02s window sementara
+					-- lastTp = data.tp+0.1 ngasih kesan boleh lebih lambat. Window nyata
+					-- sekarang di tengah antara data.tp dan lastTp (~0.05-0.08s, muat 3-5 frame).
+					if vipStrict and data and tp > (data.tp + lastTp) * 0.5 then
 						connects = false
 					end
 					if connects then
@@ -19565,30 +19260,106 @@ HanxAutoParry = (function()
 	end)
 
 	-- ===== RING VISUAL: adornment tipis, tanpa Part, cukup ubah CFrame per frame =====
+	-- ===== RING VISUAL: radar-style, dua skema warna (Free = teal, VIP = teal+violet dual-sweep) =====
 	local RING_NAME = "HanxAutoParryRing"
 	local RING_Y = -2.55
 	local RING_WIDTH = 0.12
-	local ringFolder, ringBase, ringArc, ringArc2, ringGlow = nil, nil, nil, nil, nil
+	local ringFolder, ringBase, ringGlowOut, ringGlowIn, ringTickFolder, ringGeoFolder, ringMid = nil, nil, nil, nil, nil, nil, nil
+	local ringTicks = {}
+	local SWEEP_SEGS = 6 -- potongan per ekor komet, makin banyak makin mulus gradasinya
+	local ringSweepA, ringSweepB = {}, {} -- arm A = teal (selalu nyala), arm B = violet (VIP doang)
+	-- sigil dalem: segitiga A selalu ada (minimalis), segitiga B (jadi hexagram penuh) VIP doang
+	local ringHexA, ringHexB = {}, {}
+	-- elemen efek tambahan khusus VIP (Free tidak berubah): rune luar, busur energi,
+	-- node berlian, heksagon dalam, pulse tipis, dan ripple mengembang.
+	local ringVipFolder, ringVipPulse, ringVipWave, ringVipCore = nil, nil, nil, nil
+	local ringVipBandIn, ringVipBandOut = nil, nil
+	local ringVipRunes, ringVipArcs, ringVipNodes, ringVipHex, ringVipSpokes = {}, {}, {}, {}, {}
+	local VIP_SWEEP_SEGS = 9
+	local ringWaveT = 0
 	local ringT = 0
+	local ringR = nil -- radius yang udah di-lerp, biar resize slider gak ngesnap kasar
+	-- animasi buka/tutup: "hidden" -> "opening" -> "shown" -> "closing" -> "hidden"
+	local ringState = "hidden"
+	local ringAnimT = 0 -- 0 = ketutup penuh/invisible, 1 = kebuka penuh
+	local RING_OPEN_SEC = 0.35
+	local RING_CLOSE_SEC = 0.28
+	local ringLastCenterPos = nil -- posisi terakhir yg valid, dipakai pas nutup kalau char udah mati/ilang
 
 	local function hideRing()
 		if ringFolder then
 			pcall(function() ringFolder:Destroy() end)
 		end
-		ringFolder, ringBase, ringArc, ringArc2, ringGlow = nil, nil, nil, nil, nil
+		ringFolder, ringBase, ringGlowOut, ringGlowIn, ringTickFolder, ringGeoFolder, ringMid = nil, nil, nil, nil, nil, nil, nil
+		ringTicks, ringSweepA, ringSweepB, ringHexA, ringHexB = {}, {}, {}, {}, {}
+		ringVipFolder, ringVipPulse, ringVipWave, ringVipCore = nil, nil, nil, nil
+		ringVipBandIn, ringVipBandOut = nil, nil
+		ringVipRunes, ringVipArcs, ringVipNodes, ringVipHex, ringVipSpokes = {}, {}, {}, {}, {}
+		ringWaveT = 0
+		ringR = nil
+		ringState = "hidden"
+		ringAnimT = 0
+		ringLastCenterPos = nil
 	end
 
-	local function newRing(name, color, transparency, angle)
+	-- smoothstep: start/end pelan, tengah cepet - kerasa "buka"/"tutup" bukan linear kaku
+	local function ease(t)
+		t = math.clamp(t, 0, 1)
+		return t * t * (3 - 2 * t)
+	end
+
+	local function newRing(parent, name, color, transparency, angle, height)
 		local ad = Instance.new("CylinderHandleAdornment")
 		ad.Name = name
 		ad.Adornee = workspace.Terrain
 		ad.Color3 = color
 		ad.Transparency = transparency
 		ad.Angle = angle
-		ad.Height = 0.04
+		ad.Height = height or 0.04
+		ad.AlwaysOnTop = false
 		ad.ZIndex = 1
-		ad.Parent = ringFolder
+		ad.Parent = parent
 		return ad
+	end
+
+	-- garis lurus (BoxHandleAdornment) buat sigil/hexagram - CylinderHandleAdornment cuma bisa
+	-- lengkung, garis lurus antar titik butuh box tipis yang di-orient manual.
+	local function newBox(parent, name, color, transparency)
+		local ad = Instance.new("BoxHandleAdornment")
+		ad.Name = name
+		ad.Adornee = workspace.Terrain
+		ad.Color3 = color
+		ad.Transparency = transparency
+		ad.AlwaysOnTop = false
+		ad.ZIndex = 1
+		ad.Parent = parent
+		return ad
+	end
+	local function setLine(ad, posA, posB, thickness)
+		local dir = posB - posA
+		local len = dir.Magnitude
+		if len < 0.01 then ad.Size = Vector3.new(thickness, thickness, 0.01); ad.CFrame = CFrame.new(posA); return end
+		ad.Size = Vector3.new(thickness, thickness, len)
+		ad.CFrame = CFrame.new((posA + posB) * 0.5, posB)
+	end
+	local function circlePoint(centerPos, r, ang)
+		return centerPos + Vector3.new(math.cos(ang) * r, 0, math.sin(ang) * r)
+	end
+
+	-- ekor komet: beberapa segmen kecil di belakang kepala, transparansi naik bertahap
+	-- biar kesannya ngabur/fading, bukan satu blok warna solid kaku.
+	local function buildSweepArm(parent, prefix, color, segCount)
+		local segs = {}
+		local n = segCount or SWEEP_SEGS
+		local headAngle = 360 / n * 0.9
+		local ad = newRing(parent, prefix .. "Head", color, 0.08, headAngle, 0.06)
+		segs[1] = ad
+		for i = 2, n do
+			local fade = (i - 1) / n
+			local tailColor = color:Lerp(Color3.fromRGB(10, 14, 20), fade * 0.55)
+			segs[i] = newRing(parent, prefix .. "Tail" .. i, tailColor, 0.25 + fade * 0.65, headAngle, 0.05)
+		end
+		return segs
 	end
 
 	local function buildRing()
@@ -19596,10 +19367,95 @@ HanxAutoParry = (function()
 		ringFolder = Instance.new("Folder")
 		ringFolder.Name = RING_NAME
 		ringFolder.Parent = workspace.CurrentCamera
-		ringBase = newRing("Base", Color3.fromRGB(150, 240, 255), 0.6, 360)
-		ringArc = newRing("Arc", Color3.fromRGB(90, 240, 255), 0, 85)
-		ringArc2 = newRing("Arc2", Color3.fromRGB(180, 130, 255), 0, 85)
-		ringGlow = newRing("Glow", Color3.fromRGB(120, 180, 255), 0.82, 360)
+		-- base: band solid tipis, tegas, jadi anchor visual
+		ringBase = newRing(ringFolder, "Base", Color3.fromRGB(150, 235, 255), 0.25, 360, 0.05)
+		-- glow dipisah jauh dari base (radius lebih gede, lembut, lebar) biar bukan "dua garis sejajar"
+		-- melainkan satu halo lebar yang beneran kebaca sebagai cahaya, bukan ring kedua.
+		ringGlowOut = newRing(ringFolder, "GlowOut", Color3.fromRGB(100, 200, 255), 0.88, 360, 1.1)
+		ringGlowIn  = newRing(ringFolder, "GlowIn", Color3.fromRGB(150, 220, 255), 0.9, 360, 0.5)
+		-- dua lengan komet: teal selalu nyala (Free+VIP), violet nyala tambahan pas VIP
+		ringSweepA = buildSweepArm(ringFolder, "SweepA", Color3.fromRGB(120, 235, 255))
+		ringSweepB = buildSweepArm(ringFolder, "SweepB", Color3.fromRGB(255, 90, 255), VIP_SWEEP_SEGS)
+		for _, s in ipairs(ringSweepB) do s.Visible = false end
+		-- lingkaran kedua (lebih tipis, radius beda) biar kesan "layered circle" ala magic circle
+		-- referensi, bukan satu garis doang. muter sendiri, arah kebalikan base.
+		ringMid = newRing(ringFolder, "Mid", Color3.fromRGB(180, 150, 255), 0.4, 360, 0.04)
+		-- "rune band": banyak mark kecil rapet ngelilingin ring, kayak aksara di magic circle
+		-- referensi. jauh lebih padet dari versi lama (8) biar kebaca sbg band runik, bukan tick biasa.
+		ringTickFolder = Instance.new("Folder")
+		ringTickFolder.Name = "Runes"
+		ringTickFolder.Parent = ringFolder
+		for i = 1, 20 do
+			local tick = newRing(ringTickFolder, "Rune" .. i, Color3.fromRGB(210, 190, 255), 0.35, 7, 0.09)
+			ringTicks[i] = tick
+		end
+		-- sigil dalem: segitiga ganda (hexagram) gaya "containment circle" tapi neon/geometris,
+		-- bukan merah-emas klasik. segitiga A tetap jalan di Free (versi minimalis satu segitiga),
+		-- segitiga B nambah jadi hexagram penuh pas VIP.
+		ringGeoFolder = Instance.new("Folder")
+		ringGeoFolder.Name = "Sigil"
+		ringGeoFolder.Parent = ringFolder
+		for i = 1, 3 do
+			ringHexA[i] = newBox(ringGeoFolder, "HexA" .. i, Color3.fromRGB(140, 235, 255), 0.3)
+			ringHexB[i] = newBox(ringGeoFolder, "HexB" .. i, Color3.fromRGB(255, 110, 255), 0.08)
+			ringHexB[i].Visible = false
+		end
+		-- ===== elemen efek tambahan khusus VIP =====
+		ringVipFolder = Instance.new("Folder")
+		ringVipFolder.Name = "VipFX"
+		ringVipFolder.Parent = ringFolder
+		-- band rune: 24 mark, panjang & warna beda-beda biar hidup, kayak aksara
+		local runeCols = {
+			Color3.fromRGB(90, 250, 255),
+			Color3.fromRGB(255, 120, 255),
+			Color3.fromRGB(170, 140, 255),
+		}
+		for i = 1, 12 do
+			local ang = (i % 4 == 0) and 11 or ((i % 3 == 0) and 7 or ((i % 2 == 0) and 4 or 3))
+			local col = runeCols[(i % 3) + 1]
+			ringVipRunes[i] = newRing(ringVipFolder, "VRune" .. i, col, 0.05, ang, (i % 3 == 0) and 0.11 or 0.085)
+		end
+		-- dua garis tipis pembatas band rune
+		ringVipBandIn = newRing(ringVipFolder, "VBandIn", Color3.fromRGB(120, 250, 255), 0.25, 360, 0.035)
+		ringVipBandOut = newRing(ringVipFolder, "VBandOut", Color3.fromRGB(240, 130, 255), 0.25, 360, 0.035)
+		-- busur energi dalam, 4 potong, muter kebalikan arah
+		local arcCols = {
+			Color3.fromRGB(80, 250, 255),
+			Color3.fromRGB(255, 110, 255),
+			Color3.fromRGB(165, 150, 255),
+			Color3.fromRGB(80, 250, 255),
+		}
+		for i = 1, 4 do
+			ringVipArcs[i] = newRing(ringVipFolder, "VArc" .. i, arcCols[i], 0.08, 62, 0.06)
+		end
+		-- jari-jari tipis dekat ring luar
+		for i = 1, 8 do
+			ringVipSpokes[i] = newBox(ringVipFolder, "VSpoke" .. i, Color3.fromRGB(160, 245, 255), 0.2)
+		end
+		-- sparkle kecil berkelap-kelip
+		for i = 1, 4 do
+			ringVipNodes[i] = newBox(ringVipFolder, "VSpark" .. i, Color3.fromRGB(255, 255, 255), 0.0)
+		end
+		-- heksagon dalam tipis, muter pelan lawan arah hexagram
+		for i = 1, 6 do
+			ringVipHex[i] = newBox(ringVipFolder, "VHex" .. i, Color3.fromRGB(190, 255, 255), 0.1)
+		end
+		-- cincin pulse tipis + ripple yang mengembang lalu pudar
+		ringVipPulse = newRing(ringVipFolder, "VPulse", Color3.fromRGB(230, 220, 255), 0.35, 360, 0.04)
+		ringVipWave = newRing(ringVipFolder, "VWave", Color3.fromRGB(110, 245, 255), 0.35, 360, 0.07)
+		-- cincin inti terang di atas base biar warna VIP lebih cerah
+		ringVipCore = newRing(ringVipFolder, "VCore", Color3.fromRGB(140, 255, 255), 0.15, 360, 0.06)
+		-- sembunyikan dulu; nanti dinyalakan hanya saat VIP
+		for _, ad in ipairs(ringVipRunes) do ad.Visible = false end
+		for _, ad in ipairs(ringVipArcs) do ad.Visible = false end
+		for _, ad in ipairs(ringVipNodes) do ad.Visible = false end
+		for _, ad in ipairs(ringVipHex) do ad.Visible = false end
+		for _, ad in ipairs(ringVipSpokes) do ad.Visible = false end
+		ringVipBandIn.Visible = false
+		ringVipBandOut.Visible = false
+		ringVipPulse.Visible = false
+		ringVipWave.Visible = false
+		ringVipCore.Visible = false
 	end
 
 	local function setRing(ad, cf, radius, width)
@@ -19608,30 +19464,218 @@ HanxAutoParry = (function()
 		ad.CFrame = cf
 	end
 
+	-- dir = arah putaran (+1/-1), biar ekor komet selalu jatuh DI BELAKANG kepala,
+	-- gak peduli lengan ini muter searah atau kebalikan jarum jam.
+	local function placeSweepArm(segs, center, flat, radius, baseAngle, spin, spacingDeg, dir)
+		for i, seg in ipairs(segs) do
+			local offset = -dir * (i - 1) * math.rad(spacingDeg)
+			setRing(seg, center * CFrame.Angles(0, baseAngle + spin + offset, 0) * flat, radius, 0.3)
+		end
+	end
+
+	-- fade satu adornment relatif ke transparency dasarnya: ease=0 -> full invisible,
+	-- ease=1 -> transparency aslinya. base diambil SEBELUM dipanggil (lihat pemakaian di bawah).
+	local function fadeTo(ad, baseTransparency, easeVal)
+		ad.Transparency = 1 - (1 - baseTransparency) * easeVal
+	end
+
 	local function updateRingVisual(dt)
 		local tier = activeTier()
 		local char = LP.Character
 		local hrp = char and char:FindFirstChild("HumanoidRootPart")
 		local hum = char and char:FindFirstChildOfClass("Humanoid")
-		if not (tier and API.Enabled and API.RingOn and hrp and hum and hum.Health > 0) then
-			if ringFolder then hideRing() end
-			return
+		local wantShown = tier and API.Enabled and API.RingOn and hrp and hum and hum.Health > 0
+
+		-- [FIX RING MATI SAAT PINDAH LOBBY <-> GAME] Roblox bisa mengganti kamera saat teleport.
+		-- Folder ring ikut kamera lama dan ikut terhapus, jadi bangun ulang ring-nya.
+		local camNow = workspace.CurrentCamera
+		if ringFolder and (not ringFolder.Parent or ringFolder.Parent ~= camNow) then
+			hideRing()
 		end
-		if not (ringFolder and ringFolder.Parent) then buildRing() end
-		local radius = math.clamp(T[tier].Range, 2, 34)
-		local center = CFrame.new(hrp.Position + Vector3.new(0, RING_Y, 0))
+
+		if wantShown then
+			if ringState == "hidden" then
+				buildRing()
+				ringState = "opening"
+				ringAnimT = 0
+			elseif ringState == "closing" then
+				ringState = "opening" -- dibalik di tengah jalan, tetep mulus dari progress sekarang
+			end
+		else
+			if ringState == "opening" or ringState == "shown" then
+				ringState = "closing"
+			elseif ringState == "hidden" then
+				return -- udah ketutup, gak perlu ngapa-ngapain
+			end
+		end
+
+		if not (ringFolder and ringFolder.Parent) then return end
+
+		if ringState == "opening" then
+			ringAnimT = math.min(1, ringAnimT + dt / RING_OPEN_SEC)
+			if ringAnimT >= 1 then ringState = "shown" end
+		elseif ringState == "closing" then
+			ringAnimT = math.max(0, ringAnimT - dt / RING_CLOSE_SEC)
+			if ringAnimT <= 0 then
+				hideRing()
+				return
+			end
+		end
+		local openEase = ease(ringAnimT)
+
+		local targetRadius = math.clamp(T[tier or "free"].Range, 2, 34)
+		ringR = ringR and (ringR + (targetRadius - ringR) * math.min(1, dt * 6)) or targetRadius
+		-- radius visual "ngembang" dari kecil ke penuh pas buka, "ngempis" pas tutup
+		local radius = ringR * (0.35 + 0.65 * openEase)
+		-- pas closing, char/hrp bisa udah ilang (mati/respawn) - pakai posisi terakhir biar
+		-- animasi nutup tetep jalan mulus di tempat, bukan error/ngilang mendadak.
+		local centerPos = hrp and (hrp.Position + Vector3.new(0, RING_Y, 0)) or ringLastCenterPos
+		if not centerPos then return end
+		ringLastCenterPos = centerPos
+		local center = CFrame.new(centerPos)
 		-- sumbu silinder adornment = Z, diputar supaya rebah di lantai
 		local flat = CFrame.Angles(math.rad(90), 0, 0)
+		-- muter lebih kenceng pas masih kecil/baru buka, kesan "spin-up" baru nyala
+		ringT = (ringT + dt * (1 + (1 - openEase) * 1.8)) % (math.pi * 20)
+
 		setRing(ringBase, center * flat, radius)
+		fadeTo(ringBase, 0.25, openEase)
+		local breathe = 0.5 + 0.5 * math.sin(ringT * 1.6) -- nafas pelan, hidup walau diem
+		setRing(ringGlowOut, center * flat, radius + 0.55, 2.2)
+		setRing(ringGlowIn, center * flat, radius - 0.25, 1.0)
+		fadeTo(ringGlowOut, 0.84 + 0.08 * breathe, openEase)
+		fadeTo(ringGlowIn, 0.86 + 0.06 * breathe, openEase)
+		-- lingkaran kedua, radius lebih kecil, muter lambat ke arah SEBALIKNYA dari base/rune
+		-- band - "layered circle" ala magic circle referensi, bukan satu garis tunggal.
+		local midSpin = -ringT * 0.5
+		setRing(ringMid, center * CFrame.Angles(0, midSpin, 0) * flat, radius * 0.82, 0.05)
+		fadeTo(ringMid, 0.4, openEase)
+
 		local vip = tier == "vip"
-		ringArc.Visible, ringArc2.Visible, ringGlow.Visible = vip, vip, vip
+		for _, s in ipairs(ringSweepB) do s.Visible = vip end
+		local spin = ringT * (vip and 1.4 or 0.9)
+		placeSweepArm(ringSweepA, center, flat, radius + 0.03, 0, spin, 10, 1)
 		if vip then
-			ringT = (ringT + dt) % (math.pi * 20)
-			local spin = ringT * 1.6
-			setRing(ringArc, center * CFrame.Angles(0, spin, 0) * flat, radius + 0.02, 0.22)
-			setRing(ringArc2, center * CFrame.Angles(0, spin + math.pi, 0) * flat, radius + 0.02, 0.22)
-			setRing(ringGlow, center * flat, radius - 0.15, 0.7)
-			ringGlow.Transparency = 0.83 + 0.07 * math.sin(ringT * 2.4)
+			placeSweepArm(ringSweepB, center, flat, radius + 0.03, math.pi, -spin, 8, -1)
+		end
+		for i, seg in ipairs(ringSweepA) do fadeTo(seg, (i == 1) and 0.08 or (0.25 + (i - 1) / #ringSweepA * 0.65), openEase) end
+		if vip then
+			for i, seg in ipairs(ringSweepB) do fadeTo(seg, (i == 1) and 0.0 or (0.12 + (i - 1) / #ringSweepB * 0.5), openEase) end
+		end
+
+		-- tick ring: muter lambat berlawanan arah dari sweep, kesan radar HUD yang hidup
+		local tickSpin = -ringT * 0.3
+		for i, tick in ipairs(ringTicks) do
+			local ang = tickSpin + (i - 1) * (math.pi * 2 / #ringTicks)
+			local cf = center * CFrame.Angles(0, ang, 0) * flat
+			setRing(tick, cf, radius - 0.08, 0.06)
+			fadeTo(tick, 0.3 + 0.15 * math.sin(ringT * 2 + i), openEase)
+		end
+
+		-- sigil dalem: segitiga ganda muter pelan, arah berlawanan satu sama lain (gaya gear
+		-- astrolab/containment circle). hexR relatif ke radius biar ikut gede/kecil pas resize.
+		local hexR = radius * 0.56
+		local hexSpinA = ringT * 0.22
+		local hexSpinB = -ringT * 0.22 + math.pi / 6 -- offset 30° biar dua segitiga gak numpuk pas vip nyala
+		local function hexPoints(spin)
+			local p = {}
+			for i = 1, 6 do p[i] = circlePoint(centerPos, hexR, spin + (i - 1) * (math.pi / 3)) end
+			return p
+		end
+		local pA = hexPoints(hexSpinA)
+		local edgesA = { { 1, 3 }, { 3, 5 }, { 5, 1 } }
+		for i, e in ipairs(edgesA) do
+			setLine(ringHexA[i], pA[e[1]], pA[e[2]], 0.08)
+			fadeTo(ringHexA[i], 0.3, openEase)
+		end
+		for _, b in ipairs(ringHexB) do b.Visible = vip end
+		if vip then
+			local pB = hexPoints(hexSpinB)
+			local edgesB = { { 2, 4 }, { 4, 6 }, { 6, 2 } }
+			for i, e in ipairs(edgesB) do
+				setLine(ringHexB[i], pB[e[1]], pB[e[2]], 0.11)
+				fadeTo(ringHexB[i], 0.08, openEase)
+			end
+		end
+
+		-- ===== EFEK TAMBAHAN KHUSUS VIP (Free tidak berubah) =====
+		if ringVipFolder then
+			for _, ad in ipairs(ringVipRunes) do ad.Visible = vip end
+			for _, ad in ipairs(ringVipArcs) do ad.Visible = vip end
+			for _, ad in ipairs(ringVipNodes) do ad.Visible = vip end
+			for _, ad in ipairs(ringVipHex) do ad.Visible = vip end
+			for _, ad in ipairs(ringVipSpokes) do ad.Visible = vip end
+			if ringVipBandIn then ringVipBandIn.Visible = vip end
+			if ringVipBandOut then ringVipBandOut.Visible = vip end
+			if ringVipPulse then ringVipPulse.Visible = vip end
+			if ringVipWave then ringVipWave.Visible = vip end
+			if ringVipCore then ringVipCore.Visible = vip end
+		end
+		if vip and ringVipFolder then
+			-- napas pelan: semua radius VIP ikut mengembang-kempis tipis biar ga kaku
+			local vb = 1 + 0.02 * math.sin(ringT * 1.5)
+			-- cincin inti terang: tebal & terangnya ikut berdenyut
+			setRing(ringVipCore, center * flat, radius, 0.045 + 0.03 * (0.5 + 0.5 * math.sin(ringT * 3)))
+			fadeTo(ringVipCore, 0.04 + 0.16 * (0.5 + 0.5 * math.sin(ringT * 3)), openEase)
+			-- band rune: dua garis pembatas + aksara yang muter pelan
+			local bandPulse = 0.5 + 0.5 * math.sin(ringT * 1.8)
+			setRing(ringVipBandIn, center * flat, (radius + 0.07) * vb + 0.02 * math.sin(ringT * 1.9), 0.032)
+			fadeTo(ringVipBandIn, 0.1 + 0.18 * bandPulse, openEase)
+			setRing(ringVipBandOut, center * flat, (radius + 0.34) * vb + 0.03 * math.sin(ringT * 1.9 + 0.8), 0.035)
+			fadeTo(ringVipBandOut, 0.08 + 0.2 * bandPulse, openEase)
+			local vRuneSpin = ringT * 0.22 + 0.06 * math.sin(ringT * 0.7)
+			for i, tick in ipairs(ringVipRunes) do
+				local ang = vRuneSpin + (i - 1) * (math.pi * 2 / #ringVipRunes)
+				local wave = 0.5 + 0.5 * math.sin(ringT * 3 - i * 0.55) -- gelombang terang jalan keliling
+				local rr = (radius + 0.13 + ((i % 2 == 0) and 0.07 or 0)) * vb + 0.02 * math.sin(ringT * 3 - i * 0.55)
+				setRing(tick, center * CFrame.Angles(0, ang, 0) * flat, rr, 0.055)
+				fadeTo(tick, 0.02 + 0.3 * wave, openEase)
+			end
+			-- busur energi dalam, 4 potong, putarannya naik-turun biar ga monoton
+			local arcSpin = -ringT * 0.62 - 0.22 * math.sin(ringT * 0.8)
+			for i, arc in ipairs(ringVipArcs) do
+				local a0 = arcSpin + (i - 1) * (math.pi * 2 / #ringVipArcs)
+				local rr = radius * 0.88 + 0.035 * math.sin(ringT * 2 + i * 0.9)
+				setRing(arc, center * CFrame.Angles(0, a0, 0) * flat, rr, 0.06)
+				fadeTo(arc, 0.02 + 0.22 * (0.5 + 0.5 * math.sin(ringT * 2.4 + i * 1.7)), openEase)
+			end
+			-- jari-jari tipis dekat ring luar, panjang tiap spoke beda & berdenyut
+			local spokeSpin = ringT * 0.2 + 0.1 * math.sin(ringT * 0.9)
+			for i, spoke in ipairs(ringVipSpokes) do
+				local ang = spokeSpin + (i - 1) * (math.pi * 2 / #ringVipSpokes)
+				local dir = Vector3.new(math.cos(ang), 0, math.sin(ang))
+				local rIn = radius * 0.62 + 0.02 * math.sin(ringT * 2.2 + i)
+				local rOut = radius * (0.80 + 0.035 * math.sin(ringT * 2 + i * 0.8))
+				setLine(spoke, centerPos + dir * rIn, centerPos + dir * rOut, 0.05)
+				fadeTo(spoke, 0.08 + 0.18 * (0.5 + 0.5 * math.sin(ringT * 2.4 - i * 0.6)), openEase)
+			end
+			-- sparkle: 8 titik, ada yang muter searah dan kebalikan, kelap-kelip cepat
+			for i, node in ipairs(ringVipNodes) do
+				local dirF = (i % 2 == 0) and 1 or -1
+				local ang = dirF * ringT * (0.35 + 0.06 * (i % 4)) + i * (math.pi * 2 / #ringVipNodes)
+				local rr = radius * (0.58 + 0.09 * ((i % 4) / 3)) + 0.02 * math.sin(ringT * 3 + i)
+				local pos = circlePoint(centerPos, rr, ang)
+				local tw = 0.5 + 0.5 * math.sin(ringT * 6 + i * 2.3)
+				local half = 0.05 + 0.04 * tw
+				setLine(node, pos - Vector3.new(half, 0, 0), pos + Vector3.new(half, 0, 0), 0.1)
+				fadeTo(node, 0.02 + 0.38 * tw, openEase)
+			end
+			-- heksagon dalam: ukuran ikut bernapas, putarannya sedikit goyang
+			local innerR = radius * (0.4 + 0.028 * math.sin(ringT * 1.5))
+			local innerSpin = -ringT * 0.35 + 0.18 * math.sin(ringT * 0.7)
+			local ip = {}
+			for i = 1, 6 do ip[i] = circlePoint(centerPos, innerR, innerSpin + (i - 1) * (math.pi / 3)) end
+			for i = 1, 6 do
+				setLine(ringVipHex[i], ip[i], ip[i % 6 + 1], 0.07)
+				fadeTo(ringVipHex[i], 0.05 + 0.16 * (0.5 + 0.5 * math.sin(ringT * 2.6 - i * 0.7)), openEase)
+			end
+			-- cincin pulse tipis di dalam base
+			setRing(ringVipPulse, center * flat, radius * (0.92 + 0.02 * math.sin(ringT * 2.1)), 0.025 + 0.02 * (0.5 + 0.5 * math.sin(ringT * 2.1)))
+			fadeTo(ringVipPulse, 0.32 + 0.28 * math.sin(ringT * 2.1), openEase)
+			-- ripple mengembang keluar lalu pudar, garisnya makin tipis saat melebar
+			ringWaveT = (ringWaveT + dt * 0.7) % 1
+			setRing(ringVipWave, center * flat, radius + 0.1 + ringWaveT * 1.9, 0.03 + 0.09 * (1 - ringWaveT))
+			fadeTo(ringVipWave, 0.02 + ringWaveT * 0.8, openEase)
 		end
 	end
 
@@ -20440,8 +20484,11 @@ HanxKillerTools = (function()
 		local okT, teamName = pcall(function()
 			return plr.Team and plr.Team.Name or ""
 		end)
-		if okT and type(teamName) == "string" and string.find(string.lower(teamName), "killer", 1, true) then
-			return "killer"
+		if okT and type(teamName) == "string" then
+			local tl = string.lower(teamName)
+			if string.find(tl, "killer", 1, true) or string.find(tl, "murder", 1, true) or string.find(tl, "slasher", 1, true) or string.find(tl, "hunter", 1, true) then
+				return "killer"
+			end
 		end
 		local char = plr.Character
 		if char then
@@ -20458,6 +20505,41 @@ HanxKillerTools = (function()
 	end
 	local function localIsKiller()
 		return roleOf(LocalPlayer) == "killer"
+	end
+	local BUSY_ATTRS = {
+		iscarrying = true, carrying = true, iscarry = true, iscarried = true, carried = true,
+		iscarryingbody = true, isgrabbing = true, grabbing = true, isgrab = true, grabbed = true,
+		ishooked = true, hooked = true, ishanging = true, hanging = true, ishang = true,
+		isholding = true, holding = true,
+	}
+	local function isBusyState(inst)
+		if not inst then return false end
+		local ok, attrs = pcall(function() return inst:GetAttributes() end)
+		if ok and type(attrs) == "table" then
+			for k, v in pairs(attrs) do
+				if v == true and type(k) == "string" and BUSY_ATTRS[string.lower(k)] then
+					return true
+				end
+			end
+		end
+		return false
+	end
+	local function localIsBusy()
+		-- true saat lokal killer sedang gendong / gantung lawan
+		if isBusyState(LocalPlayer) then return true end
+		local char = LocalPlayer.Character
+		if char and isBusyState(char) then return true end
+		-- cek juga apakah ada lawan yang sedang digendong oleh kita
+		for _, plr in ipairs(Players:GetPlayers()) do
+			if plr ~= LocalPlayer and plr.Character and isBusyState(plr.Character) then
+				local okD, d = pcall(function()
+					local a, b = char and char:FindFirstChild("HumanoidRootPart"), plr.Character:FindFirstChild("HumanoidRootPart")
+					return a and b and (a.Position - b.Position).Magnitude or 999
+				end)
+				if okD and d and d <= 8 then return true end
+			end
+		end
+		return false
 	end
 
 	-- ===== 1. ANTI BLIND =====
@@ -20818,7 +20900,7 @@ HanxKillerTools = (function()
 
 	-- ===== 4. AIMLOCK M1 KILLER (Aim Lock Legit) =====
 	local aimM1 = {
-		On = false, Distance = 120, Smooth = 0.25, Head = false, HoldMode = false, ZombieTarget = false,
+		On = false, Distance = 120, LockDist = 22, Smooth = 0.25, Head = false, HoldMode = false, ZombieTarget = false,
 		Conn = nil, Target = nil, LastDir = nil, Timer = 0, Holding = false,
 		InputInited = false, InputConns = {}, ButtonsHooked = {},
 		RoleKiller = false, RoleCheckT = 0,
@@ -20923,7 +21005,7 @@ HanxKillerTools = (function()
 
 	local function aimTargetValid(plr, char, hum)
 		if not char or not hum or hum.Health <= 0 then return false end
-		if hum.Health < 50 then return false end
+		if hum.Health <= 10 then return false end
 		local okH, hooked = pcall(function() return char:GetAttribute("IsHooked") end)
 		if okH and hooked then return false end
 		local okC, carried = pcall(function() return char:GetAttribute("IsCarried") end)
@@ -20954,14 +21036,15 @@ HanxKillerTools = (function()
 		if not hrp then return nil end
 		local pos = hrp.Position
 		local margin = 0.1
-		local best, bestDist = nil, aimM1.Distance
+		local lockMax = math.min(tonumber(aimM1.Distance) or 120, tonumber(aimM1.LockDist) or 22)
+		local best, bestDist = nil, lockMax
 		if aimM1.ZombieTarget then
 			ensureZombieCache()
 			if currentTarget and typeof(currentTarget) == "Instance" and not currentTarget:IsA("Player") then
 				local root = getModelRoot(currentTarget)
 				if root and root:IsA("BasePart") and currentTarget.Parent then
 					local d = (root.Position - pos).Magnitude
-					if d <= aimM1.Distance then
+					if d <= lockMax then
 						best = currentTarget
 						bestDist = d - margin
 					end
@@ -20985,7 +21068,7 @@ HanxKillerTools = (function()
 			end
 			return best
 		end
-		local maxDist = tonumber(aimM1.Distance) or 120
+		local maxDist = lockMax
 		local picked = aimPick.Target
 		if picked then
 			if typeof(picked) == "Instance" and picked:IsA("Player") and picked.Parent == Players and picked ~= LocalPlayer then
@@ -21076,7 +21159,10 @@ HanxKillerTools = (function()
 					if aimTargetValid(plr, ch, hum) and roleOf(plr) ~= "killer" then
 						local p = aimPartPos(ch)
 						if p then
-							list[#list + 1] = { Player = plr, Dist = (p - pos).Magnitude }
+							local d = (p - pos).Magnitude
+							if d <= (tonumber(aimM1.LockDist) or 22) then
+								list[#list + 1] = { Player = plr, Dist = d }
+							end
 						end
 					end
 				end
@@ -21420,8 +21506,13 @@ HanxKillerTools = (function()
 				end
 			end
 			if not aimM1.RoleKiller then return end
+			if localIsBusy() then
+				aimM1.Target = nil
+				aimM1.LastDir = nil
+				return
+			end
 			aimM1.Timer = aimM1.Timer + (tonumber(dt) or 0.016)
-			if aimM1.Timer >= 0.1 then
+			if aimM1.Timer >= 0.05 then
 				aimM1.Timer = 0
 				aimM1.Target = findAimTarget(aimM1.Target)
 			end
@@ -21464,22 +21555,23 @@ HanxKillerTools = (function()
 			local camCF = cam.CFrame
 			local camPos = camCF.Position
 			local look = camCF.LookVector
-			local smooth = HV.safeClamp(tonumber(aimM1.Smooth) or 0.25, 0.01, 0.5)
 			local want = targetPos - camPos
 			local camDist = want.Magnitude
 			local targetDist = (targetPos - hrp.Position).Magnitude
-			local dir
-			if camDist >= 4 and targetDist >= 1.5 then
+			local lockMax = math.min(tonumber(aimM1.Distance) or 120, tonumber(aimM1.LockDist) or 22)
+			if targetDist > lockMax then
+				aimM1.Target = nil
+				aimM1.LastDir = nil
+				return
+			end
+			local dir = look
+			if camDist >= 1 then
 				dir = want.Unit
 				aimM1.LastDir = dir
 			elseif aimM1.LastDir then
 				dir = aimM1.LastDir
-			else
-				dir = look
 			end
-			local newLook = look:Lerp(dir, smooth)
-			if newLook.Magnitude < 0.001 then return end
-			cam.CFrame = CFrame.new(camPos, camPos + newLook)
+			cam.CFrame = CFrame.new(camPos, camPos + dir)
 			local hum = char:FindFirstChildOfClass("Humanoid")
 			if hum and not hum.AutoRotate then
 				local lookVec = cam.CFrame.LookVector
@@ -22548,6 +22640,11 @@ HanxAutoRun = (function()
 	-- tidak fokus (misal lagi buka browser/Discord), Shift tetap ditekan ke
 	-- aplikasi lain sehingga ketikan jadi huruf besar / shortcut kacau.
 	-- Sekarang Auto Run hanya menahan Shift saat jendela Roblox fokus.
+	-- [FIX BUG MENCET KEMANA-MANA] Dulu Auto Run pakai keypress/keyrelease global.
+	-- Itu menekan tombol Shift di sistem operasi, jadi ikut nyangkut ke aplikasi lain
+	-- (browser, Discord, chat) dan bikin Shift terasa ditekan terus.
+	-- Sekarang HANYA pakai VirtualInputManager: tombol dikirim khusus ke Roblox.
+	-- Kalau tidak tersedia, Auto Run PC tidak mengirim tombol sama sekali.
 	local focused = true
 	pcall(function()
 		if type(UIS.WindowFocused) == "boolean" then focused = UIS.WindowFocused end
@@ -22555,26 +22652,23 @@ HanxAutoRun = (function()
 	local focusConns = {}
 	local pressShift
 	local bindFocus
+	local shiftHeld = false
 	local function isFocused()
 		return focused == true
 	end
 	pressShift = function(down)
-		if down and not isFocused() then
-			-- Jendela Roblox tidak fokus: jangan kirim tombol ke aplikasi lain.
-			if type(keyrelease) == "function" then pcall(function() keyrelease(0x10) end) end
+		down = (down == true)
+		if not VirtualInputManager then return false end
+		if not down and not shiftHeld then return true end
+		if down and isFocused() == false then
 			return false
 		end
-		if type(keypress) == "function" and type(keyrelease) == "function" then
-			local ok1 = pcall(function()
-				if down then keypress(0x10) else keyrelease(0x10) end
-			end)
-			if ok1 then return true end
-		end
-		if VirtualInputManager then
-			local ok2 = pcall(function()
-				VirtualInputManager:SendKeyEvent(down, Enum.KeyCode.LeftShift, false, game)
-			end)
-			if ok2 then return true end
+		local ok = pcall(function()
+			VirtualInputManager:SendKeyEvent(down, Enum.KeyCode.LeftShift, false, game)
+		end)
+		if ok then
+			shiftHeld = down
+			return true
 		end
 		return false
 	end
@@ -24936,75 +25030,180 @@ function HV.buildSurvivor()
 		return nil, nil, nil, math.huge
 	end
 
-	local function showHitTag(kc, hitPos)
+	local function getHitTagEntry(kc, create)
+		local adornee = kc:FindFirstChild("Head") or kc:FindFirstChild("HumanoidRootPart") or kc:FindFirstChildWhichIsA("BasePart", true)
+		if not adornee then return nil end
+		local entry = hitCache[kc]
+		if (not entry or not entry.gui or not entry.gui.Parent) and create then
+			local bb = Instance.new("BillboardGui")
+			bb.Name = "HanxHub_TofHitTag"
+			bb.Size = UDim2.fromOffset(230, 32)
+			bb.StudsOffset = Vector3.new(0, 3.2, 0)
+			bb.AlwaysOnTop = true
+			bb.MaxDistance = HV.safeClamp(getVipRange() + 80, 150, 1200)
+			bb.Adornee = adornee
+
+			local pill = Instance.new("Frame")
+			pill.Name = "Pill"
+			pill.Size = UDim2.fromScale(1, 1)
+			pill.BackgroundColor3 = Color3.fromRGB(22, 15, 38)
+			pill.BackgroundTransparency = 0.15
+			pill.BorderSizePixel = 0
+			pill.Parent = bb
+			local corner = Instance.new("UICorner")
+			corner.CornerRadius = UDim.new(0, 9)
+			corner.Parent = pill
+			local stroke = Instance.new("UIStroke")
+			stroke.Color = Color3.fromRGB(224, 130, 255)
+			stroke.Thickness = 1.4
+			stroke.Transparency = 0.1
+			stroke.Parent = pill
+
+			-- Ikon gaya Lucide (garis tipis), sama seperti ikon menu hub.
+			local icon = HV.addIcon(pill, "clock", 14, Color3.fromRGB(224, 130, 255), UDim2.new(0, 8, 0.5, 0), Vector2.new(0, 0.5))
+
+			local lbl = Instance.new("TextLabel")
+			lbl.Size = UDim2.new(1, -36, 1, 0)
+			lbl.Position = UDim2.fromOffset(27, 0)
+			lbl.BackgroundTransparency = 1
+			lbl.Font = Enum.Font.GothamBold
+			lbl.Text = ""
+			lbl.TextScaled = true
+			lbl.TextColor3 = Color3.fromRGB(244, 238, 255)
+			lbl.TextStrokeTransparency = 0.6
+			lbl.TextStrokeColor3 = Color3.fromRGB(20, 8, 35)
+			lbl.Parent = pill
+
+			local parent = HV.GUIParent or LP:FindFirstChildOfClass("PlayerGui") or HV.CoreGui
+			if not parent then bb:Destroy(); return nil end
+			local okParent = pcall(function() bb.Parent = parent end)
+			if not okParent then
+				local fb = LP:FindFirstChildOfClass("PlayerGui")
+				if not (fb and pcall(function() bb.Parent = fb end)) then bb:Destroy(); return nil end
+			end
+			entry = { gui = bb, label = lbl, seq = 0, icon = icon, stroke = stroke, pill = pill }
+			hitCache[kc] = entry
+		end
+		if entry and entry.gui and entry.gui.Parent then
+			entry.gui.Adornee = adornee
+			return entry
+		end
+		return nil
+	end
+
+	local function setShotIconAlpha(icon, alpha)
+		if not icon then return end
+		pcall(function()
+			if icon:IsA("ImageLabel") then
+				icon.ImageTransparency = alpha
+			elseif icon:IsA("TextLabel") then
+				icon.TextTransparency = alpha
+			end
+		end)
+	end
+
+	-- Tampilkan teks status di atas killer. hold <= 0 = tetap tampil sampai diganti.
+	local function showShotTag(kc, text, color, hold, aimPos)
 		if not (isVipActive() and isOn(HV.FeatureState.TofVipHitText)) or not kc or not kc.Parent then return end
 		pcall(function()
-			local adornee = kc:FindFirstChild("Head") or kc:FindFirstChild("HumanoidRootPart") or kc:FindFirstChildWhichIsA("BasePart", true)
-			if not adornee then return end
-
-			local entry = hitCache[kc]
-			if not entry or not entry.gui or not entry.gui.Parent then
-				local bb = Instance.new("BillboardGui")
-				bb.Name = "HanxHub_TofHitTag"
-				bb.Size = UDim2.fromOffset(110, 32)
-				bb.StudsOffset = Vector3.new(0, 3.2, 0)
-				bb.AlwaysOnTop = true
-				bb.MaxDistance = HV.safeClamp(getVipRange() + 80, 150, 1200)
-				bb.Adornee = adornee
-
-				local lbl = Instance.new("TextLabel")
-				lbl.Size = UDim2.fromScale(1, 1)
-				lbl.BackgroundTransparency = 1
-				lbl.Font = Enum.Font.GothamBlack
-				lbl.Text = "HIT!"
-				lbl.TextScaled = true
-				lbl.TextColor3 = Color3.fromRGB(224, 130, 255)
-				lbl.TextStrokeTransparency = 0.15
-				lbl.TextStrokeColor3 = Color3.fromRGB(20, 8, 35)
-				lbl.Parent = bb
-
-				local parent = HV.GUIParent or LP:FindFirstChildOfClass("PlayerGui") or HV.CoreGui
-				if not parent then bb:Destroy(); return end
-				local okParent = pcall(function() bb.Parent = parent end)
-				if not okParent then
-					local fb = LP:FindFirstChildOfClass("PlayerGui")
-					if not (fb and pcall(function() bb.Parent = fb end)) then bb:Destroy(); return end
-				end
-				entry = { gui = bb, label = lbl, seq = 0 }
-				hitCache[kc] = entry
-			end
-
+			local entry = getHitTagEntry(kc, true)
+			if not entry then return end
 			entry.seq += 1
 			local seq = entry.seq
-			entry.gui.Adornee = adornee
 
 			local distTxt = ""
 			local myRoot = LP.Character and (LP.Character:FindFirstChild("HumanoidRootPart") or LP.Character:FindFirstChild("Head"))
-			if typeof(hitPos) == "Vector3" and myRoot and myRoot:IsA("BasePart") then
-				distTxt = string.format(" [%dm]", math.floor((hitPos - myRoot.Position).Magnitude))
+			if typeof(aimPos) == "Vector3" and myRoot and myRoot:IsA("BasePart") then
+				distTxt = string.format(" [%dm]", math.floor((aimPos - myRoot.Position).Magnitude))
 			end
 
-			entry.label.Text = "HIT!" .. distTxt
+			local c = color or Color3.fromRGB(224, 130, 255)
+			entry.label.Text = text .. distTxt
+			entry.label.TextColor3 = Color3.fromRGB(244, 238, 255)
 			entry.label.TextTransparency = 0
-			entry.label.TextStrokeTransparency = 0.15
+			entry.label.TextStrokeTransparency = 0.6
 			entry.gui.StudsOffset = Vector3.new(0, 3.2, 0)
+			if entry.icon then
+				local iconName = "clock"
+				if text == "STUN" then iconName = "zap"
+				elseif text == "HIT" then iconName = "check"
+				elseif text == "SERVER REJECTED" then iconName = "ban"
+				elseif string.sub(text, 1, 4) == "MISS" then iconName = "x" end
+				pcall(HV.setIconGlyph, entry.icon, iconName, 14, c)
+				setShotIconAlpha(entry.icon, 0)
+			end
+			if entry.stroke then
+				pcall(function() entry.stroke.Color = c end)
+				pcall(function() entry.stroke.Transparency = 0.1 end)
+			end
+			if entry.pill then
+				pcall(function() entry.pill.BackgroundTransparency = 0.15 end)
+			end
 
+			if not hold or hold <= 0 then return end
 			task.spawn(function()
 				local t0 = os.clock()
-				while os.clock() - t0 < 0.7 do
+				while os.clock() - t0 < hold do
 					if HV.unloaded or not HV.isTokenValid() or entry.seq ~= seq or not entry.gui or not entry.gui.Parent then return end
-					local a = HV.safeClamp((os.clock() - t0) / 0.7, 0, 1)
-					entry.gui.StudsOffset = Vector3.new(0, 3.2 + a * 1.3, 0)
-					entry.label.TextTransparency = a * 0.85
-					entry.label.TextStrokeTransparency = 0.15 + a * 0.7
+					local a = HV.safeClamp((os.clock() - t0) / hold, 0, 1)
+					entry.gui.StudsOffset = Vector3.new(0, 3.2 + a * 1.1, 0)
+					if a > 0.7 then
+						local f = (a - 0.7) / 0.3
+							entry.label.TextTransparency = f
+						entry.label.TextStrokeTransparency = 0.6 + f * 0.4
+						setShotIconAlpha(entry.icon, f)
+						if entry.stroke then pcall(function() entry.stroke.Transparency = 0.1 + f * 0.9 end) end
+						if entry.pill then pcall(function() entry.pill.BackgroundTransparency = 0.15 + f * 0.85 end) end
+					end
 					task.wait(0.03)
 				end
 				if entry.seq == seq and entry.gui and entry.gui.Parent then
 					entry.label.TextTransparency = 1
 					entry.label.TextStrokeTransparency = 1
+					setShotIconAlpha(entry.icon, 1)
+					if entry.stroke then pcall(function() entry.stroke.Transparency = 1 end) end
+					if entry.pill then pcall(function() entry.pill.BackgroundTransparency = 1 end) end
 				end
 			end)
 		end)
+	end
+
+	-- Deteksi stun asli pada killer (atribut atau animasi stun), bukan sekadar kunci target.
+	local TOF_STUN_ATTRS = { "Stunned", "IsStunned", "Stun", "StunActive", "Parried", "IsParried", "HitStun" }
+	local TOF_STUN_ANIMS = { "stun", "parri", "wallhit", "wipe", "machete" }
+	local function tofStunSignals(kc, hum)
+		local attr, animHit = false, false
+		for _, inst in ipairs({ kc, hum }) do
+			if inst then
+				for _, name in ipairs(TOF_STUN_ATTRS) do
+					local ok, v = pcall(function() return inst:GetAttribute(name) end)
+					if ok and (v == true or (type(v) == "number" and v > 0)) then attr = true end
+				end
+			end
+		end
+		if not animHit and hum then
+			local okA, an = pcall(function() return hum:FindFirstChildOfClass("Animator") end)
+			if okA and an then
+				local okT, tracks = pcall(function() return an:GetPlayingAnimationTracks() end)
+				if okT and type(tracks) == "table" then
+					for i = 1, #tracks do
+						local t = tracks[i]
+						local playing = false
+						pcall(function() playing = t.IsPlaying end)
+						if playing then
+							local nm = ""
+							pcall(function() nm = t.Name or "" end)
+							if nm == "" then pcall(function() if t.Animation then nm = t.Animation.Name or "" end end) end
+							nm = string.lower(string.gsub(tostring(nm), "%s+", ""))
+							for _, kw in ipairs(TOF_STUN_ANIMS) do
+								if string.find(nm, kw, 1, true) then animHit = true; break end
+							end
+						end
+					end
+				end
+			end
+		end
+		return attr, animHit
 	end
 
 	local function clearHitTags()
@@ -25279,35 +25478,79 @@ function HV.buildSurvivor()
 		return Vector3.new(v.X, v.Y * 0.35, v.Z) -- loncat/jatuh tidak ikut diprediksi penuh
 	end
 
-	-- [VIP FIX] Kecepatan reaktif (jendela ~0.10 detik) untuk killer yang zigzag / berhenti / banting arah mendadak.
+	-- [HANX FIX] Kecepatan reaktif (jendela ~0.07 detik) untuk killer yang zigzag / berhenti / banting arah mendadak.
+	-- Kecepatan live dari engine (AssemblyLinearVelocity) dipakai lebih dulu supaya lead tidak tertinggal.
 	local function getReactiveVel(kc)
+		local now = os.clock()
+		local hrp = kc and (kc:FindFirstChild("HumanoidRootPart") or kc:FindFirstChild("Torso"))
+		if hrp and hrp:IsA("BasePart") then
+			local lv = hrp.AssemblyLinearVelocity
+			local flatMag = Vector3.new(lv.X, 0, lv.Z).Magnitude
+			if flatMag >= 0.5 and flatMag < 150 then
+				-- [HANX PATCH] ANTI MISS: kecepatan aneh (kena knockback / teleport) dibatasi
+				-- supaya lead tidak melompat jauh ke depan killer.
+				local flat = Vector3.new(lv.X, 0, lv.Z)
+				if flat.Magnitude > 40 then flat = flat.Unit * 40 end
+				return Vector3.new(flat.X, lv.Y * 0.35, flat.Z)
+			end
+		end
 		local list = velHist[kc]
 		if not list or #list < 2 then return Vector3.zero end
-		local now = os.clock()
 		local last = list[#list]
 		if now - last.t > 0.25 then return Vector3.zero end
 		local first = list[1]
 		for i = #list, 1, -1 do
-			if last.t - list[i].t >= 0.10 then first = list[i]; break end
+			if last.t - list[i].t >= 0.07 then first = list[i]; break end
 		end
 		local dt = last.t - first.t
-		if dt < 0.03 then return Vector3.zero end
+		if dt < 0.02 then return Vector3.zero end
 		local v = (last.p - first.p) / dt
 		if v.Magnitude > 150 then return Vector3.zero end
 		return Vector3.new(v.X, v.Y * 0.35, v.Z)
 	end
 
 	local lastTrackSample = 0
+	-- [HANX FIX] Kecepatan beberapa saat lalu (~0.15-0.30 detik), untuk mendeteksi killer yang zigzag / juke agresif.
+	local function getPastVel(kc)
+		local list = velHist[kc]
+		if not list or #list < 2 then return Vector3.zero end
+		local now = os.clock()
+		local last = list[#list]
+		if now - last.t > 0.25 then return Vector3.zero end
+		local old = list[1]
+		local dt = last.t - old.t
+		if dt < 0.08 then return Vector3.zero end
+		local v = (last.p - old.p) / dt
+		if v.Magnitude > 150 then return Vector3.zero end
+		return Vector3.new(v.X, 0, v.Z)
+	end
+	-- [HANX FIX] Pengali lead saat killer berbelok agresif: makin tajam beloknya, makin kecil lead.
+	local function jukeLeadMult(kc, fast)
+		local past = getPastVel(kc)
+		local ff = Vector3.new(fast.X, 0, fast.Z)
+		if ff.Magnitude < 3 or past.Magnitude < 3 then return 1 end
+		local dot = past.Unit:Dot(ff.Unit)
+		if dot < 0.15 then return 0.35 end -- balik arah / zigzag tajam
+		if dot < 0.55 then return 0.6 end -- belok sedang
+		return 1
+	end
 	HV.trackConn(RunService.Heartbeat:Connect(function()
 		if HV.unloaded then return end
 		if not (isVipActive() or isFreeActive()) then return end
 		local now = os.clock()
-		if (now - lastTrackSample) < (HV.FeatureState.SlowMode and 0.09 or 0.03) then return end
+		if (now - lastTrackSample) < (HV.FeatureState.SlowMode and 0.09 or 0.025) then return end
 		lastTrackSample = now
 		for _, p in ipairs(Players:GetPlayers()) do
 			local pc = p ~= LP and p.Character
 			if pc and isKillerModel(p, pc) then
 				trackKillerSample(pc, now)
+			end
+		end
+		-- [HANX FIX] Killer bot (bukan pemain, di dalam Map) juga ikut dilacak.
+		-- Dulu hanya pemain yang dilacak, jadi killer bot selalu dianggap diam dan tembakan meleset saat dia bergerak.
+		for _, kc in ipairs({ vipStickyTarget, freeStickyTarget, lastKillCache.char }) do
+			if kc and kc.Parent and not Players:GetPlayerFromCharacter(kc) then
+				trackKillerSample(kc, now)
 			end
 		end
 	end))
@@ -25317,6 +25560,12 @@ function HV.buildSurvivor()
 		return HV.safeClamp(tonumber(HV.FeatureState.TofVipBulletSpeed) or 800, 200, 3000)
 	end
 	
+	-- [HANX PATCH] KALIBRASI LEAD OTOMATIS: faktor ini menyesuaikan panjang lead dari hasil tembakan.
+	-- Tembakan meleset karena peluru kelebihan lead -> faktor turun.
+	-- Meleset karena peluru kurang lead -> faktor naik. Faktor dibatasi 0.55 - 1.45.
+	local tofLeadCalib = 1.0
+	HV.SharedEnv.HanxTofLeadCalib = function() return tofLeadCalib end
+
 	local pingCache, pingAt = 0, 0
 	local function getLatency()
 		local now = os.clock()
@@ -25329,7 +25578,8 @@ function HV.buildSurvivor()
 			pingCache = math.clamp((tonumber(ms) or 0) / 1000, 0, 0.6)
 		end
 		local comp = HV.safeClamp(tonumber(HV.FeatureState.TofVipPingComp) or 60, 0, 200) / 100
-		return pingCache * comp
+		-- [HANX PATCH] ANTI MISS: saat ping naik mendadak, lead jangan ikut meledak.
+		return math.min(pingCache * comp, 0.25)
 	end
 	
 	-- Titik temu peluru (kecepatan tetap) dengan target bergerak lurus; waktu terbang dihitung ulang tiap iterasi
@@ -25343,12 +25593,121 @@ function HV.buildSurvivor()
 			t = latency + (pos - origin).Magnitude / speed
 		end
 		local offset = pos - anchorPos
-		-- [HANX PATCH] ANTI MISS: batasi lead maksimal 18 stud supaya tidak menembak ke depan target
+		if tofLeadCalib ~= 1 then
+			offset = offset * tofLeadCalib
+		end
+		-- [HANX PATCH] ANTI MISS: batasi lead supaya tidak menembak ke depan target.
+		-- 26 stud ternyata membuat peluru terlalu jauh di depan killer, jadi dikembalikan ke 18.
 		local maxLead = math.min(18, math.max(4, (anchorPos - origin).Magnitude * 0.3))
 		if offset.Magnitude > maxLead then
 			pos = anchorPos + offset.Unit * maxLead
 		end
 		return pos
+	end
+
+	-- [HANX FIX] Indikator hasil tembakan asli.
+	-- Cek killer benar-benar kena stun atau darahnya turun setelah ditembak.
+	-- Kalau tidak ada reaksi: bila target masih di titik bidik saat peluru sampai = DITOLAK SERVER,
+	-- bila target sudah pindah jauh dari titik bidik = MELESET.
+	local shotWatchSeq = setmetatable({}, { __mode = "k" })
+	local function watchShot(kc, aimPos, origin, dist)
+		if not (isVipActive() and isOn(HV.FeatureState.TofVipHitText)) then return end
+		if not (kc and kc.Parent) then return end
+		local hum0 = kc:FindFirstChildOfClass("Humanoid")
+		if not hum0 then return end
+		local hp0 = tonumber(hum0.Health) or 0
+		local attr0, anim0 = tofStunSignals(kc, hum0)
+		local seq = (shotWatchSeq[kc] or 0) + 1
+		shotWatchSeq[kc] = seq
+		local speed = getBulletSpeed()
+		local latency = getLatency()
+		local d = (typeof(origin) == "Vector3" and typeof(aimPos) == "Vector3") and (aimPos - origin).Magnitude or (tonumber(dist) or 100)
+		local flight = latency + math.max(0, d) / speed
+		local arrival = os.clock() + flight
+		local deadline = arrival + 1.0
+		-- Arah lead saat tembakan dibuat (untuk kalibrasi otomatis di bawah)
+		local leadVec = Vector3.zero
+		do
+			local _, p0 = getKillerAnchor(kc)
+			if typeof(p0) == "Vector3" and typeof(aimPos) == "Vector3" then
+				local lx, lz = aimPos.X - p0.X, aimPos.Z - p0.Z
+				leadVec = Vector3.new(lx, 0, lz)
+			end
+		end
+		showShotTag(kc, "SHOOTING...", Color3.fromRGB(196, 188, 235), 0, aimPos)
+		task.spawn(function()
+			local result, errXZ = nil, nil
+			while os.clock() < deadline and not HV.unloaded do
+				if shotWatchSeq[kc] ~= seq then return end
+				if not (kc and kc.Parent) then break end
+				local hum = kc:FindFirstChildOfClass("Humanoid")
+				if not hum then break end
+				local attr, anim = tofStunSignals(kc, hum)
+				if (attr and not attr0) or (anim and not anim0) then
+					result = "stun"
+					break
+				end
+				if (tonumber(hum.Health) or 0) < hp0 - 0.02 then
+					result = "damage"
+					break
+				end
+				if not errXZ and os.clock() >= arrival then
+					local _, p = getKillerAnchor(kc)
+					if typeof(p) == "Vector3" and typeof(aimPos) == "Vector3" then
+						local dx, dz = p.X - aimPos.X, p.Z - aimPos.Z
+						errXZ = math.sqrt(dx * dx + dz * dz)
+					end
+				end
+				task.wait(0.02)
+			end
+			if shotWatchSeq[kc] ~= seq then return end
+			if not (kc and kc.Parent) then return end
+			if result == "stun" then
+				tofLeadCalib = tofLeadCalib + (1 - tofLeadCalib) * 0.05
+				showShotTag(kc, "STUN", Color3.fromRGB(120, 255, 150), 1.6, aimPos)
+			elseif result == "damage" then
+				tofLeadCalib = tofLeadCalib + (1 - tofLeadCalib) * 0.05
+				showShotTag(kc, "HIT", Color3.fromRGB(120, 255, 150), 1.6, aimPos)
+			else
+				if not errXZ then
+					local _, p = getKillerAnchor(kc)
+					if typeof(p) == "Vector3" and typeof(aimPos) == "Vector3" then
+						local dx, dz = p.X - aimPos.X, p.Z - aimPos.Z
+						errXZ = math.sqrt(dx * dx + dz * dz)
+					end
+				end
+				if errXZ and errXZ <= 4.0 then
+					showShotTag(kc, "SERVER REJECTED", Color3.fromRGB(255, 90, 100), 2.0, aimPos)
+				else
+					-- Kalibrasi lead + info arah meleset: cek posisi killer saat peluru sampai terhadap titik bidik.
+					local missNote = ""
+					if errXZ and errXZ > 4.0 then
+						local _, pNow = getKillerAnchor(kc)
+						if typeof(pNow) == "Vector3" and typeof(aimPos) == "Vector3" then
+							local errVec = Vector3.new(pNow.X - aimPos.X, 0, pNow.Z - aimPos.Z)
+							if leadVec.Magnitude > 0.5 then
+								local along = errVec:Dot(leadVec.Unit) -- > 0: killer masih di depan titik bidik (lead kurang)
+								local sideErr = math.sqrt(math.max(0, errXZ * errXZ - along * along))
+								if along > 0.8 then
+									-- Titik bidik ada di belakang killer: peluru lewat BELAKANG killer
+									missNote = string.format(" · BEHIND %.1f", math.abs(along))
+									tofLeadCalib = HV.safeClamp(tofLeadCalib * 1.06, 0.55, 1.45)
+								elseif along < -0.8 then
+									-- Titik bidik ada di depan killer: peluru lewat DEPAN killer
+									missNote = string.format(" · AHEAD %.1f", math.abs(along))
+									tofLeadCalib = HV.safeClamp(tofLeadCalib * 0.94, 0.55, 1.45)
+								else
+									missNote = string.format(" · SIDE %.1f", sideErr)
+								end
+							else
+								missNote = " · NO LEAD"
+							end
+						end
+					end
+					showShotTag(kc, "MISS" .. missNote, Color3.fromRGB(255, 185, 70), 1.6, aimPos)
+				end
+			end
+		end)
 	end
 
 	-- [HANX FIX] ANTI MISS SAAT JALAN: moncong peluru ikut bergerak bersama pemain.
@@ -25397,12 +25756,12 @@ function HV.buildSurvivor()
 		-- arah / berhenti mendadak langsung pakai kecepatan reaktif 0.10 detik.
 		local leadF = 1
 		local fast = getReactiveVel(kc)
-		if fast.Magnitude < 1.5 then
-			vel = fast
-		elseif vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.5 then
-			vel = fast
-			leadF = 0.6
+		-- [HANX FIX] Selalu pakai kecepatan terbaru. Lead dikurangi saat arah killer berubah tajam.
+		if fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.5 then
+			leadF = 0.65
 		end
+		leadF = leadF * jukeLeadMult(kc, fast)
+		vel = fast
 		if isOn(HV.FeatureState.TofFreeZigZag) then leadF = leadF * 0.85 end
 		-- [HANX] Sama seperti VIP: jarak dekat bidik langsung, tanpa lead.
 		local aimPos
@@ -25495,14 +25854,20 @@ function HV.buildSurvivor()
 		local vel = getSmoothedVel(kc)
 		local leadScale = HV.safeClamp((tonumber(HV.FeatureState.TofVipLeadScale) or 100) / 100, 0.3, 3.0)
 
-		-- [HANX FIX] ANTI ZIGZAG selalu aktif: killer yang banting arah / berhenti
-		-- mendadak langsung pakai kecepatan reaktif (jendela 0.10 s), bukan rata-rata lama.
+		-- [HANX FIX] Selalu pakai kecepatan terbaru (live engine / jendela 0.07 s),
+		-- bukan rata-rata lama. Lead dikurangi saat arah killer berubah tajam.
 		local fast = getReactiveVel(kc)
-		if fast.Magnitude < 1.5 then
+		if fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.5 then
+			leadScale = leadScale * 0.65
+		end
+		leadScale = leadScale * jukeLeadMult(kc, fast)
+		-- [HANX FIX] ANTI MISS: saat arah killer sama dengan sebelumnya, campur sedikit
+		-- kecepatan halus (25%) supaya lead tidak goyang karena noise kecepatan sesaat.
+		-- Saat killer belok, tetap pakai kecepatan reaktif penuh.
+		if fast.Magnitude >= 1.5 and vel.Magnitude >= 1.5 and vel.Unit:Dot(fast.Unit) >= 0.5 then
+			vel = fast:Lerp(vel, 0.25)
+		else
 			vel = fast
-		elseif vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.5 then
-			vel = fast
-			leadScale = leadScale * 0.6
 		end
 		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.85 end
 
@@ -25701,7 +26066,6 @@ function HV.buildSurvivor()
 							lastVipTarget, lastVipAimPos = kc, aimPos
 							tofStatus.aimAt = os.clock()
 							clearSelfQuery(0.55)
-							if kc then showHitTag(kc, aimPos) end
 							return dir.Unit
 						end
 					elseif isFreeActive() then
@@ -25754,6 +26118,7 @@ function HV.buildSurvivor()
 					-- Memaksa step pernah membuat server menolak tembakan dan terlihat seperti meleset.
 					lastShotAt = os.clock()
 					setTofStatus("shots", (tonumber(tofStatus.shots) or 0) + 1)
+					pcall(watchShot, kc, aimPos, origin)
 				end
 				return oldFire(self, gun, dir, step, ...)
 			end
@@ -25886,9 +26251,9 @@ function HV.buildSurvivor()
 							setTofStatus("shots", (tonumber(tofStatus.shots) or 0) + 1)
 							busy = false
 							local rets = table.pack(pcall(callOld, self, method, table.unpack(args, 1, args.n)))
-							-- reload & HIT tag dijalankan SETELAH tembakan terkirim, bukan sebelumnya
-							task.delay(0.06, function()
-								pcall(showHitTag, kc, aimPos)
+							-- Indikator hasil (stun / ditolak / meleset) mulai dicek SETELAH tembakan terkirim
+							task.delay(0.02, function()
+								pcall(watchShot, kc, aimPos, aimOrigin)
 							end)
 							if not rets[1] then error(rets[2], 0) end
 							return table.unpack(rets, 2, rets.n)
@@ -26501,17 +26866,6 @@ function HV.buildSurvivor()
 				Key = "Survivor / GenInstant",
 				GetState = function() return HV.FeatureState.GenSkillMode == "Instant" end,
 			},
-			{
-				Type = "choice",
-				Label = "Skillcheck Sound",
-				Default = "DBD",
-				Key = "Survivor / GenSoundMode",
-				Options = {
-					{ Label = "Ori", Value = "Normal" },
-					{ Label = "DBD", Value = "DBD" },
-				},
-				GetState = function() return HV.FeatureState.GenSoundMode == "Normal" and "Normal" or "DBD" end,
-			},
 		},
 	})
 
@@ -26616,6 +26970,7 @@ function HV.buildSurvivor()
 				Max = 300,
 				Default = HV.FeatureState.TofVipLeadScale or 100,
 				Suffix = "%",
+				Note = "Bidik di depan killer. Meleset belakang: naikkan. Meleset depan: turunkan.",
 				Key = "TOF / VipLeadScale",
 				GetState = function() return HV.FeatureState.TofVipLeadScale end,
 			},
@@ -26636,6 +26991,7 @@ function HV.buildSurvivor()
 				Max = 3000,
 				Default = HV.FeatureState.TofVipBulletSpeed or 800,
 				Suffix = "",
+				Note = "Perkiraan kecepatan peluru game. Biarkan 800 kalau tidak yakin.",
 				Key = "TOF / VipBulletSpeed",
 				GetState = function() return HV.FeatureState.TofVipBulletSpeed end,
 			},
@@ -26646,8 +27002,20 @@ function HV.buildSurvivor()
 				Max = 200,
 				Default = HV.FeatureState.TofVipPingComp or 60,
 				Suffix = "%",
+				Note = "Tambah lead untuk tutupi ping. Ping tinggi: naikkan (80-100).",
 				Key = "TOF / VipPingComp",
 				GetState = function() return HV.FeatureState.TofVipPingComp end,
+			},
+			{
+				Type = "slider",
+				Label = "Drop Comp",
+				Min = 0,
+				Max = 200,
+				Default = HV.FeatureState.TofVipDropComp or 100,
+				Suffix = "%",
+				Note = "Bidik ke atas untuk tutupi peluru jatuh. Jarak jauh: naikkan.",
+				Key = "TOF / VipDropComp",
+				GetState = function() return HV.FeatureState.TofVipDropComp end,
 			},
 			{
 				Type = "toggle",
@@ -26699,7 +27067,7 @@ function HV.buildSurvivor()
 			},
 			{
 				Type = "toggle",
-				Label = "HIT! Floating Tag",
+				Label = "Indikator Stun / Meleset",
 				Default = false,
 				Key = "TOF / VipHitText",
 				GetState = function() return isOn(HV.FeatureState.TofVipHitText) end,
@@ -27340,6 +27708,58 @@ end))
 HV.trackConn(HV.GUIRefs.YesCloseBtn.MouseButton1Click:Connect(function()
 	if HV.unloaded then return end
 	HV.unloaded = true
+	-- [FIX TOMBOL SILANG] Matikan semua fitur dulu, bukan cuma hapus tampilan GUI.
+	-- Tiap fitur dipanggil OFF lewat callback-nya, lalu modul yang punya fungsi mati
+	-- sendiri (hook, loop, tombol Shift Auto Run, ring, ESP) ikut dimatikan.
+	pcall(function()
+		local skip = {
+			["Misc / Rejoin"] = true, ["Misc / ServerHop"] = true,
+			["Config / AutoLoadToggle"] = true, ["Config / CopyBuyUrl"] = true,
+			["Config / CopyUserId"] = true, ["Config / ResetPos"] = true,
+		}
+		for key, cb in pairs(HV.Callbacks) do
+			if type(cb) == "function" and not skip[key] then
+				pcall(cb, false)
+			end
+		end
+	end)
+	pcall(function()
+		local se = HV.SharedEnv
+		for name, mod in pairs(se) do
+			if type(name) == "string" and string.sub(name, 1, 4) == "Hanx" and type(mod) == "table" then
+				if type(mod.Destroy) == "function" then pcall(mod.Destroy) end
+			end
+		end
+		for _, n in ipairs({ "HanxAutoRun", "HanxNoFallDamage", "HanxFakePerks", "HanxAntiSlowVault" }) do
+			local mod = se[n]
+			if type(mod) == "table" and type(mod.Set) == "function" then pcall(mod.Set, false) end
+		end
+	end)
+	-- hapus sisa layar / ring yang masih menempel
+	pcall(function()
+		local function sweep(parent)
+			if not parent then return end
+			local ok, kids = pcall(function() return parent:GetChildren() end)
+			if not ok or type(kids) ~= "table" then return end
+			for _, d in ipairs(kids) do
+				if d:IsA("ScreenGui") then
+					local nm = d.Name
+					if nm == "HanxAimLockTarget" or nm == "HanxKillerPerksInfo"
+						or nm == "HanxHub_TofTargetBox" or nm == "HanxHub_FreeFovCircle"
+						or nm == "HanxFakePerksToast" or nm == "HanxWelcomeToast" then
+						pcall(function() d:Destroy() end)
+					end
+				end
+			end
+		end
+		sweep(HV.GUIParent)
+		sweep(LP:FindFirstChildOfClass("PlayerGui"))
+		local cam = workspace.CurrentCamera
+		if cam then
+			local ring = cam:FindFirstChild("HanxAutoParryRing")
+			if ring then pcall(function() ring:Destroy() end) end
+		end
+	end)
 	pcall(function()
 		if HV.SharedEnv.HanxGenSkillStop then HV.SharedEnv.HanxGenSkillStop() end
 			if HV.SharedEnv.HanxAutoPalletStop then HV.SharedEnv.HanxAutoPalletStop() end
