@@ -618,25 +618,6 @@ function HV.loadLucideLibrary()
 end
 
 HV.Callbacks = {}
--- Tab hub dibuat saat pertama kali dibuka. Kalau load save jalan sebelum tab
--- dibuat, callback fitur belum ada. Nilainya disimpan dulu, lalu dijalankan
--- begitu callback-nya didaftarkan (lihat __newindex di bawah).
-HV.PendingCallbacks = {}
-setmetatable(HV.Callbacks, {
-	__newindex = function(t, k, fn)
-		rawset(t, k, fn)
-		local pending = HV.PendingCallbacks[k]
-		if pending ~= nil then
-			HV.PendingCallbacks[k] = nil
-			if type(fn) == "function" then
-				task.spawn(function()
-					local ok, err = pcall(fn, pending)
-					if not ok then warn("Pending callback error [" .. tostring(k) .. "]:", tostring(err)) end
-				end)
-			end
-		end
-	end,
-})
 HV.Connections = {}
 HV.unloaded = false
 
@@ -696,9 +677,6 @@ HV.FeatureState = {
 	KillerAimM1Head    = false,
 	KillerAimM1Hold    = false,
 	KillerAimM1Zombie  = false,
-	KillerRusuh        = false,
-	KillerRusuhDistance = 200,
-	KillerRusuhDelay   = 0.45,
 	KillerAimM2        = false,
 	KillerAimM2Smooth  = 0.35,
 	KillerPerksInfo    = false,
@@ -742,11 +720,10 @@ HV.FeatureState = {
 	TofFreeEnable      = false,
 	AutoParryChase     = false,
 	AutoParryAnyDir    = false,
-	TrapSkill          = false,
-	TrapSkillMode      = "Legit",
 	GenSkill           = false,
 	GenSkillMode       = "Legit",
-	GenSoundMode       = "DBD",
+	TrapSkill          = false,
+	TrapSkillMode      = "Legit",
 	AutoPallet         = false,
 	AutoPalletDistance = 9,
 	VaultEnabled       = false,
@@ -789,9 +766,9 @@ HV.FeatureState = {
 	TofVipLaserThick   = 16,
 	TofVipTargetBox    = false,
 	TofVipHitText      = false,
-	TofVipBulletSpeed   = 860,
+	TofVipBulletSpeed   = 850,
 	TofVipPingComp      = 60,
-	TofVipDropComp      = 110,
+	TofVipDropComp      = 100,
 	InvisVipEnable      = false,
 	InvisGhost          = true,
 	InvisAlpha          = 55,
@@ -1070,9 +1047,6 @@ local function invokeCallback(key, value)
 			local ok, err = pcall(callback, value)
 			if not ok then warn("Callback error [" .. HV.safeToString(key, "?") .. "]:", HV.safeToString(err, "unknown")) end
 		end)
-	else
-		-- Tab fitur belum pernah dibuka: antre nilai terbaru sampai callback siap.
-		HV.PendingCallbacks[key] = value
 	end
 end
 
@@ -1331,9 +1305,6 @@ do
 			KillerAimM1Head = HV.FeatureState.KillerAimM1Head == true,
 			KillerAimM1Hold = HV.FeatureState.KillerAimM1Hold == true,
 			KillerAimM1Zombie = HV.FeatureState.KillerAimM1Zombie == true,
-			KillerRusuh = HV.FeatureState.KillerRusuh == true,
-			KillerRusuhDistance = HV.safeClamp(tonumber(HV.FeatureState.KillerRusuhDistance) or 200, 20, 600),
-			KillerRusuhDelay = HV.safeClamp(tonumber(HV.FeatureState.KillerRusuhDelay) or 0.45, 0.15, 2),
 			KillerAimM2 = HV.FeatureState.KillerAimM2 == true,
 			KillerAimM2Smooth = HV.safeClamp(tonumber(HV.FeatureState.KillerAimM2Smooth) or 0.35, 0.05, 0.5),
 			KillerPerksInfo = HV.FeatureState.KillerPerksInfo == true,
@@ -1362,11 +1333,10 @@ do
 			CamDBDV2FOV = HV.safeClamp(tonumber(HV.FeatureState.CamDBDV2FOV) or 70, 50, 100),
 			CamZoomOut = HV.FeatureState.CamZoomOut == true,
 			CamZoomOutDistance = HV.safeClamp(tonumber(HV.FeatureState.CamZoomOutDistance) or 80, 10, 500),
-			TrapSkill = HV.FeatureState.TrapSkill == true,
-			TrapSkillMode = (HV.FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
 			GenSkill = HV.FeatureState.GenSkill == true,
 			GenSkillMode = (HV.FeatureState.GenSkillMode == "Instant") and "Instant" or "Legit",
-			GenSoundMode = (HV.FeatureState.GenSoundMode == "Normal") and "Normal" or "DBD",
+			TrapSkill = HV.FeatureState.TrapSkill == true,
+			TrapSkillMode = (HV.FeatureState.TrapSkillMode == "Instant") and "Instant" or "Legit",
 			AutoPallet = HV.FeatureState.AutoPallet == true,
 			AutoPalletDistance = HV.safeClamp(tonumber(HV.FeatureState.AutoPalletDistance) or 9, 2, 60),
 			InvisVipEnable = HV.FeatureState.InvisVipEnable == true,
@@ -1616,9 +1586,6 @@ do
 		HV.FeatureState.KillerAimM1Head = (data.KillerAimM1Head == true)
 		HV.FeatureState.KillerAimM1Hold = (data.KillerAimM1Hold == true)
 		HV.FeatureState.KillerAimM1Zombie = (data.KillerAimM1Zombie == true)
-		HV.FeatureState.KillerRusuh = (data.KillerRusuh == true)
-		HV.FeatureState.KillerRusuhDistance = HV.safeClamp(tonumber(data.KillerRusuhDistance) or 200, 20, 600)
-		HV.FeatureState.KillerRusuhDelay = HV.safeClamp(tonumber(data.KillerRusuhDelay) or 0.45, 0.15, 2)
 		HV.FeatureState.KillerAimM2 = (data.KillerAimM2 == true)
 		HV.FeatureState.KillerAimM2Smooth = HV.safeClamp(tonumber(data.KillerAimM2Smooth) or 0.35, 0.05, 0.5)
 		HV.FeatureState.KillerPerksInfo = (data.KillerPerksInfo == true)
@@ -1649,12 +1616,10 @@ do
 		HV.FeatureState.CamZoomOutDistance = HV.safeClamp(tonumber(data.CamZoomOutDistance) or 80, 10, 500)
 		if HV.FeatureState.CamZoomOut then HV.FeatureState.CamDBD = false; HV.FeatureState.CamDBDV2 = false end
 		if HV.FeatureState.CamDBDV2 then HV.FeatureState.CamDBD = false end
-		HV.FeatureState.TrapSkill = (data.TrapSkill == true)
-		HV.FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
-		-- mode lama (Normal/Perfect) otomatis jadi Legit; engine sekarang : Legit | Instant
 		HV.FeatureState.GenSkillMode = (string.upper(tostring(data.GenSkillMode or "")) == "INSTANT") and "Instant" or "Legit"
 		HV.FeatureState.GenSkill = (data.GenSkill == true)
-		HV.FeatureState.GenSoundMode = (string.upper(tostring(data.GenSoundMode or "")) == "NORMAL") and "Normal" or "DBD"
+		HV.FeatureState.TrapSkill = (data.TrapSkill == true)
+		HV.FeatureState.TrapSkillMode = (data.TrapSkillMode == "Instant") and "Instant" or "Legit"
 		HV.FeatureState.AutoPallet = (data.AutoPallet == true)
 		HV.FeatureState.AutoPalletDistance = HV.safeClamp(tonumber(data.AutoPalletDistance) or 9, 2, 60)
 		HV.FeatureState.InvisVipEnable = vip and (data.InvisVipEnable == true) or false
@@ -1777,15 +1742,14 @@ do
 		invokeCallback("Misc / CamDBDV2", HV.FeatureState.CamDBDV2)
 		invokeCallback("Misc / CamZoomOutDistance", HV.FeatureState.CamZoomOutDistance)
 		invokeCallback("Misc / CamZoomOut", HV.FeatureState.CamZoomOut)
+		invokeCallback("Survivor / AutoPalletDistance", HV.FeatureState.AutoPalletDistance)
+		invokeCallback("Survivor / AutoPallet", HV.FeatureState.AutoPallet)
 		if HV.FeatureState.GenSkillMode == "Instant" then
 			invokeCallback("Survivor / GenInstant", true)
 		else
 			invokeCallback("Survivor / GenLegit", true)
 		end
 		invokeCallback("Survivor / GenSkill", HV.FeatureState.GenSkill)
-		invokeCallback("Survivor / GenSoundMode", HV.FeatureState.GenSoundMode)
-		invokeCallback("Survivor / AutoPalletDistance", HV.FeatureState.AutoPalletDistance)
-		invokeCallback("Survivor / AutoPallet", HV.FeatureState.AutoPallet)
 		if HV.FeatureState.TrapSkillMode == "Instant" then
 			invokeCallback("Survivor / TrapInstant", true)
 		else
@@ -1850,9 +1814,6 @@ do
 		invokeCallback("Killer / AimM1Hold", HV.FeatureState.KillerAimM1Hold)
 		invokeCallback("Killer / AimM1Zombie", HV.FeatureState.KillerAimM1Zombie)
 		invokeCallback("Killer / AimM1", HV.FeatureState.KillerAimM1)
-		invokeCallback("Killer / RusuhDistance", HV.FeatureState.KillerRusuhDistance)
-		invokeCallback("Killer / RusuhDelay", HV.FeatureState.KillerRusuhDelay)
-		invokeCallback("Killer / Rusuh", HV.FeatureState.KillerRusuh)
 		invokeCallback("Killer / AimM2Smooth", HV.FeatureState.KillerAimM2Smooth)
 		invokeCallback("Killer / AimM2", HV.FeatureState.KillerAimM2)
 		invokeCallback("Killer / PerksInfo", HV.FeatureState.KillerPerksInfo)
@@ -3100,7 +3061,6 @@ HV.ID_DICT = {
 	["Strict anti fake hit • close range • no miss dagger"] = "Anti fake hit ketat • jarak dekat • no miss dagger",
 	["Server settings, FPS booster & anti AFK"] = "Setting server, FPS booster & anti AFK",
 	["SKILL CHECK TRAPS"] = "SKILL CHECK TRAPS", ["Auto Skill Check Trap"] = "Auto Skill Check Trap",
-	["SKILL CHECK GENERATOR"] = "SKILL CHECK GENERATOR", ["Auto SkillCheck Generator"] = "Auto SkillCheck Generator",
 	["Mode Normal"] = "Mode Normal",
 	["Mode Legit"] = "Mode Legit", ["Check Speed"] = "Kecepatan Check",
 	["AUTO PALLET"] = "AUTO PALLET", ["Auto Pallet"] = "Auto Pallet", ["Killer Distance"] = "Jarak Killer",
@@ -3164,11 +3124,6 @@ HV.ID_DICT = {
 	["TRAP & RANGE"] = "JEBAKAN & JARAK",
 	["Auto aim spear throw • only inside FOV circle • anti zigzag"] = "Bidik otomatis lempar tombak • hanya di lingkaran FOV • anti zigzag",
 	["KILLER AIM & TRACKING"] = "BIDIK & TRACKING KILLER",
-	["SURVIVOR TRACKER"] = "PELACAK SURVIVOR",
-	["AIMLOCK M1 KILLER"] = "AIMLOCK M1 KILLER",
-	["AIMLOCK M2 SKILL HIDDEN"] = "AIMLOCK M2 SKILL HIDDEN",
-	["RUSUH (STICK + ATTACK + HOOK)"] = "RUSUH (TEMPEL + SERANG + HOOK)",
-	["KILLER PERKS INFO"] = "INFO PERK KILLER",
 	["Full: prediction • range • speed • aim height"] = "Lengkap: prediksi • jarak • kecepatan • tinggi bidik",
 	["Floating target lock • long range any direction • anti zigzag"] = "Target lock melayang • jarak jauh segala arah • anti zigzag",
 	["KILLER PROTECT"] = "PROTEKSI KILLER",
@@ -3176,18 +3131,13 @@ HV.ID_DICT = {
 	["Lock all map windows so looping is blocked • FREE"] = "Kunci semua window map agar looping diblokir • FREE",
 	["Detect stun animation & keep moving • FREE"] = "Deteksi animasi stun & tetap bisa gerak • FREE",
 	["Lock camera to chosen target • tap target panel • FREE"] = "Kunci kamera ke target pilihan • pilih lewat panel target • FREE",
-	["Rusuh (Stick + Attack + Hook)"] = "Rusuh (Tempel + Serang + Hook)",
-	["Auto stick, attack, carry & hook survivor • HIGH BAN RISK • FREE"] = "Tempel, serang, angkat & hook survivor otomatis • RISIKO BAN TINGGI • FREE",
-	["⚠ WARNING: High ban risk. This feature is very aggressive and may get your account banned. Use at your own risk."] = "⚠ PERINGATAN: Risiko ban tinggi. Fitur ini sangat agresif dan bisa membuat akun kamu kena banned. Pakai dengan risiko sendiri.",
-	["Teleport to nearest survivor and attack automatically • FREE"] = "Teleport ke survivor terdekat lalu serang otomatis • FREE",
-	["Attack Delay"] = "Jeda Serang",
 	["Auto lock nearest survivor when preparing M2 Hidden • FREE"] = "Auto lock survivor terdekat saat prepare M2 Hidden • FREE",
 	["Show killer perks panel • FREE"] = "Tampilkan panel perk killer • FREE",
 	["SERVER SETTING"] = "PENGATURAN SERVER",
 	["PERFORMANCE & COMFORT"] = "PERFORMA & KENYAMANAN",
 	["DISPLAY & CURSOR"] = "TAMPILAN & KURSOR",
 	["CAMERA DBD"] = "KAMERA DBD",
-	["Hide textures, visual effects & lights • auto Fullbright • FREE"] = "Sembunyikan tekstur, efek visual & cahaya • Fullbright otomatis • FREE",
+	["Remove textures, leaves & colors • objects stay • FREE"] = "Hapus tekstur, daun & warna • objek tetap • FREE",
 	["Stabilize ping, less lag spike • FREE"] = "Stabilkan ping, lebih sedikit lag spike • FREE",
 	["Anti kick idle • FREE"] = "Anti kick saat diam • FREE",
 	["Full bright, no fog & shadows • FREE"] = "Full bright, tanpa kabut & bayangan • FREE",
@@ -3241,8 +3191,7 @@ HV.ID_DICT = {
 	["Asset ID music player & playlist"] = "Asset ID pemutar musik & daftar lagu",
 	["Saves all features, sliders, colors & modes"] = "Menyimpan semua fitur, slider, warna & mode",
 	["Drop instantly when killer enters pallet area • FREE"] = "Drop instan saat killer masuk area pallet • FREE",
-	["Skillcheck Sound"] = "Suara Skillcheck", ["Ori or DBD • FREE"] = "Ori atau DBD • FREE",
-	["SKILL CHECK SOUND"] = "SUARA SKILL CHECK",
+	["SKILL CHECK GENERATOR"] = "SKILL CHECK GENERATOR", ["Auto SkillCheck Generator"] = "Auto SkillCheck Generator",
 	["Mode Normal"] = "Mode Normal", ["Mode Legit"] = "Mode Legit", ["Mode Instant"] = "Mode Instant",
 }
 
@@ -4494,26 +4443,7 @@ function HV.addFeatureRow(parentSection, opts)
 	end)
 
 	for idx, ctrl in ipairs(subControls) do
-		if ctrl.Type == "note" then
-			local noteRow = HV.make("TextLabel", {
-				Name = "WarningNote",
-				BackgroundColor3 = Color3.fromRGB(96, 28, 34),
-				BackgroundTransparency = 0.25,
-				Size = UDim2.new(1, 0, 0, 0),
-				AutomaticSize = Enum.AutomaticSize.Y,
-				Text = HV.safeToString(ctrl.Label, ""),
-				TextColor3 = Color3.fromRGB(255, 196, 190),
-				TextSize = HV.fsz(10),
-				Font = Enum.Font.GothamSemibold,
-				TextXAlignment = Enum.TextXAlignment.Left,
-				TextYAlignment = Enum.TextYAlignment.Top,
-				TextWrapped = true,
-				LayoutOrder = idx,
-			}, drawer)
-			corner(noteRow, 10)
-			HV.pad(noteRow, 10, 10, 7, 7)
-			HV.stroke(noteRow, Color3.fromRGB(220, 90, 90), 1, 0.4)
-		elseif ctrl.Type == "toggle" then
+		if ctrl.Type == "toggle" then
 			local subRow = HV.make("Frame", {
 				BackgroundColor3 = HV.Theme.Section,
 				BackgroundTransparency = 0.12,
@@ -5368,13 +5298,56 @@ function HV.fpsClean(inst)
 		return
 	end
 	HV.fpsDone[inst] = true
-	-- Warna, material, dan bentuk objek TIDAK diubah. Objek juga tidak disembunyikan.
-	-- Hanya bayangan yang dimatikan supaya lebih ringan.
 	pcall(function()
 		if inst.CastShadow ~= false then HV.fpsRemember(inst, "CastShadow", false) end
 	end)
+	local lower = string.lower(HV.safeToString(inst.Name, "") .. " " .. HV.safeToString(inst.Parent and inst.Parent.Name or "", ""))
+	local isTrunk = false
+	for i = 1, #HV.FPS_TRUNK do
+		if string.find(lower, HV.FPS_TRUNK[i], 1, true) then isTrunk = true break end
+	end
+	-- Part tinggi ramping (bentuk batang pohon) jangan disembunyikan.
+	if not isTrunk then
+		pcall(function()
+			local sz = inst.Size
+			if sz then
+				local wide = math.max(sz.X, sz.Z)
+				if sz.Y > wide * 1.5 then isTrunk = true end
+			end
+		end)
+	end
+	local isLeaf = false
+	for i = 1, #HV.FPS_DECOR do
+		if string.find(lower, HV.FPS_DECOR[i], 1, true) then isLeaf = true break end
+	end
+	if not isLeaf and not isTrunk then
+		local okMat, mat = pcall(function() return inst.Material end)
+		if okMat and (mat == Enum.Material.Grass or mat == Enum.Material.LeafyGrass) then isLeaf = true end
+	end
+	-- Pohon: hanya daun yang disembunyikan, batangnya tetap ada.
+	-- Part yang bisa ditabrak (CanCollide) tidak disembunyikan.
+	if isLeaf and not isTrunk and inst.CanCollide ~= true then
+		pcall(function()
+			if inst.Transparency < 1 then HV.fpsRemember(inst, "Transparency", 1) end
+		end)
+	end
+	-- Warna dihapus: semua part jadi abu-abu polos.
+	pcall(function()
+		local col = inst.Color
+		if typeof(col) == "Color3" then
+			local gray = HV.fpsGray(col)
+			if gray ~= col then HV.fpsRemember(inst, "Color", gray) end
+		end
+	end)
 	pcall(function()
 		if inst.Reflectance ~= 0 then HV.fpsRemember(inst, "Reflectance", 0) end
+	end)
+	-- [ANTI LAG KUAT] Material PBR (ForceField, Glass, Neon, dll) diganti plastik polos:
+	-- jauh lebih murah dirender di HP. Dikembalikan saat Boost FPS dimatikan.
+	pcall(function()
+		if inst.Material ~= Enum.Material.SmoothPlastic then
+			HV.fpsRemember(inst, "Material", Enum.Material.SmoothPlastic)
+		end
 	end)
 	-- Mesh berpoligon tinggi dirender versi performa (bentuk tetap sama).
 	if className == "MeshPart" then
@@ -5466,7 +5439,7 @@ function HV.fpsTerrainOn()
 	pcall(function()
 		local t = workspace.Terrain
 		if t then
-			-- Decoration tidak dimatikan supaya rumput/objek terrain tidak hilang.
+			if t.Decoration ~= false then HV.fpsRemember(t, "Decoration", false) end
 			if t.WaterWaveSize ~= 0 then HV.fpsRemember(t, "WaterWaveSize", 0) end
 			if t.WaterReflectance ~= 0 then HV.fpsRemember(t, "WaterReflectance", 0) end
 		end
@@ -5514,16 +5487,11 @@ end
 function HV.fpsOnRun()
 	if HV.fpsOn then return end
 	HV.fpsOn = true
-	-- [HP] Di HP grafis TIDAK diturunkan: grafis rendah bikin animasi karakter
-	-- terlihat patah-patah. Di HP Boost FPS hanya menyembunyikan efek dan dekorasi.
-	local isTouch = HV.UserInputService and HV.UserInputService.TouchEnabled == true
-	if not isTouch then
-		pcall(function()
-			local s = settings()
-			if s and s.Rendering then HV.fpsQualitySaved = s.Rendering.QualityLevel end
-		end)
-		setGraphicsQuality(Enum.QualityLevel.Level01)
-	end
+	pcall(function()
+		local s = settings()
+		if s and s.Rendering then HV.fpsQualitySaved = s.Rendering.QualityLevel end
+	end)
+	setGraphicsQuality(Enum.QualityLevel.Level01)
 	HV.fpsLightingOn()
 	HV.fpsTerrainOn()
 	HV.fpsScan(workspace)
@@ -5553,24 +5521,10 @@ end
 HV.Callbacks["Misc / BoostFPS"] = function(v)
 	HV.FeatureState.BoostFPS = (v == true)
 	if HV.FeatureState.BoostFPS then
-		-- Anti lag: efek & tekstur disembunyikan, tapi layar tetap terang normal
-		-- lewat Fullbright yang dinyalakan otomatis.
-		if not HV.fullbrightOn then
-			HV.fpsFullbrightAuto = true
-			local fb = HV.Callbacks["Misc / Fullbright"]
-			if type(fb) == "function" then pcall(fb, true) end
-		end
 		if HV.refreshToggleVisuals then pcall(HV.refreshToggleVisuals) end
 		HV.fpsOnRun()
 	else
 		antiLagOff()
-		if HV.fpsFullbrightAuto then
-			HV.fpsFullbrightAuto = false
-			if HV.FeatureState.Fullbright then
-				local fb = HV.Callbacks["Misc / Fullbright"]
-				if type(fb) == "function" then pcall(fb, false) end
-			end
-		end
 	end
 end
 
@@ -5830,29 +5784,6 @@ HV.Callbacks["Misc / Fullbright"] = function(v)
 		fullbrightOff()
 	end
 end
-
--- Fullbright tetap nyala saat pindah map: game sering mengatur ulang Lighting
--- setelah map baru dimuat. Pantau dan pasang lagi kalau nilainya berubah.
-HV.fullbrightWatch = task.spawn(function()
-	while HV.unloaded ~= true do
-		task.wait(0.5)
-		if HV.fullbrightOn and HV.FeatureState.Fullbright then
-			local lighting = game:GetService("Lighting")
-			if lighting then
-				local needApply = false
-				if lighting.Brightness ~= 2 or lighting.ClockTime ~= 14 then
-					needApply = true
-				elseif lighting.GlobalShadows ~= false or lighting.FogEnd < 100000 then
-					needApply = true
-				elseif lighting.Ambient ~= Color3.fromRGB(255, 255, 255)
-					or lighting.OutdoorAmbient ~= Color3.fromRGB(255, 255, 255) then
-					needApply = true
-				end
-				if needApply then pcall(HV.fullbrightApply) end
-			end
-		end
-	end
-end)
 
 
 end)()
@@ -10473,37 +10404,23 @@ do
 		TrapSkill.LastPress = now
 
 		task.spawn(function()
-			local uisNow = game:GetService("UserInputService")
-			local isTouch = uisNow and uisNow.TouchEnabled == true
-			if isTouch then
-				-- HP: hanya tekan tombol di layar (sentuhan). Jangan kirim tombol
-				-- keyboard Space, karena game bisa mengira pemain main di PC.
+			if type(AS_PressSkill) == "function" then
+				pcall(AS_PressSkill)
+			else
+				-- HP: tekan tombol "check" yang muncul di layar.
 				local pgNow = getPlayerGuiSafe()
-				local btn = nil
-				if pgNow then
-					-- Tombol aksi HP: Survivor-mob / Survivor > Controls > action > check
-					for _, guiName in ipairs({ "Survivor-mob", "Survivor" }) do
-						local gui = pgNow:FindFirstChild(guiName, true)
-						local ctl = gui and gui:FindFirstChild("Controls", true)
-						local action = ctl and ctl:FindFirstChild("action", true)
-						local cand = action and (action:FindFirstChild("check", true) or action)
-						if cand and cand:IsA("GuiObject") and (cand.Visible ~= false) then btn = cand break end
-					end
-					if not btn then
-						local okBtn, found = pcall(function() return pgNow:FindFirstChild("check", true) end)
-						if okBtn and found and found:IsA("GuiButton") and found.Visible then btn = found end
-					end
-				end
-				if btn then
+				local okBtn, btn = false, nil
+				local tappedBtn = false
+				if pgNow then okBtn, btn = pcall(function() return pgNow:FindFirstChild("check", true) end) end
+				if okBtn and btn and btn:IsA("GuiButton") and btn.Visible then
+					tappedBtn = true
+					local p, sz = btn.AbsolutePosition, btn.AbsoluteSize
 					pcall(function()
-						if btn:IsA("GuiButton") then
-							btn:Activate()
-							if type(firesignal) == "function" then firesignal(btn.MouseButton1Click) end
-						end
+						btn:Activate()
+						if typeof(firesignal) == "function" then firesignal(btn.MouseButton1Click) end
 					end)
 					if VIM then
 						pcall(function()
-							local p, sz = btn.AbsolutePosition, btn.AbsoluteSize
 							local ins = game:GetService("GuiService"):GetGuiInset()
 							local x, y = p.X + sz.X / 2 + ins.X, p.Y + sz.Y / 2 + ins.Y
 							VIM:SendTouchEvent(8822, Enum.UserInputState.Begin.Value, x, y)
@@ -10512,15 +10429,14 @@ do
 						end)
 					end
 				end
-			elseif type(AS_PressSkill) == "function" then
-				pcall(AS_PressSkill)
-			elseif VIM then
-				-- PC: Space.
-				pcall(function()
-					VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
-					task.wait(0.01)
-					VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
-				end)
+				-- PC: Space (dilewati di HP kalau tombol layar sudah diketuk).
+				if VIM and not (tappedBtn and game:GetService("UserInputService").TouchEnabled) then
+					pcall(function()
+						VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+						task.wait(0.01)
+						VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+					end)
+				end
 			end
 			task.wait(delayAfter or 0.08)
 			TrapSkill.Busy = false
@@ -10727,386 +10643,8 @@ do
 	end
 end
 
---[[
-    GANTI SUARA SKILLCHECK DBD
-    Logic Auto Skill Check TIDAK diubah. Modul suara cuma:
-      - membiarkan bunyi skillcheck saat muncul sebagai bunyi asli,
-      - me-stop + mute bunyi great asli (pas tap kena),
-      - memutar suara DBD (rbxassetid://131858408278304) pas tap kena.
-    Blok suara berdiri sendiri (do ... end), tidak memakai variabel logic Auto Skill Check.
-    Suara Normal dan Suara DBD dipisah lewat toggle di kartu hub.
---]]
-
--- ===== MODUL SUARA: pengganti suara skillcheck ke DBD =====
-do
-    local Players      = game:GetService("Players")
-    local RunService   = game:GetService("RunService")
-    local SoundService = game:GetService("SoundService")
-    local LocalPlayer  = Players.LocalPlayer
-    local PG           = LocalPlayer:WaitForChild("PlayerGui")
-
-    local DBD_ID             = "rbxassetid://131858408278304"
-    local DBD_VOLUME         = 1
-    local BLOCK_IDS          = { "87743901561619" }
-    local RETRO_WINDOW       = 0.35 -- detik ke belakang: bunyi great yang mulai sebelum sinyal tap
-    local HIT_HOLD           = 0.3  -- detik setelah tap: bunyi great yang mulai sesudah sinyal tap
-    local GREAT_AFTER_APPEAR = 0.2  -- detik setelah prompt terlihat: bunyi ID blokir baru dianggap bunyi great
-    local GUI_NAMES          = { "SkillCheckPromptGui", "SkillCheckPromptGui-con" }
-
-    local function skillAutoOn() return HV.FeatureState.GenSkill == true end
-    local sndState      = HV.SharedEnv.HanxSkillSound or { Normal = (HV.FeatureState.GenSoundMode == "Normal"), Dbd = (HV.FeatureState.GenSoundMode ~= "Normal") }
-    HV.SharedEnv.HanxSkillSound = sndState
-    local function normalSoundOn() return sndState.Normal ~= false end
-    local function dbdSoundOn() return sndState.Dbd ~= false end
-    local function muteOriginalNeeded() return dbdSoundOn() or not normalSoundOn() end
-    local skillGui      = nil
-    local promptVisible = false
-    local promptSince   = 0
-    local lastDbdAt     = 0
-    local blocked       = {}
-    local originals     = setmetatable({}, { __mode = "k" })
-    local mutedInsts    = setmetatable({}, { __mode = "k" })
-    local registry      = setmetatable({}, { __mode = "k" })
-
-    for _, id in ipairs(BLOCK_IDS) do
-        local d = tostring(id):match("%d+")
-        if d then blocked[d] = true end
-    end
-
-    local dbdPlayer = Instance.new("Sound")
-    dbdPlayer.Name = "MiniHub_DBD_Skillcheck"
-    dbdPlayer.SoundId = DBD_ID
-    dbdPlayer.Volume = DBD_VOLUME
-    dbdPlayer.Parent = SoundService
-
-    local function digits(id)
-        if type(id) ~= "string" then return "" end
-        return id:match("%d+") or ""
-    end
-
-    local function idOf(inst)
-        local ok, res = pcall(function()
-            if inst.ClassName == "Sound" then return inst.SoundId end
-            if inst.ClassName == "AudioPlayer" then return inst.Asset end
-        end)
-        if ok and res ~= nil then return tostring(res) end
-        return ""
-    end
-
-    local function markOriginal(id)
-        local d = digits(id)
-        if d == "" or d == digits(DBD_ID) then return end
-        if blocked[d] == nil then
-            blocked[d] = true
-        end
-    end
-
-    local function isDbdId(inst)
-        return digits(idOf(inst)) == digits(DBD_ID)
-    end
-
-    local function isBlockedId(inst)
-        local d = digits(idOf(inst))
-        return d ~= "" and blocked[d] ~= nil and d ~= digits(DBD_ID)
-    end
-
-    local hitUntil = 0
-
-    -- Objek suara yang jelas milik skillcheck (di dalam GUI skillcheck atau namanya mengandung skill/qte/great/perfect)
-    local function isSkillObject(inst)
-        if skillGui then
-            local ok, res = pcall(inst.IsDescendantOf, inst, skillGui)
-            if ok and res then return true end
-        end
-        local n = string.lower(inst.Name or "")
-        return (n:find("skill") or n:find("qte") or n:find("great") or n:find("perfect")) ~= nil
-    end
-
-    -- Konteks skillcheck: HANYA saat tap kena (great) DAN hanya suara milik skillcheck.
-    local function isSkillContext(inst)
-        return hitUntil > os.clock() and isSkillObject(inst)
-    end
-
-    -- Jendela bunyi great pakai ID blokir: saat tap kena, ATAU saat prompt sudah terlihat
-    -- cukup lama (jarum sudah jalan). Bunyi sebelum prompt muncul tidak kena mute.
-    local function inGreatWindow(now)
-        if hitUntil > now then return true end
-        return promptVisible and (now - promptSince) >= GREAT_AFTER_APPEAR
-    end
-
-    local function isSkillSound(inst)
-        if isDbdId(inst) then return false end
-        if isSkillContext(inst) then
-            markOriginal(idOf(inst))
-            return true
-        end
-        return false
-    end
-
-    local function playDbd()
-        if not skillAutoOn() or not dbdSoundOn() then return end
-        local now = os.clock()
-        if (now - lastDbdAt) < 0.08 then return end
-        lastDbdAt = now
-        pcall(function()
-            dbdPlayer:Stop()
-            dbdPlayer.TimePosition = 0
-            dbdPlayer.Volume = DBD_VOLUME
-            dbdPlayer:Play()
-        end)
-    end
-
-    -- Matikan suara asli (stop + mute)
-    -- AUTO OFF: lepas semua mute dan kembalikan volume asli (off beneran off)
-    local function releaseMutes()
-        for inst in pairs(mutedInsts) do
-            local o = originals[inst]
-            if o and o.volume ~= nil then pcall(function() inst.Volume = o.volume end) end
-            mutedInsts[inst] = nil
-        end
-    end
-    HV.SharedEnv.HanxSkillReleaseMutes = releaseMutes
-    HV.SharedEnv.HanxSkillBeforePress = function() hitUntil = os.clock() + 0.25 end
-
-    local function handleSound(inst, source)
-        if not skillAutoOn() then return end
-        if not muteOriginalNeeded() then return end
-        if isDbdId(inst) then return end
-        local skill = isSkillSound(inst) or (isBlockedId(inst) and inGreatWindow(os.clock()))
-        if not skill and not mutedInsts[inst] then return end
-
-        local isNew = originals[inst] == nil
-        if isNew then
-            if inst.ClassName == "Sound" then
-                originals[inst] = { id = inst.SoundId, volume = inst.Volume }
-            else
-                local ok, vol = pcall(function() return inst.Volume end)
-                originals[inst] = { id = idOf(inst), volume = ok and vol or nil }
-            end
-        end
-        mutedInsts[inst] = true
-        pcall(function() inst:Stop() end)
-        pcall(function() inst.Volume = 0 end)
-    end
-
-    -- Penangkapan bunyi great (pas tap kena). Bunyi saat prompt muncul tidak disentuh.
-    local recentStarts = setmetatable({}, { __mode = "k" })
-    local lastPlaying  = setmetatable({}, { __mode = "k" })
-
-    local function noteStart(inst)
-        if inst ~= dbdPlayer then recentStarts[inst] = os.clock() end
-    end
-
-    local function isLooping(inst)
-        local ok, res = pcall(function()
-            if inst.ClassName == "Sound" then return inst.Looped end
-            return inst.Looping
-        end)
-        return ok and res == true
-    end
-
-    local function catchHitSounds(now)
-        for inst in pairs(recentStarts) do
-            local t = recentStarts[inst]
-            if inst ~= dbdPlayer and (now - t) <= RETRO_WINDOW then
-                recentStarts[inst] = nil
-                -- hanya suara milik skillcheck; suara lain dibiarkan
-                if isSkillObject(inst) and not isDbdId(inst) and not isLooping(inst) then
-                    handleSound(inst, "retro")
-                end
-            end
-        end
-    end
-
-    local lastHitAt = 0
-
-    -- Bunyi DBD hanya saat tap/hit skillcheck (hasil keluar), bukan saat prompt muncul.
-    local function onHitSignal(isSuccess, fromClient)
-        if not skillAutoOn() or not isSuccess then return end
-        if not muteOriginalNeeded() then return end
-        local now = os.clock()
-        local minGap = fromClient and 0.8 or 0.15
-        if (now - lastHitAt) < minGap then return end
-        lastHitAt = now
-        hitUntil = now + HIT_HOLD
-        catchHitSounds(now)
-        playDbd()
-    end
-
-    -- Deteksi prompt skillcheck game (dua nama GUI dipakai game)
-    task.spawn(function()
-        while true do
-            local gui = nil
-            for _, gn in ipairs(GUI_NAMES) do
-                gui = PG:FindFirstChild(gn) or PG:FindFirstChild(gn, true)
-                if gui then break end
-            end
-            if gui ~= skillGui then skillGui = gui end
-            task.wait(0.5)
-        end
-    end)
-
-    RunService.RenderStepped:Connect(function()
-        local check = nil
-        if skillGui then
-            check = skillGui:FindFirstChild("Check") or skillGui:FindFirstChild("Check", true)
-        end
-        local vis = false
-        if check and check:IsA("GuiObject") then
-            vis = check.Visible and skillGui.Enabled ~= false
-        end
-        if vis and not promptVisible then promptSince = os.clock() end
-        promptVisible = vis
-    end)
-
-    -- Registri Sound/AudioPlayer untuk polling (jalan walau hook tidak tersedia)
-    local function register(inst)
-        if inst:IsA("Sound") or inst:IsA("AudioPlayer") then registry[inst] = true end
-    end
-    for _, d in ipairs(game:GetDescendants()) do register(d) end
-    game.DescendantAdded:Connect(register)
-
-    RunService.Heartbeat:Connect(function()
-        if not skillAutoOn() or not muteOriginalNeeded() then return end
-        for inst in pairs(registry) do
-            if inst ~= dbdPlayer then
-                local playing = false
-                local ok = pcall(function()
-                    if inst.ClassName == "Sound" then
-                        playing = inst.Playing
-                    else
-                        playing = inst.IsPlaying
-                    end
-                end)
-                if ok and playing then
-                    if not lastPlaying[inst] then noteStart(inst) end
-                    lastPlaying[inst] = true
-                    if mutedInsts[inst] then
-                        pcall(function() inst:Stop() end)
-                        pcall(function() inst.Volume = 0 end)
-                    elseif isSkillSound(inst) or (isBlockedId(inst) and inGreatWindow(os.clock())) then
-                        handleSound(inst, "poll")
-                    end
-                else
-                    lastPlaying[inst] = false
-                end
-            end
-        end
-    end)
-
-    -- Fallback: SkillCheckResultEvent.OnClientEvent kalau hook FireServer tidak jalan
-    task.spawn(function()
-        local rs = game:FindFirstChild("ReplicatedStorage")
-        local remotes = rs and rs:FindFirstChild("Remotes")
-        local gen = remotes and remotes:FindFirstChild("Generator")
-        local resultEvent = gen and gen:FindFirstChild("SkillCheckResultEvent")
-        if not resultEvent then return end
-        resultEvent.OnClientEvent:Connect(function(okArg)
-            if skillAutoOn() then
-                if not (type(okArg) == "boolean" and okArg == false) then
-                    onHitSignal(true, true)
-                end
-            end
-        end)
-    end)
-
-    -- Hook: FireServer skillcheck (hanya membaca, tidak mengubah argumen) + Play/SoundId/Plying
-    local skipSoundHooks = type(getgenv) == "function" and getgenv().HanxSkipSoundHooks == true -- diagnostik: set sebelum execute hub
-    if not skipSoundHooks and type(hookmetamethod) == "function" and type(newcclosure) == "function" and type(getnamecallmethod) == "function" then
-        pcall(function()
-            local oldNamecall
-            oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
-                local method = getnamecallmethod()
-                if not (type(checkcaller) == "function" and checkcaller()) and typeof(self) == "Instance" then
-                    local firstArg = ...
-                    -- [FIX jarum beku di HP] tidak ada kerja di dalam hook: panggilan ':Method()' di sini
-                    -- menimpa nama method namecall sebelum diteruskan ke game. Proses ditunda.
-                    task.defer(pcall, function()
-                        if method == "Play" then
-                            local cls = self.ClassName
-                            if (cls == "Sound" or cls == "AudioPlayer") and skillAutoOn() and muteOriginalNeeded() then
-                                noteStart(self)
-                                handleSound(self, "play")
-                            end
-                        elseif method == "FireServer" then
-                            local rName = self.Name
-                            if rName == "SkillCheckResultEvent" or rName == "Skillcheckvalidated"
-                                or rName == "KingScourgeHit" or rName == "SkillCheckFailEvent" then
-                                local okArg = firstArg
-                                if type(okArg) ~= "boolean" then okArg = true end
-                                if rName == "SkillCheckFailEvent" then
-									okArg = (HV.FeatureState.GenSkill == true and HV.FeatureState.GenSkillMode == "Instant") and true or false
-                                end
-                                onHitSignal(okArg, false)
-                            end
-                        end
-                
-                    end)
-                end
-                return oldNamecall(self, ...)
-            end))
-        end)
-
-        pcall(function()
-            local oldNewIndex
-            oldNewIndex = hookmetamethod(game, "__newindex", newcclosure(function(self, key, value)
-                pcall(function()
-                    if not (type(checkcaller) == "function" and checkcaller()) and skillAutoOn() and muteOriginalNeeded() and typeof(self) == "Instance" then
-                        local cls = self.ClassName
-                        if cls == "Sound" then
-                            if key == "SoundId" then
-                                local d = digits(value)
-                                if d ~= "" and d ~= digits(DBD_ID) then
-                                    if (blocked[d] ~= nil and inGreatWindow(os.clock())) or isSkillContext(self) then
-                                        markOriginal(value)
-                                        if originals[self] == nil then
-                                            originals[self] = { id = tostring(value), volume = self.Volume }
-                                        end
-                                        mutedInsts[self] = true
-                                        pcall(function() oldNewIndex(self, "Volume", 0) end)
-                                    end
-                                end
-                            elseif key == "Playing" and value == true then
-                                noteStart(self)
-                                handleSound(self, "play")
-                            end
-                        elseif cls == "AudioPlayer" then
-                            if key == "Playing" and value == true then
-                                noteStart(self)
-                                handleSound(self, "play")
-                            elseif key == "Asset" or key == "AssetId" then
-                                local d = digits(value)
-                                if d ~= "" and d ~= digits(DBD_ID) then
-                                    if (blocked[d] ~= nil and inGreatWindow(os.clock())) or isSkillContext(self) then
-                                        markOriginal(value)
-                                        if originals[self] == nil then
-                                            local ok, vol = pcall(function() return self.Volume end)
-                                            originals[self] = { id = tostring(value), volume = ok and vol or nil }
-                                        end
-                                        mutedInsts[self] = true
-                                        pcall(function() oldNewIndex(self, "Volume", 0) end)
-                                    end
-                                end
-                            end
-                        end
-                    end
-                end)
-                return oldNewIndex(self, key, value)
-            end))
-        end)
-    end
-end
 
 
-HV.Callbacks["Survivor / GenSoundMode"] = function(v)
-	local mode = (v == "Normal") and "Normal" or "DBD"
-	HV.FeatureState.GenSoundMode = mode
-	local s = HV.SharedEnv.HanxSkillSound
-	if s then
-		s.Normal = (mode == "Normal")
-		s.Dbd = (mode == "DBD")
-	end
-end
 
 
 
@@ -11114,297 +10652,282 @@ end
 -- Mode: Legit (tekan saat jarum di zona) / Instant (jarum disapu ke target lalu ditekan)
 -- Toggle & mode dari kartu hub (HV.FeatureState.GenSkill / GenSkillMode = "Legit" | "Instant").
 do
-if HV.SharedEnv.HanxGenSkillStop then pcall(HV.SharedEnv.HanxGenSkillStop) end
+	if HV.SharedEnv.HanxGenSkillStop then pcall(HV.SharedEnv.HanxGenSkillStop) end
 
-local Players = game:GetService("Players")
-local LocalPlayer = Players.LocalPlayer
-local conns = {}
-local alive = true
-local function setConn(name, conn)
-	if conns[name] then pcall(function() conns[name]:Disconnect() end) end
-	conns[name] = conn
-end
-
-local GuiService = game:GetService("GuiService")
-local VIM = game:GetService("VirtualInputManager")
-local UIS = game:GetService("UserInputService")
-local RS = game:GetService("RunService")
-local SC = { Enabled = false, Mode = "Legit", Busy = false, Connection = nil, PrevRot = nil }
-HV.SharedEnv.HanxSkillCheck = SC
-local SC_TouchID = 8822
-local SC_CENTER = 113.00
-local SC_HALF = 7
-local SC_LEAD = 0
-
-local function SC_PressSpace()
-	pcall(function()
-		VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
-		task.wait()
-		VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
-	end)
-end
-local function SC_GetActionTarget()
-	local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	if not pGui then return nil end
-	for _, guiName in ipairs({ "Survivor-mob", "Survivor" }) do
-		local gui = pGui:FindFirstChild(guiName)
-		local ctl = gui and gui:FindFirstChild("Controls")
-		local action = ctl and ctl:FindFirstChild("action")
-		if action then return action:FindFirstChild("check") or action end
+	local LocalPlayer = game:GetService("Players").LocalPlayer
+	local conns = {}
+	local function setConn(name, conn)
+		if conns[name] then pcall(function() conns[name]:Disconnect() end) end
+		conns[name] = conn
 	end
-	return nil
-end
-local function SC_TriggerMobileButton()
-	local b = SC_GetActionTarget()
-	if b and b:IsA("GuiObject") then
-		local p, sz = b.AbsolutePosition, b.AbsoluteSize
-		local i = GuiService:GetGuiInset()
-		local cx, cy = p.X + (sz.X / 2) + i.X, p.Y + (sz.Y / 2) + i.Y
-		pcall(function()
-			VIM:SendTouchEvent(SC_TouchID, 0, cx, cy)
-			task.wait(0.01)
-			VIM:SendTouchEvent(SC_TouchID, 2, cx, cy)
-		end)
-	end
-end
-local function SC_Click()
-	if UIS.TouchEnabled then SC_TriggerMobileButton() else SC_PressSpace() end
-end
 
--- ===== ENGINE INSTANT =====
--- Jarum disapu cepat ke target Perfect, lalu handler tombol skill check game dipanggil.
--- Jeda menyesuaikan ping + balasan server (ditolak = jeda naik, 3x lolos = jeda turun).
-local IN = { srv = 800, srvMin = 740, srvMax = 1100, streak = 0, pings = {}, pingAt = 0, busy = false, bound = {} }
-local RunSvc = game:GetService("RunService")
+	    local GuiService = game:GetService("GuiService")
+	    local VIM = game:GetService("VirtualInputManager")
+	    local UIS = game:GetService("UserInputService")
+	    local RS = game:GetService("RunService")
+	    local genv = HV.SharedEnv
+	    local SC = { Enabled = false, Mode = "Legit", Busy = false, Connection = nil, PrevRot = nil }
+	    genv.HanxSkillCheck = SC
+	    local SC_TouchID = 8822
+	    local SC_CENTER = 113.00
+	    local SC_HALF = 7
+	    local SC_LEAD = 0
 
-local function IN_Active()
-	return SC.Enabled and SC.Mode == "Instant"
-end
-local function IN_SamplePing()
-	local now = os.clock()
-	if now - IN.pingAt < 0.4 then return end
-	IN.pingAt = now
-	local ok, v = pcall(function() return LocalPlayer:GetNetworkPing() end)
-	if ok and type(v) == "number" then IN.pings[#IN.pings + 1] = { now, v * 1000 } end
-end
-local function IN_PingLow()
-	local now, lo = os.clock(), nil
-	for i = #IN.pings, 1, -1 do
-		local e = IN.pings[i]
-		if now - e[1] > 10 then table.remove(IN.pings, i)
-		elseif not lo or e[2] < lo then lo = e[2] end
-	end
-	if lo then return lo end
-	local ok, v = pcall(function() return LocalPlayer:GetNetworkPing() end)
-	return (ok and type(v) == "number") and v * 1000 or 0
-end
-local function IN_Press(action)
-	if getconnections then
-		local fired = false
-		for _, c in ipairs(getconnections(action.MouseButton1Down)) do
-			local f = c.Function
-			local ok, src = pcall(function() return getfenv(f).script end)
-			if f and ok and src and src.Name:lower():find("skillcheck", 1, true) then
-				pcall(f); fired = true
-			end
-		end
-		if fired then return end
-	end
-	if firesignal then firesignal(action.MouseButton1Down) end
-end
-local function IN_TrapVisible(check)
-	local a, b = check:FindFirstChild("TrapPerfect"), check:FindFirstChild("TrapGoal")
-	return (a and a.Visible) or (b and b.Visible) or false
-end
-local function IN_Arm()
-	if IN.busy or not IN_Active() or not IN.check then return end
-	IN.busy = true
-	local C, L, G, A = IN.check, IN.line, IN.goal, IN.action
-	task.spawn(function()
-		task.wait()
-		-- skill check bear trap ditangani card TRAP
-		if IN_TrapVisible(C) then IN.busy = false return end
-		local handled = G.Rotation
-		if C.Visible and IN_Active() then
-			local target = handled + 109 + math.random(-4, 4)
-			local sinceEv = (IN.evT and os.clock() - IN.evT < 3) and (os.clock() - IN.evT) * 1000 or 520
-			local ms = math.max(30, IN.srv - 2 * IN_PingLow() - sinceEv)
-			local from, t0 = L.Rotation, os.clock()
-			while IN_Active() and C.Visible and G.Rotation == handled do
-				local a = math.min((os.clock() - t0) * 1000 / ms, 1)
-				L.Rotation = from + (target - from) * a
-				if a >= 1 then break end
-				RunSvc.Heartbeat:Wait()
-			end
-			if C.Visible and IN_Active() and G.Rotation == handled then
-				L.Rotation = target
-				-- tekanan dari script ga kebaca hook suara: ganti suaranya SEBELUM tombol ditekan
-				if HV.SharedEnv.HanxSkillBeforePress then pcall(HV.SharedEnv.HanxSkillBeforePress) end
-				pcall(IN_Press, A)
-				local tk = os.clock()
-				IN.pressT, IN.pressInst = tk, true
-				task.delay(1, function()
-					if IN.pressInst and IN.pressT == tk then
-						IN.pressInst = false
-						IN.streak = IN.streak + 1
-						if IN.streak >= 3 then IN.streak, IN.srv = 0, math.max(IN.srvMin, IN.srv - 10) end
-					end
-				end)
-			end
-		end
-		task.wait(0.12)
-		IN.busy = false
-		if IN_Active() and C.Visible and G.Rotation ~= handled then IN_Arm() end
-	end)
-end
-local function IN_Unbind()
-	for _, c in ipairs(IN.bound) do pcall(function() c:Disconnect() end) end
-	table.clear(IN.bound)
-	IN.check, IN.line, IN.goal, IN.action = nil, nil, nil, nil
-	IN.busy, IN.pressInst = false, false
-end
-local function IN_Bind()
-	local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-	local g = pGui and pGui:FindFirstChild("SkillCheckPromptGui")
-	local c = g and g:FindFirstChild("Check")
-	local l = c and c:FindFirstChild("Line")
-	local gl = c and c:FindFirstChild("Goal")
-	local m = pGui and (pGui:FindFirstChild("Survivor-mob") or pGui:FindFirstChild("Survivor"))
-	local ctl = m and m:FindFirstChild("Controls")
-	local a = ctl and ctl:FindFirstChild("action")
-	if not (c and l and gl and a) then return end
-	if c == IN.check and a == IN.action then return end
-	IN_Unbind()
-	IN.check, IN.line, IN.goal, IN.action = c, l, gl, a
-	IN.bound[1] = c:GetPropertyChangedSignal("Visible"):Connect(function() if c.Visible then IN_Arm() end end)
-	IN.bound[2] = gl:GetPropertyChangedSignal("Rotation"):Connect(function() if c.Visible then IN_Arm() end end)
-	if c.Visible then IN_Arm() end
-end
+	    local function SC_PressSpace()
+	        pcall(function()
+	            VIM:SendKeyEvent(true, Enum.KeyCode.Space, false, game)
+	            task.wait()
+	            VIM:SendKeyEvent(false, Enum.KeyCode.Space, false, game)
+	        end)
+	    end
+	    local function SC_GetActionTarget()
+	        local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	        if not pGui then return nil end
+	        for _, guiName in ipairs({ "Survivor-mob", "Survivor" }) do
+	            local gui = pGui:FindFirstChild(guiName)
+	            local ctl = gui and gui:FindFirstChild("Controls")
+	            local action = ctl and ctl:FindFirstChild("action")
+	            if action then return action:FindFirstChild("check") or action end
+	        end
+	        return nil
+	    end
+	    local function SC_TriggerMobileButton()
+	        local b = SC_GetActionTarget()
+	        if b and b:IsA("GuiObject") then
+	            local p, sz = b.AbsolutePosition, b.AbsoluteSize
+	            local i = GuiService:GetGuiInset()
+	            local cx, cy = p.X + (sz.X / 2) + i.X, p.Y + (sz.Y / 2) + i.Y
+	            pcall(function()
+	                VIM:SendTouchEvent(SC_TouchID, 0, cx, cy)
+	                task.wait(0.01)
+	                VIM:SendTouchEvent(SC_TouchID, 2, cx, cy)
+	            end)
+	        end
+	    end
+	    local function SC_Click()
+	        if UIS.TouchEnabled then SC_TriggerMobileButton() else SC_PressSpace() end
+	    end
 
--- waktu SkillCheckEvent (generator + heal) dan penolakan dari server
-task.spawn(function()
-	local rem = game:GetService("ReplicatedStorage"):WaitForChild("Remotes", 20)
-	for _, fn in ipairs({ "Generator", "Healing" }) do
-		local f = rem and rem:WaitForChild(fn, 20)
-		local r = f and f:WaitForChild("SkillCheckEvent", 20)
-		if r and alive then setConn("SC_Event_" .. fn, r.OnClientEvent:Connect(function() IN.evT = os.clock() end)) end
-	end
-	local gf = rem and rem:FindFirstChild("Generator")
-	local fr = gf and gf:WaitForChild("SkillCheckFailEvent", 20)
-	if fr and alive then
-		setConn("SC_Fail", fr.OnClientEvent:Connect(function()
-			if IN.pressInst and os.clock() - (IN.pressT or 0) < 0.8 then
-				IN.pressInst, IN.streak = false, 0
-				IN.srv = math.min(IN.srvMax, IN.srv + 50)
-			end
-		end))
-	end
-end)
+	    local IN = { srv = 800, srvMin = 740, srvMax = 1100, streak = 0, pings = {}, pingAt = 0, busy = false, bound = {} }
+	    local RunSvc = game:GetService("RunService")
 
-local function SC_Start()
-	if SC.Connection then SC.Connection:Disconnect(); SC.Connection = nil end
-	SC.Connection = RS.RenderStepped:Connect(function(dt)
-		if not SC.Enabled then return end
-		if SC.Mode == "Instant" then
-			IN_SamplePing()
-			IN_Bind()
-			return
-		end
-		local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
-		local prompt = pGui and pGui:FindFirstChild("SkillCheckPromptGui")
-		local check = prompt and prompt:FindFirstChild("Check")
-		if not check or not check.Visible then
-			SC.PrevRot, SC.PrevGoal = nil, nil
-			return
-		end
-		local tp0, tg0 = check:FindFirstChild("TrapPerfect"), check:FindFirstChild("TrapGoal")
-		if (tp0 and tp0.Visible) or (tg0 and tg0.Visible) then return end -- skill check trap ditangani card TRAP
-		local line = check:FindFirstChild("Line")
-		local goal = check:FindFirstChild("Goal")
-		if not line or not goal then return end
-		local lr = line.Rotation % 360
-		local gr = goal.Rotation % 360
-		local prev = SC.PrevRot
-		SC.PrevRot = lr
-		-- [FIX skillcheck beruntun] target berganti = skillcheck baru: jangan pakai posisi jarum yang lama
-		if SC.PrevGoal ~= gr then SC.PrevGoal, prev = gr, nil end
-		if SC.Busy then return end
-		-- jangan menekan sebelum jarumnya benar-benar berjalan
-		if not prev or prev == lr then return end
-		local sR = (gr + SC_CENTER - SC_HALF) % 360
-		local eR = (gr + SC_CENTER + SC_HALF) % 360
-		local success = (sR > eR and (lr >= sR or lr <= eR)) or (lr >= sR and lr <= eR)
-		if not success and prev and dt and dt > 0 then
-			local step = ((lr - prev + 180) % 360) - 180
-			if math.abs(step) < 120 then
-				local win = (gr + SC_CENTER) % 360
-				if SC_LEAD > 0 then
-					local ahead = lr + (step / dt) * SC_LEAD
-					success = math.abs(((ahead - win + 180) % 360) - 180) <= SC_HALF
-				end
-				if not success then
-					local d = ((win - prev + 180) % 360) - 180
-					if step >= 0 then success = d >= 0 and d <= step
-					else success = d <= 0 and d >= step end
-				end
-			end
-		end
-		if success then
-			SC.Busy = true
-			task.spawn(function()
-				SC_Click()
-				task.wait(0.05); SC.Busy = false
-			end)
-		end
-	end)
-	setConn("SC_Main", SC.Connection)
-end
-local function SC_Stop()
-	if SC.Connection then SC.Connection:Disconnect(); SC.Connection = nil end
-	SC.Busy = false; SC.PrevRot = nil
-	IN_Unbind()
-end
+	    local function IN_Active()
+	        return SC.Enabled and SC.Mode == "Instant"
+	    end
+	    local function IN_SamplePing()
+	        local now = os.clock()
+	        if now - IN.pingAt < 0.4 then return end
+	        IN.pingAt = now
+	        local ok, v = pcall(function() return LocalPlayer:GetNetworkPing() end)
+	        if ok and type(v) == "number" then IN.pings[#IN.pings + 1] = { now, v * 1000 } end
+	    end
+	    local function IN_PingLow()
+	        local now, lo = os.clock(), nil
+	        for i = #IN.pings, 1, -1 do
+	            local e = IN.pings[i]
+	            if now - e[1] > 10 then table.remove(IN.pings, i)
+	            elseif not lo or e[2] < lo then lo = e[2] end
+	        end
+	        if lo then return lo end
+	        local ok, v = pcall(function() return LocalPlayer:GetNetworkPing() end)
+	        return (ok and type(v) == "number") and v * 1000 or 0
+	    end
+	    local function IN_Press(action)
+	        if getconnections then
+	            local fired = false
+	            for _, c in ipairs(getconnections(action.MouseButton1Down)) do
+	                local f = c.Function
+	                local ok, src = pcall(function() return getfenv(f).script end)
+	                if f and ok and src and src.Name:lower():find("skillcheck", 1, true) then
+	                    pcall(f); fired = true
+	                end
+	            end
+	            if fired then return end
+	        end
+	        if firesignal then firesignal(action.MouseButton1Down) end
+	    end
+	    local function IN_TrapVisible(check)
+	        local a, b = check:FindFirstChild("TrapPerfect"), check:FindFirstChild("TrapGoal")
+	        return (a and a.Visible) or (b and b.Visible) or false
+	    end
+	    local function IN_Arm()
+	        if IN.busy or not IN_Active() or not IN.check then return end
+	        IN.busy = true
+	        local C, L, G, A = IN.check, IN.line, IN.goal, IN.action
+	        task.spawn(function()
+	            task.wait()
+	            if IN_TrapVisible(C) then IN.busy = false return end
+	            local handled = G.Rotation
+	            if C.Visible and IN_Active() then
+	                local target = handled + 109 + math.random(-4, 4)
+	                local sinceEv = (IN.evT and os.clock() - IN.evT < 3) and (os.clock() - IN.evT) * 1000 or 520
+	                local ms = math.max(30, IN.srv - 2 * IN_PingLow() - sinceEv)
+	                local from, t0 = L.Rotation, os.clock()
+	                while IN_Active() and C.Visible and G.Rotation == handled do
+	                    local a = math.min((os.clock() - t0) * 1000 / ms, 1)
+	                    L.Rotation = from + (target - from) * a
+	                    if a >= 1 then break end
+	                    RunSvc.Heartbeat:Wait()
+	                end
+	                if C.Visible and IN_Active() and G.Rotation == handled then
+	                    L.Rotation = target
+	                    if genv.HanxSCSound and genv.HanxSCSound.Instant then pcall(genv.HanxSCSound.Instant) end
+	                    pcall(IN_Press, A)
+	                    local tk = os.clock()
+	                    IN.pressT, IN.pressInst = tk, true
+	                    task.delay(1, function()
+	                        if IN.pressInst and IN.pressT == tk then
+	                            IN.pressInst = false
+	                            IN.streak = IN.streak + 1
+	                            if IN.streak >= 3 then IN.streak, IN.srv = 0, math.max(IN.srvMin, IN.srv - 10) end
+	                        end
+	                    end)
+	                end
+	            end
+	            task.wait(0.12)
+	            IN.busy = false
+	            if IN_Active() and C.Visible and G.Rotation ~= handled then IN_Arm() end
+	        end)
+	    end
+	    local function IN_Unbind()
+	        for _, c in ipairs(IN.bound) do pcall(function() c:Disconnect() end) end
+	        table.clear(IN.bound)
+	        IN.check, IN.line, IN.goal, IN.action = nil, nil, nil, nil
+	        IN.busy, IN.pressInst = false, false
+	    end
+	    local function IN_Bind()
+	        local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	        local g = pGui and pGui:FindFirstChild("SkillCheckPromptGui")
+	        local c = g and g:FindFirstChild("Check")
+	        local l = c and c:FindFirstChild("Line")
+	        local gl = c and c:FindFirstChild("Goal")
+	        local m = pGui and (pGui:FindFirstChild("Survivor-mob") or pGui:FindFirstChild("Survivor"))
+	        local ctl = m and m:FindFirstChild("Controls")
+	        local a = ctl and ctl:FindFirstChild("action")
+	        if not (c and l and gl and a) then return end
+	        if c == IN.check and a == IN.action then return end
+	        IN_Unbind()
+	        IN.check, IN.line, IN.goal, IN.action = c, l, gl, a
+	        IN.bound[1] = c:GetPropertyChangedSignal("Visible"):Connect(function() if c.Visible then IN_Arm() end end)
+	        IN.bound[2] = gl:GetPropertyChangedSignal("Rotation"):Connect(function() if c.Visible then IN_Arm() end end)
+	        if c.Visible then IN_Arm() end
+	    end
 
--- ===== bridge hub (toggle, mode) =====
-local function setMode(m)
-	SC.Mode = (m == "Instant") and "Instant" or "Legit"
-	HV.FeatureState.GenSkillMode = SC.Mode
-	SC.Busy, SC.PrevRot = false, nil
-	IN_Unbind()
-	pcall(HV.refreshToggleVisuals)
-end
+	    task.spawn(function()
+	        local rem = game:GetService("ReplicatedStorage"):WaitForChild("Remotes", 20)
+	        for _, fn in ipairs({ "Generator", "Healing" }) do
+	            local f = rem and rem:WaitForChild(fn, 20)
+	            local r = f and f:WaitForChild("SkillCheckEvent", 20)
+	            if r then setConn("Hanx_SC_Event" .. fn, r.OnClientEvent:Connect(function() IN.evT = os.clock() end)) end
+	        end
+	        local gf = rem and rem:FindFirstChild("Generator")
+	        local fr = gf and gf:WaitForChild("SkillCheckFailEvent", 20)
+	        if fr then
+	            setConn("Hanx_SC_Fail", fr.OnClientEvent:Connect(function()
+	                if IN.pressInst and os.clock() - (IN.pressT or 0) < 0.8 then
+	                    IN.pressInst, IN.streak = false, 0
+	                    IN.srv = math.min(IN.srvMax, IN.srv + 50)
+	                end
+	            end))
+	        end
+	    end)
 
-HV.Callbacks["Survivor / GenSkill"] = function(v)
-	SC.Enabled = (v == true)
-	HV.FeatureState.GenSkill = SC.Enabled
-	if SC.Enabled then SC_Start() else SC_Stop() end
-	if not SC.Enabled and HV.SharedEnv.HanxSkillReleaseMutes then pcall(HV.SharedEnv.HanxSkillReleaseMutes) end
-	pcall(HV.refreshToggleVisuals)
-end
-HV.Callbacks["Survivor / GenLegit"] = function(v)
-	if v == true then setMode("Legit") else pcall(HV.refreshToggleVisuals) end
-end
-HV.Callbacks["Survivor / GenInstant"] = function(v)
-	if v == true then
-		setMode("Instant")
-	elseif SC.Mode == "Instant" then
-		setMode("Legit")
-	else
+	    local function SC_Start()
+	        if SC.Connection then SC.Connection:Disconnect(); SC.Connection = nil end
+	        SC.Connection = RS.RenderStepped:Connect(function(dt)
+	            if not SC.Enabled then return end
+	            if SC.Mode == "Instant" then
+	                IN_SamplePing()
+	                IN_Bind()
+	                return
+	            end
+	            local pGui = LocalPlayer:FindFirstChildOfClass("PlayerGui")
+	            local prompt = pGui and pGui:FindFirstChild("SkillCheckPromptGui")
+	            local check = prompt and prompt:FindFirstChild("Check")
+	            if not check or not check.Visible then
+	                SC.PrevRot = nil
+	                return
+	            end
+	            local tp0, tg0 = check:FindFirstChild("TrapPerfect"), check:FindFirstChild("TrapGoal")
+	            if (tp0 and tp0.Visible) or (tg0 and tg0.Visible) then return end
+	            local line = check:FindFirstChild("Line")
+	            local goal = check:FindFirstChild("Goal")
+	            if not line or not goal then return end
+	            local lr = line.Rotation % 360
+	            local gr = goal.Rotation % 360
+	            local prev = SC.PrevRot
+	            SC.PrevRot = lr
+	            if SC.Busy then return end
+	            local sR = (gr + SC_CENTER - SC_HALF) % 360
+	            local eR = (gr + SC_CENTER + SC_HALF) % 360
+	            local success = (sR > eR and (lr >= sR or lr <= eR)) or (lr >= sR and lr <= eR)
+	            if not success and prev and dt and dt > 0 then
+	                local step = ((lr - prev + 180) % 360) - 180
+	                if math.abs(step) < 120 then
+	                    local win = (gr + SC_CENTER) % 360
+	                    if SC_LEAD > 0 then
+	                        local ahead = lr + (step / dt) * SC_LEAD
+	                        success = math.abs(((ahead - win + 180) % 360) - 180) <= SC_HALF
+	                    end
+	                    if not success then
+	                        local d = ((win - prev + 180) % 360) - 180
+	                        if step >= 0 then success = d >= 0 and d <= step
+	                        else success = d <= 0 and d >= step end
+	                    end
+	                end
+	            end
+	            if success then
+	                SC.Busy = true
+	                task.spawn(function()
+	                    SC_Click()
+	                    task.wait(0.05); SC.Busy = false
+	                end)
+	            end
+	        end)
+	        setConn("Hanx_SkillCheck", SC.Connection)
+	    end
+	    local function SC_Stop()
+	        if SC.Connection then SC.Connection:Disconnect(); SC.Connection = nil end
+	        SC.Busy = false; SC.PrevRot = nil
+	        IN_Unbind()
+	    end
+
+	-- ===== bridge hub (toggle, mode) =====
+	local function setMode(m)
+		SC.Mode = (m == "Instant") and "Instant" or "Legit"
+		HV.FeatureState.GenSkillMode = SC.Mode
+		SC.Busy, SC.PrevRot = false, nil
+		IN_Unbind()
 		pcall(HV.refreshToggleVisuals)
 	end
-end
 
-HV.SharedEnv.HanxGenSkillStop = function()
-	alive = false
-	SC.Enabled = false
-	HV.FeatureState.GenSkill = false
-	SC_Stop()
-	for name in pairs(conns) do setConn(name, nil) end
-	if HV.SharedEnv.HanxSkillReleaseMutes then pcall(HV.SharedEnv.HanxSkillReleaseMutes) end
-	HV.SharedEnv.HanxGenSkillStop = nil
-end
-end
+	HV.Callbacks["Survivor / GenSkill"] = function(v)
+		SC.Enabled = (v == true)
+		HV.FeatureState.GenSkill = SC.Enabled
+		if SC.Enabled then SC_Start() else SC_Stop() end
+		pcall(HV.refreshToggleVisuals)
+	end
+	HV.Callbacks["Survivor / GenLegit"] = function(v)
+		if v == true then setMode("Legit") else pcall(HV.refreshToggleVisuals) end
+	end
+	HV.Callbacks["Survivor / GenInstant"] = function(v)
+		if v == true then
+			setMode("Instant")
+		elseif SC.Mode == "Instant" then
+			setMode("Legit")
+		else
+			pcall(HV.refreshToggleVisuals)
+		end
+	end
 
+	HV.SharedEnv.HanxGenSkillStop = function()
+		SC.Enabled = false
+		HV.FeatureState.GenSkill = false
+		SC_Stop()
+		for name in pairs(conns) do setConn(name, nil) end
+		HV.SharedEnv.HanxGenSkillStop = nil
+	end
+end
 
 -- ===== AUTO PALLET () =====
 -- Killer masuk area pallet (dan beneran mendekat, bukan fake) -> pallet langsung di-drop lewat remote.
@@ -15672,13 +15195,8 @@ function HV.buildKiller()
 
 	local kButcherVip = HV.sectionCard(HV.GUIRefs.RightColumn, "SILENT AIM BUTCHER (VIP)")
 	local kVeilVip = HV.sectionCard(HV.GUIRefs.RightColumn, "SILENT VEIL (VIP)")
-	-- Tiap fitur killer dipisah ke kartu sendiri (seperti Silent Veil), tidak digabung.
-	local kTracker = HV.sectionCard(HV.GUIRefs.RightColumn, "SURVIVOR TRACKER")
-	local kAimM1 = HV.sectionCard(HV.GUIRefs.LeftColumn, "AIMLOCK M1 KILLER")
-	local kAimM2 = HV.sectionCard(HV.GUIRefs.RightColumn, "AIMLOCK M2 SKILL HIDDEN")
-	local kRusuh = HV.sectionCard(HV.GUIRefs.LeftColumn, "RUSUH (STICK + ATTACK + HOOK)")
-	local kPerks = HV.sectionCard(HV.GUIRefs.RightColumn, "KILLER PERKS INFO")
-	HV.addFeatureRow(kTracker, {
+	local kAim = HV.sectionCard(HV.GUIRefs.RightColumn, "KILLER AIM & TRACKING")
+	HV.addFeatureRow(kAim, {
 		Title = "Survivor Tracker",
 		Subtitle = "Track survivors on the map",
 		Icon = "radar",
@@ -15779,7 +15297,7 @@ function HV.buildKiller()
 		},
 	})
 
-	HV.addFeatureRow(kAimM1, {
+	HV.addFeatureRow(kAim, {
 		Title = "Aimlock M1 Killer",
 		Subtitle = "Lock camera to chosen target • tap target panel • FREE",
 		Icon = "crosshair",
@@ -15801,24 +15319,7 @@ function HV.buildKiller()
 		},
 	})
 
-	HV.addFeatureRow(kRusuh, {
-		Title = "Rusuh (Stick + Attack + Hook)",
-		Subtitle = "Auto stick, attack, carry & hook survivor • HIGH BAN RISK • FREE",
-		Icon = "zap",
-		Key = "Killer / Rusuh",
-		Vip = false,
-		SyncKey = "KillerRusuh",
-		GetState = function() return HV.FeatureState.KillerRusuh == true end,
-		Controls = {
-			{ Type = "note", Label = "⚠ WARNING: High ban risk. This feature is very aggressive and may get your account banned. Use at your own risk." },
-			{ Type = "slider", Label = "Max Distance", Min = 20, Max = 600, Decimals = 0, Default = 200, Suffix = "m", Key = "Killer / RusuhDistance",
-			  GetState = function() return HV.FeatureState.KillerRusuhDistance or 200 end },
-			{ Type = "slider", Label = "Attack Delay", Min = 0.15, Max = 2, Decimals = 2, Default = 0.45, Suffix = " s", Key = "Killer / RusuhDelay",
-			  GetState = function() return HV.FeatureState.KillerRusuhDelay or 0.45 end },
-		},
-	})
-
-	HV.addFeatureRow(kAimM2, {
+	HV.addFeatureRow(kAim, {
 		Title = "Aimlock M2 Skill Hidden",
 		Subtitle = "Auto lock nearest survivor when preparing M2 Hidden • FREE",
 		Icon = "target",
@@ -15832,7 +15333,7 @@ function HV.buildKiller()
 		},
 	})
 
-	HV.addFeatureRow(kPerks, {
+	HV.addFeatureRow(kAim, {
 		Title = "Killer Perks Info",
 		Subtitle = "Show killer perks panel • FREE",
 		Icon = "info",
@@ -15844,9 +15345,7 @@ function HV.buildKiller()
 
 	HV.addModuleRow({ kButcherFree }, { kButcherVip })
 	HV.addModuleRow({ kVeilFree }, { kVeilVip })
-	HV.addModuleRow({ kProtect }, { kTracker })
-	HV.addModuleRow({ kAimM1 }, { kAimM2 })
-	HV.addModuleRow({ kRusuh }, { kPerks })
+	HV.addModuleRow({ kProtect }, { kAim })
 end
 
 -- ============================================================================
@@ -15937,7 +15436,7 @@ function HV.buildMisc()
 
 	HV.addFeatureRow(mPerf, {
 		Title = "FPS Booster",
-		Subtitle = "Hide textures, visual effects & lights • auto Fullbright • FREE",
+		Subtitle = "Remove textures, leaves & colors • objects stay • FREE",
 		Icon = "gauge",
 		Key = "Misc / BoostFPS",
 		Vip = false,
@@ -18458,13 +17957,6 @@ HanxAutoParry = (function()
 	}
 	local conns = {}
 	local function track(c) conns[#conns + 1] = c; return c end
-	-- Koneksi yang hanya hidup saat Auto Parry nyala (hook animator killer, pantau dagger).
-	-- Diputus bersih saat fitur dimatikan, lalu dipasang ulang saat dinyalakan.
-	local activeConns = {}
-	local function trackActive(c) activeConns[#activeConns + 1] = c; return c end
-	local featureInit = false
-	local ensureInit, cleanupFeature, scanNow
-	local pendingTracks, handledTracks
 	local DBG = { LastAnimId = "", LastAnimAt = 0, LastSuccessAt = 0, LastSuccessAnim = "", LastSuccessTp = -1, Attempts = 0, LastAttemptAt = 0, LastFireAt = 0, SeenAnims = {}, LastErr = "" }
 
 	-- Nilai tuning. Dioptimasi anti-fake-hit + support ping tinggi + prioritas VIP.
@@ -18684,9 +18176,8 @@ HanxAutoParry = (function()
 	end
 
 	local function hookClientModule()
-		-- Jangan anggap sudah terpasang kalau modul game belum siap saat script dimuat.
-		if hookTried and clientModule then return end
-		hookTried = false
+		if hookTried then return end
+		hookTried = true
 		pcall(function()
 			local RS = game:GetService("ReplicatedStorage")
 			local M = RS:FindFirstChild("Modules")
@@ -18696,7 +18187,6 @@ HanxAutoParry = (function()
 			if not (PC and type(require) == "function") then return end
 			local mod = require(PC)
 			if type(mod) ~= "table" or type(mod.new) ~= "function" then return end
-			if clientModule == mod then hookTried = true return end -- sudah pernah dipasang
 			local origNew = mod.new
 			mod.new = function(...)
 				local c = origNew(...)
@@ -18708,7 +18198,7 @@ HanxAutoParry = (function()
 				end
 				return c
 			end
-			clientModule, origClientNew, hookTried = mod, origNew, true
+			clientModule, origClientNew = mod, origNew
 		end)
 	end
 
@@ -18785,64 +18275,36 @@ HanxAutoParry = (function()
 		cachedParryControllers = merged
 	end
 
-	local daggerConns = {}
-	local function clearDaggerWatchers()
-		for i = 1, #daggerConns do pcall(function() daggerConns[i]:Disconnect() end) end
-		table.clear(daggerConns)
-	end
-
 	local function watchDaggerEvents()
-		clearDaggerWatchers() -- cegah koneksi ganda tiap respawn / refresh
 		local function onAdded(child)
 			if child.Name == "Parrying Dagger" then
-				pcall(refreshParryControllers, true)
-				-- coba sekali lagi setelah tool selesai dibuat game
-				task.delay(0.25, function()
-					if API.Alive and API.Enabled then pcall(refreshParryControllers, true) end
-				end)
+				task.delay(0.25, function() pcall(refreshParryControllers, true) end)
 			end
 		end
 		local bp = LP:FindFirstChildOfClass("Backpack")
-		if bp then
-			daggerConns[#daggerConns + 1] = bp.ChildAdded:Connect(onAdded)
-		end
-		local charNow = LP.Character
-		if charNow then
-			daggerConns[#daggerConns + 1] = charNow.ChildAdded:Connect(onAdded)
-		end
+		if bp then track(bp.ChildAdded:Connect(onAdded)) end
+		if LP.Character then track(LP.Character.ChildAdded:Connect(onAdded)) end
 	end
-
-	-- Backpack baru (respawn) -> pasang ulang pemantau dagger.
-	track(LP.ChildAdded:Connect(function(child)
-		if child:IsA("Backpack") and API.Enabled then
-			watchDaggerEvents()
-			task.spawn(function()
-				if API.Alive and API.Enabled then pcall(refreshParryControllers, true) end
-			end)
-		end
-	end))
-
+	watchDaggerEvents()
 	track(LP.CharacterAdded:Connect(function(char)
 		cachedParryControllers = {}
-		-- Karakter baru: pasang ulang pemantau + scan saat fitur nyala (tanpa delay).
-		if API.Enabled then
-			task.spawn(function()
-				if not API.Alive or not API.Enabled then return end
-				watchDaggerEvents()
-				pcall(refreshParryControllers, true)
-			end)
-		end
+		track(char.ChildAdded:Connect(function(child)
+			if child.Name == "Parrying Dagger" then
+				task.delay(0.25, function() pcall(refreshParryControllers, true) end)
+			end
+		end))
+		task.delay(1, function()
+			watchDaggerEvents()
+			pcall(refreshParryControllers, true)
+		end)
 	end))
 
 	-- polling ringan + refresh saat respawn / dagger masuk
 	task.spawn(function()
 		while API.Alive do
 			local on = (activeTier() ~= nil)
-			if on ~= API.Enabled then
-				API.Refresh() -- init / cleanup lengkap saat status berubah
-			elseif on then
-				pcall(refreshParryControllers, false)
-			end
+			API.Enabled = on
+			if on then pcall(refreshParryControllers, false) end
 			task.wait(0.5)
 		end
 	end)
@@ -19270,8 +18732,8 @@ HanxAutoParry = (function()
 	end
 
 	-- ===== TRIGGER: tunggu momen pukulan (cek tiap frame) =====
-	pendingTracks = setmetatable({}, { __mode = "k" })
-	handledTracks = setmetatable({}, { __mode = "k" }) -- sudah diparry pada putaran anim ini
+	local pendingTracks = setmetatable({}, { __mode = "k" })
+	local handledTracks = setmetatable({}, { __mode = "k" }) -- sudah diparry pada putaran anim ini
 	local watchedChars = setmetatable({}, { __mode = "k" })
 
 	local function readTrack(t)
@@ -19675,7 +19137,7 @@ HanxAutoParry = (function()
 		if not anim or hookedAnimators[anim] then return end
 		hookedAnimators[anim] = true
 		pcall(function()
-			trackActive(anim.AnimationPlayed:Connect(function(t)
+			track(anim.AnimationPlayed:Connect(function(t)
 				handledTracks[t] = nil
 				if not API.Enabled then return end
 				pcall(function()
@@ -19705,33 +19167,14 @@ HanxAutoParry = (function()
 	end
 
 	local function addKillerChar(char, plr)
-		if not API.Enabled then return end
 		if not char or not char.Parent or watchedChars[char] then return end
 		if not isKillerChar(plr, char) then return end
 		watchedChars[char] = true
-		local function watchHum(hum)
-			if not hum or not API.Enabled then return end
-			local anim = hum:FindFirstChildOfClass("Animator")
-			if anim then hookAnimator(anim, char) end
-			-- Animator bisa muncul / diganti setelah karakter spawn.
-			trackActive(hum.ChildAdded:Connect(function(c)
-				if c:IsA("Animator") and API.Enabled and char.Parent then
-					hookAnimator(c, char)
-				end
-			end))
-		end
-		local humNow = char:FindFirstChildOfClass("Humanoid")
-		if humNow then watchHum(humNow) end
-		trackActive(char.ChildAdded:Connect(function(c)
-			if c:IsA("Humanoid") and API.Enabled then watchHum(c) end
-		end))
 		task.spawn(function()
-			local hum = humNow or char:WaitForChild("Humanoid", 5)
-			if not hum or not API.Alive or not API.Enabled then return end
-			if not hum:FindFirstChildOfClass("Animator") then
-				local ok, anim = pcall(function() return hum:WaitForChild("Animator", 5) end)
-				if ok and anim and API.Alive and API.Enabled then hookAnimator(anim, char) end
-			end
+			local hum = char:WaitForChild("Humanoid", 5)
+			if not hum then return end
+			local anim = hum:FindFirstChildOfClass("Animator") or hum:WaitForChild("Animator", 5)
+			if anim then hookAnimator(anim, char) end
 		end)
 	end
 
@@ -19746,8 +19189,10 @@ HanxAutoParry = (function()
 
 	-- pemindai ringan: kenali killer yang baru masuk / peran yang baru di-set,
 	-- dan tangkap serangan yang sudah berjalan
-	scanNow = function()
-		pcall(function()
+	task.spawn(function()
+		while API.Alive do
+			if API.Enabled then
+				pcall(function()
 					local plrs = Players:GetPlayers()
 					for i = 1, #plrs do
 						local plr = plrs[i]
@@ -19787,10 +19232,7 @@ HanxAutoParry = (function()
 						end
 					end
 				end)
-	end
-	task.spawn(function()
-		while API.Alive do
-			if API.Enabled then pcall(scanNow) end
+			end
 			task.wait(0.15)
 		end
 	end)
@@ -20246,45 +19688,10 @@ HanxAutoParry = (function()
 		end
 	end))
 
-	-- ===== INIT / CLEANUP LIFECYCLE =====
-	-- Dipanggil saat fitur OFF -> ON. Tidak mengulang init kalau sudah siap.
-	ensureInit = function()
-		if featureInit then return end
-		featureInit = true
-		pcall(hookClientModule) -- coba lagi kalau modul game belum siap saat script dimuat
-		watchDaggerEvents()
-		pcall(scanNow) -- langsung kenali killer + tangkap serangan yang sedang jalan
-		task.spawn(function()
-			if API.Alive and API.Enabled then pcall(refreshParryControllers, true) end
-		end)
-	end
-
-	-- Dipanggil saat fitur ON -> OFF. Putus koneksi khusus fitur + bersihkan state.
-	cleanupFeature = function()
-		featureInit = false
-		for i = 1, #activeConns do pcall(function() activeConns[i]:Disconnect() end) end
-		table.clear(activeConns)
-		clearDaggerWatchers()
-		table.clear(watchedChars)
-		table.clear(hookedAnimators)
-		table.clear(pendingTracks)
-		table.clear(handledTracks)
-		cachedParryControllers = {}
-	end
-
 	-- ===== API =====
 	function API.Refresh()
-		local on = (activeTier() ~= nil)
-		if on == API.Enabled then
-			if on and not featureInit then ensureInit() end
-			return
-		end
-		API.Enabled = on
-		if on then
-			ensureInit()
-		else
-			cleanupFeature()
-		end
+		API.Enabled = (activeTier() ~= nil)
+		if API.Enabled then task.spawn(function() pcall(refreshParryControllers, true) end) end
 	end
 	function API.SetFree(v)
 		v = (v == true)
@@ -20388,13 +19795,11 @@ HanxAutoParry = (function()
 	function API.Destroy()
 		API.Alive = false
 		API.Enabled = false
-		pcall(cleanupFeature)
 		pcall(hideRing)
 		if clientModule and origClientNew then
 			pcall(function() clientModule.new = origClientNew end)
 		end
 		for _, c in ipairs(conns) do pcall(function() c:Disconnect() end) end
-		table.clear(conns)
 	end
 
 	HV.SharedEnv.HanxAutoParry = API
@@ -20738,46 +20143,26 @@ HanxFakePerks = (function()
 		return eohLastStats, eohScan
 	end
 
-	-- Pemantau peta + scan yang aman dipanggil berulang (tidak bikin koneksi ganda).
-	local eohWatchConn = nil
-	local eohScanning = false
-	local function eohEnsureScan()
-		if eohScanning then return end
-		local root = workspace:FindFirstChild("Map") or workspace
-		if not root then return end
-		eohScanning = true
-		task.spawn(function()
-			local ok, err = pcall(function()
-				eohScan.root = root:GetFullName()
-				local n = 0
-				for _, obj in ipairs(root:GetDescendants()) do
-					if not eohAlive then break end
-					eohConsider(obj)
-					n = n + 1
-					eohScan.seen = n
-					if n % 400 == 0 then task.wait() end
-				end
-			end)
-			eohScan.done = ok
-			if not ok then eohScan.err = tostring(err) end
-			eohScanning = false
-		end)
-	end
-	local function eohStartWatch()
-		if eohWatchConn then return end
-		eohWatchConn = workspace.DescendantAdded:Connect(function(obj)
-			if eohAlive and API.Enabled and API.On and API.On.EyesOfHeaven then
+	-- pindai peta sekali, lalu ikuti objek baru
+	task.spawn(function()
+		local ok, err = pcall(function()
+			local root = workspace:FindFirstChild("Map") or workspace
+			eohScan.root = root:GetFullName()
+			local n = 0
+			for _, obj in ipairs(root:GetDescendants()) do
+				if not eohAlive then return end
 				eohConsider(obj)
+				n = n + 1
+				eohScan.seen = n
+				if n % 400 == 0 then task.wait() end
 			end
 		end)
-	end
-	local function eohStopWatch()
-		if eohWatchConn then
-			pcall(function() eohWatchConn:Disconnect() end)
-			eohWatchConn = nil
-		end
-	end
-	-- Loop render tetap jalan, tapi langsung keluar (dan bersihkan aura) saat fitur OFF.
+		eohScan.done = ok
+		if not ok then eohScan.err = tostring(err) end
+	end)
+	API.Conns.EyesOfHeavenWatch = { workspace.DescendantAdded:Connect(function(obj)
+		if eohAlive then eohConsider(obj) end
+	end) }
 	task.spawn(function()
 		while eohAlive do
 			local ok, err = pcall(eohTick)
@@ -20947,19 +20332,10 @@ HanxFakePerks = (function()
 			end
 			if name == "EyesOfHeaven" then
 				eohClearAuras()
-				eohStopWatch()
 			end
 			applySpeed()
 			return
 		end
-		if name == "EyesOfHeaven" then
-			-- Siapkan ulang pemantau peta + scan saat toggle dinyalakan (tanpa dobel).
-			pcall(eohStartWatch)
-			pcall(eohEnsureScan)
-			pcall(eohTick)
-			return
-		end
-		disconnect(name) -- cegah koneksi ganda kalau toggle dinyalakan dua kali
 		if name == "QuickRecovery" then
 			local function onEvent(_, sprintFlag)
 				if not API.On.QuickRecovery then return end
@@ -21024,6 +20400,8 @@ HanxFakePerks = (function()
 					lastHealth = newHP
 				end))
 			end)
+		elseif name == "EyesOfHeaven" then
+			pcall(eohTick)
 		end
 	end
 
@@ -23100,1148 +22478,6 @@ HanxKillerTools = (function()
 	return API
 end)()
 
--- ============================================================================
--- HANX RUSUH (KILLER) -- teleport ke survivor terdekat lalu serang otomatis
--- ============================================================================
-HanxRusuh = (function()
-	local RunService = game:GetService("RunService")
-	local Players = game:GetService("Players")
-	local CollectionService = game:GetService("CollectionService")
-	local GuiService = game:GetService("GuiService")
-	local UIS = HV.UserInputService
-	local LP = LocalPlayer or Players.LocalPlayer
-	local VIM = nil
-	pcall(function() VIM = game:GetService("VirtualInputManager") end)
-
-	local API = {
-		On = false,
-		Alive = true,
-		Distance = 200,
-		Delay = 0.45,
-		LastTarget = nil,
-		LastError = nil,
-		Status = "siap",
-	}
-	local state = {
-		lastAttack = 0,
-		lastPickupTry = 0,
-		lastHookTry = 0,
-		target = nil,
-		autoPhase = "cari",
-		attackTouchId = 8800,
-		contextTouchId = 8900,
-		pickupFails = 0,
-		skipUntil = {},
-		busyUntil = 0,
-		lastAttackVia = nil,
-		track = nil,
-	}
-	local loopRunning = false
-
-	local function alive()
-		return API.Alive and not HV.unloaded
-	end
-	local function note(msg)
-		API.Status = tostring(msg)
-	end
-
-	local function roleIsKiller(plr)
-		if not plr then return false end
-		local okT, teamName = pcall(function() return plr.Team and plr.Team.Name or "" end)
-		if okT and type(teamName) == "string" then
-			local tl = string.lower(teamName)
-			if string.find(tl, "killer", 1, true) or string.find(tl, "murder", 1, true)
-				or string.find(tl, "slasher", 1, true) or string.find(tl, "hunter", 1, true) then
-				return true
-			end
-			if string.find(tl, "survivor", 1, true) or string.find(tl, "lobby", 1, true)
-				or string.find(tl, "spectat", 1, true) then
-				return false
-			end
-		end
-		local char = plr.Character
-		if char then
-			local okA, r = pcall(function() return char:GetAttribute("Role") end)
-			if okA and type(r) == "string" then
-				local lr = string.lower(r)
-				if lr == "killer" then return true end
-				if lr == "survivor" or lr == "spectator" then return false end
-			end
-			local okB, k = pcall(function() return char:GetAttribute("IsKiller") end)
-			if okB and k == true then return true end
-		end
-		local okP, pk = pcall(function() return plr:GetAttribute("IsKiller") end)
-		if okP and pk == true then return true end
-		local okR, pr = pcall(function() return plr:GetAttribute("Role") end)
-		if okR and type(pr) == "string" then
-			local lr = string.lower(pr)
-			if lr == "killer" then return true end
-			if lr == "survivor" or lr == "spectator" then return false end
-		end
-		return false
-	end
-	local function isKillerNow()
-		return roleIsKiller(LP)
-	end
-
-	local function getAttr(inst, names)
-		for _, n in ipairs(names) do
-			local ok, v = pcall(function() return inst:GetAttribute(n) end)
-			if ok and v ~= nil then return v end
-		end
-		return nil
-	end
-
-	local function targetName(char)
-		if not char then return "none" end
-		local plr = Players:GetPlayerFromCharacter(char)
-		return plr and plr.Name or char.Name
-	end
-
-	local function isHooked(char)
-		if not char then return false end
-		local v = getAttr(char, { "IsHooked", "Hooked", "OnHook" })
-		if v == true then return true end
-		local st = char:GetAttribute("State")
-		if type(st) == "string" then
-			local s = string.lower(st)
-			if s == "hooked" or s == "onshook" or s == "onhook" then return true end
-		end
-		return false
-	end
-
-	local function isBeingCarried(char)
-		if not char then return false end
-		local v = getAttr(char, { "IsCarried", "Carried", "BeingCarried" })
-		if v == true then return true end
-		local plr = Players:GetPlayerFromCharacter(char)
-		if plr then
-			local ok, pv = pcall(function() return plr:GetAttribute("IsCarried") or plr:GetAttribute("Carried") end)
-			if ok and pv == true then return true end
-		end
-		local st = char:GetAttribute("State")
-		if type(st) == "string" then
-			local s = string.lower(st)
-			if s == "carried" or s == "beingcarried" then return true end
-		end
-		return false
-	end
-
-	local function isLocalCarrying()
-		local char = LP.Character
-		if not char then return false end
-		local names = { "IsCarrying", "Carrying", "IsGrabbing", "Grabbing", "Carry", "IsHolding", "Holding" }
-		if getAttr(char, names) == true then return true end
-		local okP, pv = pcall(function() return getAttr(LP, names) end)
-		if okP and pv == true then return true end
-		local a = char:FindFirstChild("HumanoidRootPart")
-		local function carriedCheck(ch)
-			if ch and ch ~= char and isBeingCarried(ch) then
-				local b = ch:FindFirstChild("HumanoidRootPart")
-				if a and b and (a.Position - b.Position).Magnitude <= 8 then return true end
-			end
-			return false
-		end
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= LP and carriedCheck(plr.Character) then return true end
-		end
-		local okB, bots = pcall(function() return CollectionService:GetTagged("SurvivorBot") end)
-		if okB and type(bots) == "table" then
-			for i = 1, #bots do
-				if typeof(bots[i]) == "Instance" and carriedCheck(bots[i]) then return true end
-			end
-		end
-		-- sambungan fisik (weld / motor) antara karakter killer dan survivor lain
-		local function otherChar(part)
-			if not part then return false end
-			if part:IsDescendantOf(char) then return false end
-			local model = part:FindFirstAncestorOfClass("Model")
-			return model ~= nil and model ~= char and model:FindFirstChildOfClass("Humanoid") ~= nil
-		end
-		local okD, desc = pcall(function() return char:GetDescendants() end)
-		if okD and type(desc) == "table" then
-			for i = 1, #desc do
-				local d = desc[i]
-				if d:IsA("WeldConstraint") or d:IsA("JointInstance") then
-					local okP2, p0, p1 = pcall(function() return d.Part0, d.Part1 end)
-					if okP2 and (otherChar(p0) or otherChar(p1)) then return true end
-				end
-			end
-		end
-		-- survivor downed yang menempel di bahu/atas killer
-		if a then
-			local function nearCheck(ch)
-				if not ch or ch == char then return false end
-				if getAttr(ch, { "Downed", "Knocked", "IsDowned", "Dying" }) ~= true then return false end
-				local b = ch:FindFirstChild("HumanoidRootPart")
-				if not b then return false end
-				local delta = b.Position - a.Position
-				local flat = Vector3.new(delta.X, 0, delta.Z).Magnitude
-				return flat <= 3.5 and delta.Y >= 1.0 and delta.Y <= 6.0
-			end
-			for _, plr in ipairs(Players:GetPlayers()) do
-				if plr ~= LP and nearCheck(plr.Character) then return true end
-			end
-			if okB and type(bots) == "table" then
-				for i = 1, #bots do
-					if typeof(bots[i]) == "Instance" and nearCheck(bots[i]) then return true end
-				end
-			end
-		end
-		return false
-	end
-
-	local function isDowned(char)
-		if not char then return false end
-		local v = getAttr(char, { "Downed", "Knocked", "IsDowned", "Dying" })
-		if v == true then return true end
-		local st = char:GetAttribute("State")
-		if type(st) == "string" then
-			local s = string.lower(st)
-			if s == "downed" or s == "dying" or s == "knocked" or s == "incapacitated" then return true end
-		end
-		return false
-	end
-
-	local function isAliveChar(char)
-		if not char or not char.Parent then return false end
-		local hum = char:FindFirstChildOfClass("Humanoid")
-		return hum ~= nil and hum.Health > 0
-	end
-
-	local function findNearestSurvivor(myRoot, allowDowned)
-		if not myRoot then return nil end
-		local best, bestD = nil, math.huge
-		local function check(char)
-			if not char or char == LP.Character or not char.Parent then return end
-			local plr = Players:GetPlayerFromCharacter(char)
-			if plr then
-				if plr == LP or roleIsKiller(plr) then return end
-			else
-				if not CollectionService:HasTag(char, "SurvivorBot") then
-					local r = char:GetAttribute("Role")
-					if not (type(r) == "string" and string.lower(r) == "survivor") then return end
-				end
-			end
-			if not isAliveChar(char) then return end
-			if isHooked(char) or isBeingCarried(char) then return end
-			local skipT = state.skipUntil[char]
-			if skipT and os.clock() < skipT then return end
-			if isDowned(char) and not allowDowned then return end
-			local root = char:FindFirstChild("HumanoidRootPart")
-			if not root then return end
-			local d = (root.Position - myRoot.Position).Magnitude
-			if d < bestD then best, bestD = char, d end
-		end
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= LP then check(plr.Character) end
-		end
-		local ok, bots = pcall(function() return CollectionService:GetTagged("SurvivorBot") end)
-		if ok and type(bots) == "table" then
-			for i = 1, #bots do check(bots[i]) end
-		end
-		return best
-	end
-
-	local function findCarriedTarget()
-		for _, plr in ipairs(Players:GetPlayers()) do
-			if plr ~= LP and plr.Character and isBeingCarried(plr.Character) then return plr.Character end
-		end
-		local ok, bots = pcall(function() return CollectionService:GetTagged("SurvivorBot") end)
-		if ok and type(bots) == "table" then
-			for i = 1, #bots do
-				if typeof(bots[i]) == "Instance" and isBeingCarried(bots[i]) then return bots[i] end
-			end
-		end
-		return nil
-	end
-
-	-- ===== TELEPORT / TEMPEL =====
-	local function groundY(pos, exclude)
-		local rp = RaycastParams.new()
-		rp.FilterType = Enum.RaycastFilterType.Exclude
-		rp.FilterDescendantsInstances = exclude or {}
-		rp.IgnoreWater = true
-		local hit = workspace:Raycast(pos + Vector3.new(0, 4, 0), Vector3.new(0, -20, 0), rp)
-		return hit and hit.Position.Y or nil
-	end
-
-	local function aimCamera(facePos)
-		local cam = workspace.CurrentCamera
-		if not cam then return end
-		local camPos = cam.CFrame.Position
-		local look = facePos + Vector3.new(0, 1.0, 0)
-		if (look - camPos).Magnitude > 0.1 then
-			pcall(function() cam.CFrame = CFrame.lookAt(camPos, look) end)
-		end
-	end
-
-	local function faceTarget(pos, myRoot)
-		local flat = Vector3.new(pos.X - myRoot.Position.X, 0, pos.Z - myRoot.Position.Z)
-		if flat.Magnitude < 0.05 then return end
-		local look = Vector3.new(pos.X, myRoot.Position.Y, pos.Z)
-		pcall(function() myRoot.CFrame = CFrame.lookAt(myRoot.Position, look) end)
-	end
-
-	local function teleportNearPos(pos, dist, facePos, myChar, myRoot)
-		local exclude = { myChar }
-		local flat = Vector3.new(myRoot.Position.X - pos.X, 0, myRoot.Position.Z - pos.Z)
-		if flat.Magnitude < 0.5 then flat = Vector3.new(0, 0, -1) end
-		flat = flat.Unit
-		local dest, destY = nil, nil
-		local dirs = {
-			flat,
-			Vector3.new(-flat.X, 0, -flat.Z),
-			Vector3.new(-flat.Z, 0, flat.X),
-			Vector3.new(flat.Z, 0, -flat.X),
-		}
-		local rp = RaycastParams.new()
-		rp.FilterType = Enum.RaycastFilterType.Exclude
-		rp.FilterDescendantsInstances = exclude
-		for _, dir in ipairs(dirs) do
-			local p = pos + dir * dist
-			local blocked = workspace:Raycast(pos, dir * dist, rp)
-			if not blocked then
-				local gy = groundY(p, exclude)
-				if gy then dest, destY = p, gy + 3.0 break end
-			end
-		end
-		if not dest then
-			dest = pos + flat * dist
-			destY = (groundY(dest, exclude) or (pos.Y - 3.0)) + 3.0
-		end
-		local look = Vector3.new(facePos.X, destY, facePos.Z)
-		pcall(function()
-			myRoot.CFrame = CFrame.lookAt(Vector3.new(dest.X, destY, dest.Z), look)
-		end)
-		pcall(function() myRoot.AssemblyLinearVelocity = Vector3.zero end)
-		local hum = myChar:FindFirstChildOfClass("Humanoid")
-		if hum then pcall(function() hum.AutoRotate = true end) end
-		aimCamera(facePos)
-	end
-
-	-- lock ketat: killer menembus ke badan survivor tiap frame
-	local function lockStick(targetChar, dist)
-		local myChar = LP.Character
-		local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-		local tRoot = targetChar and targetChar:FindFirstChild("HumanoidRootPart")
-		if not (myChar and myRoot and tRoot) then return false end
-		dist = dist or 0.8
-		local tPos = tRoot.Position
-		local vel = tRoot.AssemblyLinearVelocity
-		local hvel = Vector3.new(vel.X, 0, vel.Z)
-		local speed = hvel.Magnitude
-		local travel = speed > 3 and hvel.Unit or nil
-		local exclude = { myChar, targetChar }
-		local fromKiller = Vector3.new(myRoot.Position.X - tPos.X, 0, myRoot.Position.Z - tPos.Z)
-		if fromKiller.Magnitude < 0.05 then fromKiller = Vector3.new(0, 0, -1) else fromKiller = fromKiller.Unit end
-		local dirs = {}
-		if travel then
-			local side1 = Vector3.new(-travel.Z, 0, travel.X)
-			dirs = { travel, (travel + side1).Unit, (travel - side1).Unit, side1, -side1, fromKiller }
-		else
-			local look = tRoot.CFrame.LookVector
-			local behind = Vector3.new(-look.X, 0, -look.Z)
-			if behind.Magnitude < 0.05 then behind = Vector3.new(0, 0, -1) end
-			behind = behind.Unit
-			dirs = {
-				behind,
-				fromKiller,
-				Vector3.new(-behind.Z, 0, behind.X),
-				Vector3.new(behind.Z, 0, -behind.X),
-				Vector3.new(-behind.X, 0, -behind.Z),
-			}
-		end
-		local rp = RaycastParams.new()
-		rp.FilterType = Enum.RaycastFilterType.Exclude
-		rp.FilterDescendantsInstances = exclude
-		local downed = isDowned(targetChar)
-		local dest, destY = nil, nil
-		local function pickY(p)
-			if downed then
-				return (groundY(p, exclude) or (tPos.Y - 3.0)) + 3.0
-			end
-			return tPos.Y
-		end
-		for _, dir in ipairs(dirs) do
-			if dir.Magnitude > 0.1 then
-				local d = dir.Unit
-				local p = tPos + d * dist
-				local blocked = workspace:Raycast(tPos, d * dist, rp)
-				if not blocked then
-					dest = p
-					destY = pickY(p)
-					break
-				end
-			end
-		end
-		if not dest then
-			local fb = travel
-			if not fb then
-				local look = tRoot.CFrame.LookVector
-				fb = Vector3.new(-look.X, 0, -look.Z)
-			end
-			if fb.Magnitude < 0.05 then fb = Vector3.new(0, 0, -1) end
-			fb = fb.Unit
-			dest = tPos + fb * dist
-			destY = pickY(dest)
-		end
-		local pos = Vector3.new(dest.X, destY, dest.Z)
-		local face = Vector3.new(tPos.X, destY, tPos.Z)
-		pcall(function()
-			myRoot.CFrame = CFrame.lookAt(pos, face)
-		end)
-		pcall(function() myRoot.AssemblyLinearVelocity = Vector3.zero end)
-		local hum = myChar:FindFirstChildOfClass("Humanoid")
-		if hum then pcall(function() hum.AutoRotate = true end) end
-		aimCamera(tPos)
-		return true
-	end
-
-	-- ===== INPUT =====
-	local function clickAt(x, y)
-		if VIM then
-			pcall(function() VIM:SendMouseMoveEvent(x, y, game) end)
-			pcall(function() VIM:SendMouseMoveEvent(x, y) end)
-		end
-		local done = {}
-		if type(mouse1press) == "function" and type(mouse1release) == "function" then
-			local ok = pcall(function()
-				mouse1press()
-				task.wait(0.06)
-				mouse1release()
-			end)
-			if ok then done[#done + 1] = "mouse1press" end
-		end
-		if VIM then
-			local ok = pcall(function()
-				VIM:SendMouseButtonEvent(x, y, 0, true, game, 0)
-				task.wait(0.06)
-				VIM:SendMouseButtonEvent(x, y, 0, false, game, 0)
-			end)
-			if not ok then
-				ok = pcall(function()
-					VIM:SendMouseButtonEvent(x, y, 0, true, game)
-					task.wait(0.06)
-					VIM:SendMouseButtonEvent(x, y, 0, false, game)
-				end)
-			end
-			if ok then done[#done + 1] = "VIM" end
-		end
-		if #done == 0 and type(mouse1click) == "function" then
-			local ok = pcall(function() mouse1click() end)
-			if ok then done[#done + 1] = "mouse1click" end
-		end
-		return #done > 0 and table.concat(done, "+") or nil
-	end
-
-	local function clickScreenPoint(x, y)
-		if UIS.TouchEnabled then
-			if not VIM then return false end
-			state.contextTouchId += 1
-			local id = state.contextTouchId
-			return pcall(function()
-				VIM:SendTouchEvent(id, Enum.UserInputState.Begin.Value, x, y)
-				task.wait(0.04)
-				VIM:SendTouchEvent(id, Enum.UserInputState.End.Value, x, y)
-			end)
-		end
-		return clickAt(x, y) ~= nil
-	end
-
-	local function fireButton(btn)
-		if not btn then return false end
-		local did = false
-		local sigs = {}
-		pcall(function() sigs[#sigs + 1] = btn.MouseButton1Down end)
-		pcall(function() sigs[#sigs + 1] = btn.MouseButton1Click end)
-		pcall(function() sigs[#sigs + 1] = btn.Activated end)
-		if type(getconnections) == "function" then
-			for _, sig in ipairs(sigs) do
-				pcall(function()
-					for _, c in ipairs(getconnections(sig)) do
-						if c and c.Function then
-							pcall(c.Function)
-							did = true
-						end
-					end
-				end)
-			end
-		elseif type(firesignal) == "function" then
-			for _, ev in ipairs(sigs) do
-				pcall(function()
-					firesignal(ev)
-					did = true
-				end)
-			end
-		end
-		if btn:IsA("GuiButton") then
-			if pcall(function() btn:Activate() end) then did = true end
-		end
-		return did
-	end
-
-	local function tapButton(btn, touchIdName)
-		if not btn then return false end
-		local fired = fireButton(btn)
-		local pos, size = btn.AbsolutePosition, btn.AbsoluteSize
-		if VIM and size.X > 0 and size.Y > 0 then
-			local inset = GuiService:GetGuiInset()
-			local x = pos.X + size.X / 2 + inset.X
-			local y = pos.Y + size.Y / 2 + inset.Y
-			if UIS.TouchEnabled then
-				if touchIdName == "context" then
-					state.contextTouchId += 1
-					local id = state.contextTouchId
-					local ok = pcall(function()
-						VIM:SendTouchEvent(id, Enum.UserInputState.Begin.Value, x, y)
-						task.wait(0.04)
-						VIM:SendTouchEvent(id, Enum.UserInputState.End.Value, x, y)
-					end)
-					if ok then return true end
-				else
-					state.attackTouchId += 1
-					local id = state.attackTouchId
-					local ok = pcall(function()
-						VIM:SendTouchEvent(id, Enum.UserInputState.Begin.Value, x, y)
-						task.wait(0.04)
-						VIM:SendTouchEvent(id, Enum.UserInputState.End.Value, x, y)
-					end)
-					if ok then return true end
-				end
-			elseif clickAt(x, y) then
-				return true
-			end
-		end
-		return fired
-	end
-
-	local GUI_NAME = "HANX_HUB_V4_MAIN"
-	local function findAttackButton()
-		local playerGui = LP:FindFirstChild("PlayerGui")
-		if not playerGui then return nil end
-		local names = { "Slasher-mob", "Masked-mob", "Hidden-mob", "Killer-mob" }
-		local hiddenBtn = nil
-		for _, nm in ipairs(names) do
-			local mob = playerGui:FindFirstChild(nm)
-			if mob then
-				for _, childName in ipairs({ "attack", "Gui-mob" }) do
-					local b = mob:FindFirstChild(childName, true)
-					if b and b:IsA("GuiButton") then
-						if b.Visible ~= false then return b end
-						if not hiddenBtn then hiddenBtn = b end
-					end
-				end
-			end
-		end
-		if hiddenBtn then return hiddenBtn end
-		local ok, list = pcall(function() return playerGui:GetDescendants() end)
-		if ok and type(list) == "table" then
-			for i = 1, #list do
-				local d = list[i]
-				if d:IsA("GuiButton") and d.Name ~= GUI_NAME then
-					local n = string.lower(d.Name)
-					if n == "attack" or n == "gui-mob" then
-						local okAnc, isKillerGui = pcall(function()
-							local a = d.Parent
-							while a and a ~= playerGui do
-								local an = string.lower(tostring(a.Name))
-								if string.find(an, "killer", 1, true) or string.find(an, "slasher", 1, true)
-									or string.find(an, "masked", 1, true) or string.find(an, "hidden", 1, true) then
-									return true
-								end
-								a = a.Parent
-							end
-							return false
-						end)
-						if okAnc and isKillerGui then return d end
-					end
-				end
-			end
-		end
-		return nil
-	end
-
-	local function attackOnce(aimPos)
-		local myChar = LP.Character
-		local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-		if not myRoot then return false end
-		if state.target and state.target.Parent and isDowned(state.target) then return false end
-		if isLocalCarrying() then return false end
-		local mobile = UIS.TouchEnabled and not UIS.KeyboardEnabled
-		local btn = findAttackButton()
-		if btn then
-			if fireButton(btn) then
-				state.lastAttackVia = "tombol:" .. btn.Name
-				return true
-			end
-		end
-		if mobile then
-			return false
-		end
-		local cam = workspace.CurrentCamera
-		local vp = (cam and cam.ViewportSize) or Vector2.new(800, 600)
-		local x, y = vp.X * 0.5, vp.Y * 0.42
-		if aimPos and cam then
-			local sp, onScreen = cam:WorldToViewportPoint(aimPos + Vector3.new(0, 0.8, 0))
-			if onScreen then
-				x = math.clamp(sp.X, 0, vp.X)
-				y = math.clamp(sp.Y, 0, vp.Y)
-			end
-		end
-		local how = clickAt(x, y)
-		if how then state.lastAttackVia = how end
-		return how ~= nil
-	end
-
-	local function findContextButton()
-		local playerGui = LP:FindFirstChild("PlayerGui")
-		if not playerGui then return nil end
-		local function scanNode(node, depth)
-			if depth > 6 then return nil end
-			local ok, kids = pcall(function() return node:GetChildren() end)
-			if not ok then return nil end
-			for _, c in ipairs(kids) do
-				if c.Name ~= GUI_NAME then
-					if c:IsA("GuiButton") and c.Visible ~= false then
-						local n = string.lower(c.Name)
-						if n == "action" or n == "interact" or n == "pickup" or n == "hook"
-							or n == "context" or n == "space" or string.find(n, "action", 1, true)
-							or string.find(n, "interact", 1, true) then
-							return c
-						end
-					end
-					local r = scanNode(c, depth + 1)
-					if r then return r end
-				end
-			end
-			return nil
-		end
-		local order, seen = {}, {}
-		for _, nm in ipairs({ "Slasher-mob", "Masked-mob", "Hidden-mob", "Killer-mob" }) do
-			local g = playerGui:FindFirstChild(nm)
-			if g and not seen[g] then seen[g] = true order[#order + 1] = g end
-		end
-		for _, sg in ipairs(playerGui:GetChildren()) do
-			if sg:IsA("ScreenGui") and sg.Name ~= GUI_NAME and not seen[sg] then
-				seen[sg] = true
-				order[#order + 1] = sg
-			end
-		end
-		for _, sg in ipairs(order) do
-			local en = true
-			pcall(function() en = sg.Enabled end)
-			if en then
-				local r = scanNode(sg, 0)
-				if r then return r end
-			end
-		end
-		return nil
-	end
-
-	local PROMPT_WORDS = { "bawa", "angkat", "gendong", "pick", "carry", "hook", "gantung", "cantol", "sangkut", "seret", "interact", "aksi" }
-	local function textMatchesPrompt(s)
-		s = string.lower(tostring(s or ""))
-		if s == "" or #s > 40 then return false end
-		for _, w in ipairs(PROMPT_WORDS) do
-			if string.find(s, w, 1, true) then return true end
-		end
-		return false
-	end
-
-	local function collectPromptControl()
-		local playerGui = LP:FindFirstChild("PlayerGui")
-		if not playerGui then return nil end
-		local found = nil
-		local function scan(node, depth)
-			if found or depth > 8 then return end
-			local ok, kids = pcall(function() return node:GetChildren() end)
-			if not ok then return end
-			for _, c in ipairs(kids) do
-				if c:IsA("ScreenGui") and c.Name == GUI_NAME then
-				elseif c:IsA("GuiObject") then
-					local vis = true
-					pcall(function() vis = c.Visible end)
-					if vis then
-						if c:IsA("TextButton") then
-							local okT, t = pcall(function() return c.Text end)
-							if okT and textMatchesPrompt(t) then found = { obj = c, text = tostring(t) } end
-						elseif c:IsA("TextLabel") then
-							local okT, t = pcall(function() return c.Text end)
-							if okT and textMatchesPrompt(t) then
-								local clickObj = c
-								local p = c.Parent
-								for _ = 1, 3 do
-									if p and p:IsA("GuiButton") then clickObj = p break end
-									p = p and p.Parent
-								end
-								found = { obj = clickObj, text = tostring(t) }
-							end
-						end
-						if not found then scan(c, depth + 1) end
-					end
-				else
-					scan(c, depth + 1)
-				end
-			end
-		end
-		for _, sg in ipairs(playerGui:GetChildren()) do
-			if sg:IsA("ScreenGui") and sg.Name ~= GUI_NAME then
-				local en = true
-				pcall(function() en = sg.Enabled end)
-				if en then scan(sg, 0) end
-			end
-		end
-		return found
-	end
-
-	local function tapGuiObject(obj)
-		if not obj then return false end
-		if fireButton(obj) then return true end
-		local okP, pos = pcall(function() return obj.AbsolutePosition end)
-		local okS, size = pcall(function() return obj.AbsoluteSize end)
-		if okP and okS and VIM and size.X > 0 and size.Y > 0 then
-			local inset = GuiService:GetGuiInset()
-			local x = pos.X + size.X / 2 + inset.X
-			local y = pos.Y + size.Y / 2 + inset.Y
-			if UIS.TouchEnabled then
-				state.contextTouchId += 1
-				local id = state.contextTouchId
-				local ok = pcall(function()
-					VIM:SendTouchEvent(id, Enum.UserInputState.Begin.Value, x, y)
-					task.wait(0.04)
-					VIM:SendTouchEvent(id, Enum.UserInputState.End.Value, x, y)
-				end)
-				if ok then return true end
-			elseif clickAt(x, y) then
-				return true
-			end
-		end
-		if obj:IsA("GuiButton") then
-			if pcall(function() obj:Activate() end) then return true end
-		end
-		return false
-	end
-
-	local ppCache, lastPPScan = {}, 0
-	local function scanProximityPrompts()
-		ppCache = {}
-		local ok, list = pcall(function() return workspace:GetDescendants() end)
-		if not ok or type(list) ~= "table" then return end
-		for i = 1, #list do
-			local d = list[i]
-			if d:IsA("ProximityPrompt") then
-				local ad = d.Adornee
-				local p = ad or d.Parent
-				local pos = nil
-				if p and p:IsA("BasePart") then
-					pos = p.Position
-				elseif p and p:IsA("Model") then
-					local bp = p.PrimaryPart or p:FindFirstChildWhichIsA("BasePart")
-					pos = bp and bp.Position or nil
-				elseif p and p:IsA("Attachment") then
-					pos = p.WorldPosition
-				end
-				if pos then
-					local txt = tostring(d.ActionText or "") .. " " .. tostring(d.ObjectText or "")
-					ppCache[#ppCache + 1] = { prompt = d, pos = pos, text = txt }
-				end
-			end
-		end
-	end
-	local function nearbyPrompts()
-		if os.clock() - lastPPScan > 2.5 then
-			lastPPScan = os.clock()
-			scanProximityPrompts()
-		end
-		local myChar = LP.Character
-		local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-		local out = {}
-		if not myRoot then return out end
-		for _, pc in ipairs(ppCache) do
-			if pc.prompt and pc.prompt.Parent and pc.prompt.Enabled then
-				local d = (pc.pos - myRoot.Position).Magnitude
-				if d <= 14 then
-					out[#out + 1] = { prompt = pc.prompt, text = pc.text, dist = d }
-				end
-			end
-		end
-		table.sort(out, function(a, b) return a.dist < b.dist end)
-		return out
-	end
-
-	local function sendKey(kind, key)
-		if kind == "fire" then
-			if type(firekeyevent) ~= "function" then return false end
-			return pcall(function()
-				firekeyevent(key, true)
-				task.wait(0.6)
-				firekeyevent(key, false)
-			end)
-		elseif kind == "os" then
-			if type(keypress) ~= "function" or type(keyrelease) ~= "function" then return false end
-			local code = (key == Enum.KeyCode.Space) and 0x20 or 0x45
-			return pcall(function()
-				keypress(code)
-				task.wait(0.6)
-				keyrelease(code)
-			end)
-		elseif kind == "vim" then
-			if not VIM then return false end
-			return pcall(function()
-				VIM:SendKeyEvent(true, key, false, game)
-				task.wait(0.6)
-				VIM:SendKeyEvent(false, key, false, game)
-			end)
-		end
-		return false
-	end
-
-	local function approachForPrompt(t)
-		for _, d in ipairs({ 1.8, 2.4, 1.2, 0.8, 3.0 }) do
-			lockStick(t, d)
-			task.wait(0.22)
-			local pc = collectPromptControl()
-			if pc then return d end
-		end
-		return nil
-	end
-
-	local function attemptInteract(successFn, label)
-		local pc = collectPromptControl()
-		if pc then
-			local okFire = fireButton(pc.obj)
-			if okFire or tapGuiObject(pc.obj) then
-				task.wait(0.2)
-				if successFn() then return "klikPrompt(" .. pc.text .. ")" end
-			end
-		end
-		do
-			local cam = workspace.CurrentCamera
-			local vp = (cam and cam.ViewportSize) or Vector2.new(800, 600)
-			local inset = GuiService:GetGuiInset()
-			if clickScreenPoint(vp.X * 0.5, vp.Y * 0.84 + inset.Y) then
-				task.wait(0.2)
-				if successFn() then return "klikPromptBawah" end
-			end
-		end
-		if sendKey("os", Enum.KeyCode.Space) then
-			task.wait(0.2)
-			if successFn() then return "Space(keypress)" end
-		end
-		if type(firekeyevent) == "function" then
-			if sendKey("fire", Enum.KeyCode.Space) then
-				task.wait(0.2)
-				if successFn() then return "Space(firekeyevent)" end
-			end
-		end
-		if VIM then
-			if sendKey("vim", Enum.KeyCode.Space) then
-				task.wait(0.2)
-				if successFn() then return "Space(VIM)" end
-			end
-		end
-		local pps = nearbyPrompts()
-		for _, pp in ipairs(pps) do
-			if textMatchesPrompt(pp.text) then
-				local ok = false
-				if type(fireproximityprompt) == "function" then
-					ok = pcall(function() fireproximityprompt(pp.prompt) end)
-				else
-					ok = pcall(function()
-						pp.prompt:InputHoldBegin()
-						task.wait(0.1)
-						pp.prompt:InputHoldEnd()
-					end)
-				end
-				if ok then
-					task.wait(0.2)
-					if successFn() then return "ProximityPrompt(" .. pp.text .. ")" end
-				end
-			end
-		end
-		local btn = findContextButton()
-		if btn then
-			if tapButton(btn, "context") then
-				task.wait(0.2)
-				if successFn() then return "tombol:" .. btn.Name end
-			end
-		end
-		for _, kind in ipairs({ "os", "fire", "vim" }) do
-			if sendKey(kind, Enum.KeyCode.E) then
-				task.wait(0.2)
-				if successFn() then return "E(" .. kind .. ")" end
-			end
-		end
-		note(label .. " gagal")
-		return nil
-	end
-
-	-- ===== HOOK =====
-	local hookCache = {}
-	local lastHookScan = 0
-	local function scanHooks()
-		hookCache = {}
-		local function addHookPart(obj, part)
-			if not part or not part:IsA("BasePart") then return end
-			for _, h in ipairs(hookCache) do
-				if h.part == part then return end
-			end
-			hookCache[#hookCache + 1] = { obj = obj, part = part, name = tostring(obj.Name) }
-		end
-		local function isHookName(n)
-			local l = string.lower(tostring(n or ""))
-			if string.find(l, "hooked", 1, true) then return false end
-			return string.find(l, "hook", 1, true) ~= nil or string.find(l, "meathook", 1, true) ~= nil
-				or l == "chain" or string.find(l, "hookpoint", 1, true) ~= nil
-		end
-		local ok, list = pcall(function() return workspace:GetDescendants() end)
-		if not ok or type(list) ~= "table" then return hookCache end
-		for i = 1, #list do
-			local d = list[i]
-			if (d:IsA("BasePart") or d:IsA("Model") or d:IsA("Folder")) and isHookName(d.Name) then
-				if d:IsA("BasePart") then
-					addHookPart(d, d)
-				else
-					local p = d:FindFirstChild("HookPoint", true) or d.PrimaryPart or d:FindFirstChildWhichIsA("BasePart", true)
-					if p and p:IsA("BasePart") then addHookPart(d, p) end
-				end
-			end
-		end
-		return hookCache
-	end
-	local function findHooks()
-		local now = os.clock()
-		if #hookCache == 0 or (now - lastHookScan) > 2 then
-			lastHookScan = now
-			scanHooks()
-		end
-		local myChar = LP.Character
-		local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-		local out = {}
-		for _, h in ipairs(hookCache) do
-			if h.part and h.part.Parent then
-				local dist = myRoot and (h.part.Position - myRoot.Position).Magnitude or 0
-				out[#out + 1] = { part = h.part, obj = h.obj, name = h.name, dist = dist }
-			end
-		end
-		table.sort(out, function(a, b) return a.dist < b.dist end)
-		return out
-	end
-
-	-- ===== LOOP =====
-	local function stepSticky(myRoot)
-		if not isKillerNow() or isLocalCarrying() then return end
-		local t = state.target
-		if not (t and t.Parent and isAliveChar(t) and not isHooked(t) and not isBeingCarried(t)) then
-			t = findNearestSurvivor(myRoot, false) or findNearestSurvivor(myRoot, true)
-			state.target = t
-		end
-		if t then
-			if not isDowned(t) then
-				lockStick(t, 0.8)
-			elseif API.On and os.clock() < state.busyUntil then
-				-- sedang angkat
-			elseif os.clock() >= state.busyUntil then
-				lockStick(t, 1.2)
-			end
-		end
-	end
-
-	local function stepAttack(myRoot)
-		if isLocalCarrying() or os.clock() < state.busyUntil then return end
-		local now = os.clock()
-		if now - state.lastAttack < 0.38 then return end
-		state.lastAttack = now
-		local t = state.target
-		if not (t and t.Parent and isAliveChar(t) and not isHooked(t) and not isBeingCarried(t)) then
-			t = findNearestSurvivor(myRoot, false) or findNearestSurvivor(myRoot, true)
-			state.target = t
-		end
-		if t and not isDowned(t) then
-			local tRoot = t:FindFirstChild("HumanoidRootPart")
-			if tRoot then
-				lockStick(t, 0.8)
-				faceTarget(tRoot.Position, myRoot)
-				aimCamera(tRoot.Position)
-				task.wait(0.05)
-				lockStick(t, 0.8)
-				faceTarget(tRoot.Position, myRoot)
-				aimCamera(tRoot.Position)
-				task.wait(0.03)
-				attackOnce(tRoot.Position)
-			end
-		end
-	end
-
-	local function doHookAt(h, myChar, myRoot, carried)
-		state.busyUntil = os.clock() + 4.0
-		teleportNearPos(h.part.Position, 2.6, h.part.Position, myChar, myRoot)
-		task.wait(0.35)
-		local how = attemptInteract(function()
-			if carried and carried.Parent and isHooked(carried) then return true end
-			return not isLocalCarrying()
-		end, "Hook")
-		if how then
-			note("Hook berhasil via " .. tostring(how) .. " di " .. tostring(h.name))
-		else
-			note("Hook di " .. tostring(h.name) .. " gagal")
-		end
-		return how
-	end
-
-	local function stepAuto(myChar, myRoot)
-		if isLocalCarrying() then
-			if state.autoPhase ~= "hook" then
-				state.autoPhase = "hook"
-				note("FASE: bawa ke hook")
-			end
-			if os.clock() - state.lastHookTry >= 0.8 and os.clock() >= state.busyUntil then
-				state.lastHookTry = os.clock()
-				local hooks = findHooks()
-				if hooks[1] then
-					local carried = findCarriedTarget() or state.target
-					local how = doHookAt(hooks[1], myChar, myRoot, carried)
-					if how then
-						state.autoPhase = "cari"
-						state.target = nil
-					end
-				else
-					note("Tidak ada hook ditemukan")
-				end
-			end
-			return
-		end
-		local t = state.target
-		if not (t and t.Parent and isAliveChar(t) and not isHooked(t) and not isBeingCarried(t)) then
-			t = findNearestSurvivor(myRoot, false) or findNearestSurvivor(myRoot, true)
-			state.target = t
-		end
-		if not t then
-			state.autoPhase = "cari"
-			return
-		end
-		if isDowned(t) then
-			if state.autoPhase ~= "pickup" then
-				state.autoPhase = "pickup"
-				state.pickupFails = 0
-				note("FASE: angkat " .. targetName(t))
-			end
-			if os.clock() - state.lastPickupTry >= 0.7 and os.clock() >= state.busyUntil then
-				state.lastPickupTry = os.clock()
-				state.busyUntil = os.clock() + 5.0
-				local bestD = approachForPrompt(t) or 1.2
-				lockStick(t, bestD)
-				task.wait(0.15)
-				local how = attemptInteract(function()
-					return isLocalCarrying() or isBeingCarried(t)
-				end, "Angkat")
-				if how then
-					state.pickupFails = 0
-					note("Berhasil gendong via " .. tostring(how))
-					state.autoPhase = "hook"
-				else
-					state.pickupFails += 1
-					if state.pickupFails >= 3 then
-						state.skipUntil[t] = os.clock() + 15
-						state.target = nil
-						state.autoPhase = "cari"
-						state.pickupFails = 0
-					end
-				end
-			end
-		else
-			if state.autoPhase ~= "attack" then
-				state.autoPhase = "attack"
-				note("FASE: tempel + serang " .. targetName(t))
-			end
-		end
-	end
-
-	local function startLoops()
-		if loopRunning then return end
-		loopRunning = true
-		task.spawn(function()
-			while alive() do
-				local ok, err = pcall(function()
-					if not API.On or not isKillerNow() then return end
-					local myChar = LP.Character
-					local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-					if not myRoot then return end
-					local hum = myChar:FindFirstChildOfClass("Humanoid")
-					if not hum or hum.Health <= 0 then return end
-					stepSticky(myRoot)
-				end)
-				if not ok then API.LastError = tostring(err) end
-				RunService.Heartbeat:Wait()
-			end
-		end)
-		task.spawn(function()
-			while alive() do
-				local ok, err = pcall(function()
-					if not API.On or not isKillerNow() then return end
-					local myChar = LP.Character
-					local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-					if not myRoot then return end
-					local hum = myChar:FindFirstChildOfClass("Humanoid")
-					if not hum or hum.Health <= 0 then return end
-					if state.target == nil then
-						state.target = findNearestSurvivor(myRoot, false) or findNearestSurvivor(myRoot, true)
-					end
-					stepAttack(myRoot)
-				end)
-				if not ok then API.LastError = tostring(err) end
-				RunService.Heartbeat:Wait()
-			end
-		end)
-		task.spawn(function()
-			while alive() do
-				local ok, err = pcall(function()
-					if not API.On or not isKillerNow() then
-						state.autoPhase = "cari"
-						return
-					end
-					local myChar = LP.Character
-					local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
-					if myChar and myRoot then
-						stepAuto(myChar, myRoot)
-					end
-				end)
-				if not ok then API.LastError = tostring(err) end
-				RunService.Heartbeat:Wait()
-				RunService.Heartbeat:Wait()
-			end
-			loopRunning = false
-		end)
-	end
-
-	API.SetDistance = function(v) API.Distance = HV.safeClamp(tonumber(v) or 200, 20, 600) end
-	API.SetDelay = function(v) API.Delay = HV.safeClamp(tonumber(v) or 0.45, 0.15, 2) end
-	function API.Set(on)
-		on = (on == true)
-		API.On = on
-		if on then
-			state.busyUntil = 0
-			state.lastAttack = 0
-			state.target = nil
-			startLoops()
-		else
-			state.autoPhase = "cari"
-			state.target = nil
-			API.Status = "mati"
-		end
-	end
-	function API.Destroy()
-		API.Alive = false
-		API.On = false
-		API.LastTarget = nil
-	end
-
-	HV.SharedEnv.HanxRusuh = API
-	table.insert(HV.TOFCleanupHooks, function() pcall(API.Destroy) end)
-	return API
-end)()
-
 HV.Callbacks["Killer / AntiBlind"] = function(v)
 	HV.FeatureState.KillerAntiBlind = (v == true)
 	if HanxKillerTools then HanxKillerTools.SetAntiBlind(HV.FeatureState.KillerAntiBlind) end
@@ -24279,22 +22515,6 @@ HV.Callbacks["Killer / AimM1"] = function(v)
 		HanxKillerTools.SetAimM1Hold(HV.FeatureState.KillerAimM1Hold)
 		HanxKillerTools.SetAimM1Zombie(HV.FeatureState.KillerAimM1Zombie)
 		HanxKillerTools.SetAimM1(HV.FeatureState.KillerAimM1)
-	end
-end
-HV.Callbacks["Killer / RusuhDistance"] = function(v)
-	HV.FeatureState.KillerRusuhDistance = HV.safeClamp(tonumber(v) or 200, 20, 600)
-	if HanxRusuh then HanxRusuh.SetDistance(HV.FeatureState.KillerRusuhDistance) end
-end
-HV.Callbacks["Killer / RusuhDelay"] = function(v)
-	HV.FeatureState.KillerRusuhDelay = HV.safeClamp(tonumber(v) or 0.45, 0.15, 2)
-	if HanxRusuh then HanxRusuh.SetDelay(HV.FeatureState.KillerRusuhDelay) end
-end
-HV.Callbacks["Killer / Rusuh"] = function(v)
-	HV.FeatureState.KillerRusuh = (v == true)
-	if HanxRusuh then
-		HanxRusuh.SetDistance(HV.FeatureState.KillerRusuhDistance)
-		HanxRusuh.SetDelay(HV.FeatureState.KillerRusuhDelay)
-		HanxRusuh.Set(HV.FeatureState.KillerRusuh)
 	end
 end
 HV.Callbacks["Killer / AimM2Smooth"] = function(v)
@@ -26200,7 +24420,6 @@ function HV.buildSurvivor()
 			if HanxFakePerks then HanxFakePerks.Set(true) end
 		end
 		if HanxFakePerks then HanxFakePerks.SetPerk(perk, HV.FeatureState[field]) end
-		if type(HV.refreshToggleVisuals) == "function" then pcall(HV.refreshToggleVisuals) end
 	end
 	HV.Callbacks["Survivor / FakePerks"] = function(v)
 		HV.FeatureState.FakePerksEnable = (v == true)
@@ -27368,18 +25587,18 @@ function HV.buildSurvivor()
 		local speed = getBulletSpeed()
 		local latency = getLatency()
 		local dist0 = (anchorPos - origin).Magnitude
-		local t = latency + dist0 / speed
+		local t = latency + dist0 / math.max(speed, 1)
 		local pos = anchorPos
 		for _ = 1, 5 do
 			pos = anchorPos + vel * (t * leadScale)
-			t = latency + (pos - origin).Magnitude / speed
+			t = latency + (pos - origin).Magnitude / math.max(speed, 1)
 		end
 		local offset = pos - anchorPos
 		if tofLeadCalib ~= 1 then
 			offset = offset * tofLeadCalib
 		end
-		-- Lead cap dinamis: lebih longgar di jarak jauh, lebih ketat di dekat
-		local maxLead = math.min(42, math.max(6, dist0 * 0.42))
+		-- Lead cap dinamis: lebih longgar di jauh, tetap aman di dekat
+		local maxLead = math.min(36, math.max(5.5, dist0 * 0.40))
 		if offset.Magnitude > maxLead then
 			pos = anchorPos + offset.Unit * maxLead
 		end
@@ -27532,29 +25751,132 @@ function HV.buildSurvivor()
 		end
 		freeStickyTarget = kc
 	
-		-- [HANX ANTI MISS] Zigzag lebih stabil + lead dekat tidak dimatikan total
+		local vel = getSmoothedVel(kc)
+		-- [HANX FIX] ANTI ZIGZAG selalu aktif (tidak perlu toggle): killer yang banting
+		-- arah / berhenti mendadak langsung pakai kecepatan reaktif 0.10 detik.
+		local leadF = 1
+		local fast = getReactiveVel(kc)
+		-- [HANX FIX] Selalu pakai kecepatan terbaru. Lead dikurangi saat arah killer berubah tajam.
+		if fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.5 then
+			leadF = 0.65
+		end
+		leadF = leadF * jukeLeadMult(kc, fast)
+		vel = fast
+		if isOn(HV.FeatureState.TofFreeZigZag) then leadF = leadF * 0.85 end
+		-- [HANX] Sama seperti VIP: jarak dekat bidik langsung, tanpa lead.
+		local aimPos
+		if dist and dist < 35 then
+			aimPos = anchorPos
+		else
+			aimPos = predictPoint(origin, anchorPos, vel, leadF)
+		end
+	
+		if false then -- [FREE FIX] offset zigzag lama dimatikan (penyebab miss)
+			local now = os.clock()
+			if now - zzAt >= 0.14 then
+				zzAt = now
+				zzSign = -zzSign
+			end
+			local side = Vector3.new(-vel.Unit.Z, 0, vel.Unit.X)
+			aimPos = aimPos + side * (HV.safeClamp(dist * 0.012, 0.15, 1.4) * zzSign)
+		end
+	
+		aimPos = Vector3.new(aimPos.X, HV.safeClamp(aimPos.Y, anchorPos.Y - 0.6, anchorPos.Y + 1.0), aimPos.Z)
+		freeSmoothOffset = (aimPos - anchorPos) -- [FREE FIX] tanpa smoothing, bidikan tidak tertinggal
+		aimPos = anchorPos + freeSmoothOffset
+	
+		local dir = aimPos - origin
+		if dir.Magnitude < 0.05 then
+			dir = anchorPos - origin
+		end
+		if dir.Magnitude < 0.05 then return nil, nil, nil, origin end
+		return dir.Unit, aimPos, kc, origin
+	end
+	
+	-- [HANX PATCH] ANTI SELF-HIT: geser titik mulai tembak keluar dari badan sendiri,
+	-- ke sisi yang menghadap killer. Peluru tidak boleh kena diri sendiri.
+	local function selfClearShot(origin, dir, targetPos)
+		local ch = LP.Character
+		local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+		if not (hrp and hrp:IsA("BasePart")) then return origin end
+		if typeof(origin) ~= "Vector3" or typeof(dir) ~= "Vector3" or dir.Magnitude < 0.01 then return origin end
+		if typeof(targetPos) ~= "Vector3" then return origin end
+		local d = dir.Unit
+		local bodyR = 2.2
+		local t = (hrp.Position - origin):Dot(d)
+		local closest = origin + d * math.max(t, 0)
+		if (closest - hrp.Position).Magnitude > bodyR then return origin end
+		-- mulai dari depan badan, di garis yang sama menuju killer
+		local ahead = hrp.Position + d * (bodyR + 1.6)
+		if (targetPos - ahead).Magnitude < 1.2 then return origin end
+		-- jangan geser lebih jauh dari 60% jarak ke target (cegah arah berbalik)
+		if (ahead - origin).Magnitude > (targetPos - origin).Magnitude * 0.6 then return origin end
+		return ahead
+	end
+
+	-- VIP: 360° omni (atas/bawah/belakang), prediksi intercept + anti peluru mental ke diri sendiri
+	local function computeVipAim(ch)
+		local origin = getOriginPos(ch)
+		if typeof(origin) ~= "Vector3" then return nil, nil, nil, origin end
+
+		-- Naikkan titik asal sedikit agar ray tidak nembus torso sendiri saat pitch ekstrem
+		origin = origin + Vector3.new(0, 0.35, 0)
+		origin = HV.SharedEnv.HanxHubV4_MoveComp(origin, ch)
+
+		local ignoreFov = true -- VIP selalu 360°
+		local kc, anchorPos, dist = nil, nil, nil
+		-- target lengket dulu: killer yang sedang di-hit tetap jadi target
+		local sp, spos = stickyAnchor(vipStickyTarget, false, 0, origin)
+		if sp and spos then
+			kc, anchorPos = vipStickyTarget, spos
+		end
+		if not kc then
+			local vkc, _, vpos, vdist = findTargetKiller(origin, true, getVipRange(), getVipFov(), ignoreFov)
+			kc, anchorPos, dist = vkc, vpos, vdist
+		end
+		if kc and typeof(anchorPos) == "Vector3" and not dist then
+			dist = (anchorPos - origin).Magnitude
+		end
+		-- [HANX PATCH] ANTI MISS (VIP): kalau killer ada di luar Max Lock Range,
+		-- tetap dikunci. Arah tembakan tidak pernah jatuh ke arah kamera selama killer ada.
+		if not kc then
+			kc, _, anchorPos, dist = findTargetKiller(origin, true, 1e6, 180, true)
+		end
+		if not kc or typeof(anchorPos) ~= "Vector3" then
+			vipSmoothPos = nil
+			vipStickyTarget = nil
+			setTofStatus("target", "-")
+			return nil, nil, nil, origin
+		end
+
+		vipStickyTarget = kc
+		setTofStatus("target", HV.safeToString(kc.Name, "?"))
 		local vel = getSmoothedVel(kc)
 		local leadScale = HV.safeClamp((tonumber(HV.FeatureState.TofVipLeadScale) or 100) / 100, 0.3, 3.0)
 
+		-- [HANX FIX] Selalu pakai kecepatan terbaru (live engine / jendela 0.07 s),
+		-- bukan rata-rata lama. Lead dikurangi saat arah killer berubah tajam.
 		local fast = getReactiveVel(kc)
-		-- Kurangi pengurangan lead saat zigzag (dari 0.65 → 0.82)
 		if fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.45 then
-			leadScale = leadScale * 0.82
+			leadScale = leadScale * 0.80
 		end
 		leadScale = leadScale * jukeLeadMult(kc, fast)
+		-- [HANX FIX] ANTI MISS: saat arah killer sama dengan sebelumnya, campur sedikit
+		-- kecepatan halus (25%) supaya lead tidak goyang karena noise kecepatan sesaat.
+		-- Saat killer belok, tetap pakai kecepatan reaktif penuh.
 		if fast.Magnitude >= 1.5 and vel.Magnitude >= 1.5 and vel.Unit:Dot(fast.Unit) >= 0.5 then
-			vel = fast:Lerp(vel, 0.35)
+			vel = fast:Lerp(vel, 0.25)
 		else
 			vel = fast
 		end
-		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.9 end
+		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.85 end
 
-		-- Jarak dekat: tetap kasih lead, tapi lebih kecil
+		-- [HANX ANTI MISS] Jarak dekat tetap lead kecil biar tidak miss saat killer bergerak
 		local lockedPos
-		if dist and dist < 22 then
-			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.55)
-		elseif dist and dist < 40 then
-			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.75)
+		if dist and dist < 20 then
+			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.5)
+		elseif dist and dist < 38 then
+			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.72)
 		else
 			lockedPos = predictPoint(origin, anchorPos, vel, leadScale)
 		end
@@ -27568,11 +25890,10 @@ function HV.buildSurvivor()
 
 		-- [HANX PATCH] ANTI MISS JARAK JAUH: peluru game jatuh karena gravitasi.
 		-- Bidik sedikit di atas target sesuai waktu terbang peluru.
-		local dropPct = HV.safeClamp(tonumber(HV.FeatureState.TofVipDropComp) or 110, 0, 220) / 100
+		local dropPct = HV.safeClamp(tonumber(HV.FeatureState.TofVipDropComp) or 105, 0, 200) / 100
 		if dropPct > 0 then
 			local travel = math.max(0, (lockedPos - origin).Magnitude / getBulletSpeed())
-			-- Sedikit lebih kuat di jarak jauh
-			local distFactor = math.clamp((lockedPos - origin).Magnitude / 180, 0.7, 1.35)
+			local distFactor = math.clamp((lockedPos - origin).Magnitude / 160, 0.75, 1.3)
 			lockedPos = lockedPos + Vector3.new(0, 0.5 * 196.2 * travel * travel * dropPct * distFactor, 0)
 		end
 
@@ -28254,6 +26575,10 @@ function HV.buildSurvivor()
 		Vip = true,
 		SyncKey = "AutoParryVipEnable",
 		GetState = function() return HV.isVipUnlocked() and HV.FeatureState.AutoParryVipEnable == true end,
+		OnToggle = function(v)
+			HV.FeatureState.AutoParryVipEnable = (v == true)
+			if HanxAutoParry then HanxAutoParry.SetVip(HV.FeatureState.AutoParryVipEnable) end
+		end,
 		Controls = {
 			{ Type = "toggle", Label = "Ring Visual", Default = true, Key = "Survivor / AutoParryFreeRing",
 			  GetState = function() return HV.FeatureState.AutoParryFreeRing ~= false end },
@@ -28290,6 +26615,10 @@ function HV.buildSurvivor()
 		Vip = false,
 		SyncKey = "AutoParryFreeEnable",
 		GetState = function() return HV.FeatureState.AutoParryFreeEnable == true end,
+		OnToggle = function(v)
+			HV.FeatureState.AutoParryFreeEnable = (v == true)
+			if HanxAutoParry then HanxAutoParry.SetFree(HV.FeatureState.AutoParryFreeEnable) end
+		end,
 		Controls = {
 			{ Type = "toggle", Label = "Ring Visual", Default = true, Key = "Survivor / AutoParryFreeRing",
 			  GetState = function() return HV.FeatureState.AutoParryFreeRing ~= false end },
@@ -28452,6 +26781,26 @@ function HV.buildSurvivor()
 		Vip = false,
 		SyncKey = "FakePerksEnable",
 		GetState = function() return HV.FeatureState.FakePerksEnable == true end,
+		OnToggle = function(v)
+			HV.FeatureState.FakePerksEnable = (v == true)
+			if not HV.FeatureState.FakePerksEnable then
+				HV.FeatureState.FakePerkQuickRecovery = false
+				HV.FeatureState.FakePerkPerfectLanding = false
+				HV.FeatureState.FakePerkAdrenalineRush = false
+				HV.FeatureState.FakePerkEyesOfHeaven = false
+			end
+			if HanxFakePerks then
+				if HV.FeatureState.FakePerksEnable then
+					HanxFakePerks.Set(true)
+					HanxFakePerks.SetPerk("QuickRecovery", HV.FeatureState.FakePerkQuickRecovery == true)
+					HanxFakePerks.SetPerk("PerfectLanding", HV.FeatureState.FakePerkPerfectLanding == true)
+					HanxFakePerks.SetPerk("AdrenalineRush", HV.FeatureState.FakePerkAdrenalineRush == true)
+					HanxFakePerks.SetPerk("EyesOfHeaven", HV.FeatureState.FakePerkEyesOfHeaven == true)
+				else
+					HanxFakePerks.Set(false)
+				end
+			end
+		end,
 		Controls = {
 			{ Type = "slider", Label = "Perk Cooldown", Min = 0, Max = 60, Default = 10, Suffix = " s", Key = "Survivor / FP_Cooldown", GetState = function() return HV.FeatureState.FakePerkCooldown or 10 end },
 			{ Type = "toggle", Label = "Quick Recovery", Default = false, Key = "Survivor / FP_QuickRecovery", GetState = function() return HV.FeatureState.FakePerkQuickRecovery == true end },
@@ -28519,17 +26868,6 @@ function HV.buildSurvivor()
 				Default = false,
 				Key = "Survivor / GenInstant",
 				GetState = function() return HV.FeatureState.GenSkillMode == "Instant" end,
-			},
-			{
-				Type = "choice",
-				Label = "Skillcheck Sound",
-				Default = "DBD",
-				Key = "Survivor / GenSoundMode",
-				Options = {
-					{ Label = "Ori", Value = "Normal" },
-					{ Label = "DBD", Value = "DBD" },
-				},
-				GetState = function() return HV.FeatureState.GenSoundMode == "Normal" and "Normal" or "DBD" end,
 			},
 		},
 	})
