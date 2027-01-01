@@ -19057,10 +19057,12 @@ HanxAutoParry = (function()
 				if not aimedEarly then
 					local startGap, startDot = bodyThreat(myChar, myHRP, kHRP)
 					local early = (now - startT) <= rule.AimDecideSec + math.min(net.jitter, 0.1)
-					if early and (startDot >= rule.MinAimDot or (startGap <= rule.PointBlank and startDot >= rule.PointBlankMinDot)) then
+					-- VIP: longgar saat dekat (dikejar), ketat saat jauh
+					local minDot = (startGap <= rule.PointBlank) and -0.1 or rule.MinAimDot
+					if early and startDot >= minDot then
 						aimedEarly = true
 					elseif not early then
-						handledTracks[track] = true -- dibuka lagi saat anim diputar ulang
+						handledTracks[track] = true
 						DBG.LastErr = "fake: tidak mengarah saat mulai"
 						break
 					end
