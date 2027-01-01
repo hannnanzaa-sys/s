@@ -18820,15 +18820,10 @@ HanxAutoParry = (function()
 			return false
 		end
 
-		-- Point blank: VIP longgar untuk zigzag, tolak hanya jika membelakangi
+		-- Point blank: dekat + mengarah ke badan (seluruh tubuh)
 		if gap <= (tune.PointBlank or 4) then
-			if anyDir and not vipStrict then return true end
-			if vipStrict then
-				if aimDot < -0.1 then return false end
-			else
-				if aimDot < (tune.PointBlankMinDot or -0.45) then return false end
-			end
-			return true
+			if aimDot >= -0.2 then return true end
+			return false
 		end
 
 		-- AnyDir aktif (bebas hadap): cukup jarak masuk + tidak fake swing
@@ -19052,15 +19047,13 @@ HanxAutoParry = (function()
 				end
 				lastPos, lastT = pos, now
 
-				-- VIP: longgar, cukup jarak dekat atau menghadap sedikit
-				if anyDir or not isVipTier then aimedEarly = true end
+				-- dekat = langsung lolos
+				local startGap = (myHRP.Position - kHRP.Position).Magnitude
+				if anyDir or not isVipTier or startGap <= 6 then aimedEarly = true end
 				if not aimedEarly then
-					local startGap, startDot = bodyThreat(myChar, myHRP, kHRP)
+					local _, startDot = bodyThreat(myChar, myHRP, kHRP)
 					local early = (now - startT) <= rule.AimDecideSec + 0.15
-					-- dekat = langsung lolos, jauh = cek arah longgar
-					if startGap <= rule.PointBlank + 2 then
-						aimedEarly = true
-					elseif early and startDot >= 0.0 then
+					if early and startDot >= 0.0 then
 						aimedEarly = true
 					elseif not early then
 						handledTracks[track] = true
