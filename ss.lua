@@ -25396,22 +25396,52 @@ function HV.buildSurvivor()
 		end
 	end
 
+	local laserBeam, laserAtt0, laserAtt1
+	local function ensureLaser()
+		if laserBeam and laserBeam.Parent then return end
+		local a0 = Instance.new("Attachment")
+		local a1 = Instance.new("Attachment")
+		local b = Instance.new("Beam")
+		b.Name = "HanxHub_TofLaser"
+		b.Attachment0 = a0
+		b.Attachment1 = a1
+		b.FaceCamera = true
+		b.LightEmission = 1
+		b.LightInfluence = 0
+		b.Color = ColorSequence.new({
+			ColorSequenceKeypoint.new(0, Color3.fromRGB(200, 120, 255)),
+			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(160, 70, 240)),
+			ColorSequenceKeypoint.new(1, Color3.fromRGB(100, 30, 200)),
+		})
+		b.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.02),
+			NumberSequenceKeypoint.new(0.6, 0.12),
+			NumberSequenceKeypoint.new(1, 0.5),
+		})
+		b.Width0 = 0.14
+		b.Width1 = 0.04
+		b.Segments = 8
+		b.Parent = workspace
+		a0.Parent = b
+		a1.Parent = b
+		laserBeam, laserAtt0, laserAtt1 = b, a0, a1
+	end
+
+	local function hideLaser()
+		if laserBeam and laserBeam.Parent then
+			pcall(function() laserBeam.Enabled = false end)
+		end
+		if laserPart and laserPart.Parent then
+			pcall(function() laserPart.Transparency = 1 end)
+		end
+	end
+
 	local function renderLaser(fromPos, toPos, thick, maxLen)
 		if typeof(fromPos) ~= "Vector3" or typeof(toPos) ~= "Vector3" then
 			hideLaser()
 			return
 		end
-		if not (laserPart and laserPart.Parent) then
-			local p = Instance.new("Part")
-			p.Name = "HanxHub_TofLaser"
-			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-			p.Material = Enum.Material.Neon
-			p.Color = Color3.fromRGB(168, 72, 255)
-			p.Transparency = 1
-			p.Parent = workspace
-			laserPart = p
-		end
-
+		ensureLaser()
 		local delta = toPos - fromPos
 		local dist = delta.Magnitude
 		if dist < 0.5 then hideLaser(); return end
@@ -25420,12 +25450,26 @@ function HV.buildSurvivor()
 			toPos = fromPos + (delta.Unit * safeMax)
 			dist = safeMax
 		end
-		local safeThick = HV.safeClamp(tonumber(thick) or 0.16, 0.05, 0.65)
-
+		-- Berhenti di objek yang menghalangi (tidak tembus)
 		pcall(function()
-			laserPart.Size = Vector3.new(safeThick, safeThick, dist)
-			laserPart.CFrame = CFrame.new((fromPos + toPos) * 0.5, toPos)
-			laserPart.Transparency = 0.15
+			local params = RaycastParams.new()
+			params.FilterType = Enum.RaycastFilterType.Exclude
+			local ch = LP.Character
+			local exclude = { laserBeam }
+			if ch then table.insert(exclude, ch) end
+			params.FilterDescendantsInstances = exclude
+			local hit = workspace:Raycast(fromPos, toPos - fromPos, params)
+			if hit and hit.Position then
+				toPos = hit.Position
+			end
+		end)
+		pcall(function()
+			laserAtt0.WorldPosition = fromPos
+			laserAtt1.WorldPosition = toPos
+			laserBeam.Enabled = true
+			local w = HV.safeClamp(tonumber(thick) or 0.14, 0.04, 0.35)
+			laserBeam.Width0 = w
+			laserBeam.Width1 = w * 0.3
 		end)
 	end
 
@@ -25530,7 +25574,6 @@ function HV.buildSurvivor()
 		local ff = Vector3.new(fast.X, 0, fast.Z)
 		if ff.Magnitude < 3 or past.Magnitude < 3 then return 1 end
 		local dot = past.Unit:Dot(ff.Unit)
-		-- Zigzag berat: lead tetap cukup, jangan dipotong sampai hampir nol
 		if dot < 0.15 then return 0.72 end -- balik arah / zigzag tajam
 		if dot < 0.55 then return 0.85 end -- belok sedang
 		return 1
@@ -25870,7 +25913,7 @@ function HV.buildSurvivor()
 		else
 			vel = fast
 		end
-		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.92 end
+		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.85 end
 
 		-- [HANX] Jarak dekat & menengah: lead dikurangi. Zigzag tetap pakai lead cukup.
 		local lockedPos
@@ -26423,15 +26466,17 @@ function HV.buildSurvivor()
 					end)
 				end
 				renderTargetBox(kc)
-				local aiming = false
+				-- Laser hanya saat hold scope (klik kanan / Aiming / F). Sentuhan biasa tidak menampilkan.
+				local holdingScope = false
 				pcall(function()
-					aiming = HV.UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-						or HV.UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+					holdingScope = HV.UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
 						or HV.UserInputService:IsKeyDown(Enum.KeyCode.F)
+					if not holdingScope then
+						local okA, aiming = pcall(function() return ch:GetAttribute("Aiming") end)
+						if okA and aiming == true then holdingScope = true end
+					end
 				end)
-				local wantLaser = hasTof
-					and isOn(HV.FeatureState.TofVipLaser)
-					and ((not isOn(HV.FeatureState.TofVipLaserOnlyAim)) or aiming)
+				local wantLaser = hasTof and isOn(HV.FeatureState.TofVipLaser) and holdingScope
 				if wantLaser then
 					renderLaser(origin, aimPos or (origin + dir * getLaserMaxLen()), getLaserThick(), getLaserMaxLen())
 				else
