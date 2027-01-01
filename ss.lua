@@ -18820,12 +18820,11 @@ HanxAutoParry = (function()
 			return false
 		end
 
-		-- Point blank: VIP cek arah lebih ketat (anti fake) tapi tetap awal
+		-- Point blank: VIP longgar untuk zigzag, tolak hanya jika membelakangi
 		if gap <= (tune.PointBlank or 4) then
 			if anyDir and not vipStrict then return true end
 			if vipStrict then
-				if aimDot < 0.15 then return false end
-				if closing < -0.5 then return false end
+				if aimDot < -0.1 then return false end
 			else
 				if aimDot < (tune.PointBlankMinDot or -0.45) then return false end
 			end
