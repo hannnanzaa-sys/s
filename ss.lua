@@ -25573,21 +25573,9 @@ function HV.buildSurvivor()
 		local ff = Vector3.new(fast.X, 0, fast.Z)
 		if ff.Magnitude < 3 or past.Magnitude < 3 then return 1 end
 		local dot = past.Unit:Dot(ff.Unit)
-		if dot < 0.15 then return 0.3 end -- balik arah / zigzag tajam
-		if dot < 0.55 then return 0.55 end -- belok sedang
+		if dot < 0.15 then return 0.35 end -- balik arah / zigzag tajam
+		if dot < 0.55 then return 0.6 end -- belok sedang
 		return 1
-	end
-
-	local function getForwardTrend(kc)
-		local list = velHist[kc]
-		if not list or #list < 3 then return Vector3.zero end
-		local last = list[#list]
-		local old = list[1]
-		local dt = last.t - old.t
-		if dt < 0.1 then return Vector3.zero end
-		local v = (last.p - old.p) / dt
-		if v.Magnitude > 150 then return Vector3.zero end
-		return Vector3.new(v.X, 0, v.Z)
 	end
 	HV.trackConn(RunService.Heartbeat:Connect(function()
 		if HV.unloaded then return end
@@ -25653,7 +25641,7 @@ function HV.buildSurvivor()
 		end
 		-- [HANX PATCH] ANTI MISS: batasi lead supaya tidak menembak ke depan target.
 		-- 26 stud ternyata membuat peluru terlalu jauh di depan killer, jadi dikembalikan ke 18.
-		local maxLead = math.min(12, math.max(3, (anchorPos - origin).Magnitude * 0.22))
+		local maxLead = math.min(18, math.max(4, (anchorPos - origin).Magnitude * 0.3))
 		if offset.Magnitude > maxLead then
 			pos = anchorPos + offset.Unit * maxLead
 		end
@@ -25912,40 +25900,34 @@ function HV.buildSurvivor()
 		-- [HANX FIX] Selalu pakai kecepatan terbaru (live engine / jendela 0.07 s),
 		-- bukan rata-rata lama. Lead dikurangi saat arah killer berubah tajam.
 		local fast = getReactiveVel(kc)
-		local zigzagSide = false
-		if fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.4 then
-			zigzagSide = true
+		if fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.5 then
+			leadScale = leadScale * 0.65
 		end
 		leadScale = leadScale * jukeLeadMult(kc, fast)
-
-		local forward = getForwardTrend(kc)
-		if zigzagSide and forward.Magnitude >= 1 then
-			vel = forward
-			leadScale = leadScale * 0.65
-		elseif fast.Magnitude >= 1.5 and vel.Magnitude >= 1.5 and vel.Unit:Dot(fast.Unit) >= 0.5 then
+		-- [HANX FIX] ANTI MISS: saat arah killer sama dengan sebelumnya, campur sedikit
+		-- kecepatan halus (25%) supaya lead tidak goyang karena noise kecepatan sesaat.
+		-- Saat killer belok, tetap pakai kecepatan reaktif penuh.
+		if fast.Magnitude >= 1.5 and vel.Magnitude >= 1.5 and vel.Unit:Dot(fast.Unit) >= 0.5 then
 			vel = fast:Lerp(vel, 0.25)
 		else
 			vel = fast
 		end
-		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.75 end
+		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.85 end
 
-		local lockedPos
-		if dist and dist < 35 then
-			lockedPos = anchorPos
-		elseif dist and dist < 70 then
-			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.45)
-		else
-			lockedPos = predictPoint(origin, anchorPos, vel, leadScale)
+		-- [HANX] Magnet: bidik langsung ke depan badan killer. Lead minimal supaya tidak miss.
+		local lockedPos = anchorPos
+		-- Hanya beri lead sangat kecil (15%) kalau killer bergerak lurus, bukan zigzag
+		if vel.Magnitude >= 2 and dist and dist >= 40 then
+			local smallLead = predictPoint(origin, anchorPos, vel, leadScale * 0.15)
+			lockedPos = anchorPos:Lerp(smallLead, 0.3)
 		end
 
-		-- Bidik pusat tubuh, tarik sedikit ke badan supaya tidak miss tipis
+		-- Tempel ke pusat badan
 		lockedPos = Vector3.new(
 			lockedPos.X,
-			HV.safeClamp(lockedPos.Y, anchorPos.Y - 1.2, anchorPos.Y + 2.2),
+			anchorPos.Y,
 			lockedPos.Z
 		)
-		-- Tarik 25% ke badan: lead tetap ada tapi tidak kelebihan
-		lockedPos = lockedPos:Lerp(anchorPos, 0.25)
 
 		-- [HANX PATCH] ANTI MISS JARAK JAUH: peluru game jatuh karena gravitasi.
 		-- Bidik sedikit di atas target sesuai waktu terbang peluru.
