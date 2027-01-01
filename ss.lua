@@ -1372,7 +1372,7 @@ do
 			AutoParryVipEnable = HV.FeatureState.AutoParryVipEnable == true,
 			AutoParryVipRange = HV.safeClamp(tonumber(HV.FeatureState.AutoParryVipRange) or 9, 1, 30),
 			AutoParryVipRangeAuto = HV.FeatureState.AutoParryVipRangeAuto ~= false,
-			AutoParryVipTiming = HV.safeClamp(tonumber(HV.FeatureState.AutoParryVipTiming) or 120, 0, 400),
+			AutoParryVipTiming = HV.safeClamp(tonumber(HV.FeatureState.AutoParryVipTiming) or 150, 0, 400),
 			AutoParryVipTimingAuto = HV.FeatureState.AutoParryVipTimingAuto ~= false,
 			AutoParryVipHitbox = HV.FeatureState.AutoParryVipHitbox == true,
 			AutoParryVipMode = (HV.FeatureState.AutoParryVipMode == "Aman" or HV.FeatureState.AutoParryVipMode == "Agresif") and HV.FeatureState.AutoParryVipMode or "Seimbang",
@@ -1659,7 +1659,7 @@ do
 		if HV.FeatureState.AutoParryVipEnable then HV.FeatureState.AutoParryFreeEnable = false end
 		HV.FeatureState.AutoParryVipRange = HV.safeClamp(tonumber(data.AutoParryVipRange) or 9, 1, 30)
 		HV.FeatureState.AutoParryVipRangeAuto = (data.AutoParryVipRangeAuto ~= false)
-		HV.FeatureState.AutoParryVipTiming = HV.safeClamp(tonumber(data.AutoParryVipTiming) or 120, 0, 400)
+		HV.FeatureState.AutoParryVipTiming = HV.safeClamp(tonumber(data.AutoParryVipTiming) or 150, 0, 400)
 		HV.FeatureState.AutoParryVipTimingAuto = (data.AutoParryVipTimingAuto ~= false)
 		HV.FeatureState.AutoParryVipHitbox = (data.AutoParryVipHitbox == true)
 		HV.FeatureState.AutoParryVipMode = (data.AutoParryVipMode == "Aman" or data.AutoParryVipMode == "Agresif") and data.AutoParryVipMode or "Seimbang"
@@ -15312,8 +15312,8 @@ function HV.buildKiller()
 		SyncKey = "KillerAimM1",
 		GetState = function() return HV.FeatureState.KillerAimM1 == true end,
 		Controls = {
-			{ Type = "slider", Label = "Max Distance", Min = 20, Max = 700, Decimals = 0, Default = 120, Suffix = "m", Key = "Killer / AimM1Distance",
-			  GetState = function() return HV.FeatureState.KillerAimM1Distance or 120 end },
+			{ Type = "slider", Label = "Max Distance", Min = 20, Max = 700, Decimals = 0, Default = 150, Suffix = "m", Key = "Killer / AimM1Distance",
+			  GetState = function() return HV.FeatureState.KillerAimM1Distance or 150 end },
 			{ Type = "slider", Label = "Camera Smoothness", Min = 0.01, Max = 0.5, Decimals = 2, Default = 0.25, Suffix = "", Key = "Killer / AimM1Smooth",
 			  GetState = function() return HV.FeatureState.KillerAimM1Smooth or 0.25 end },
 			{ Type = "toggle", Label = "Aim Head", Default = false, Key = "Killer / AimM1Head",
@@ -17959,7 +17959,7 @@ HanxAutoParry = (function()
 	}
 	local T = {
 		free = { Range = 9, TimingMs = 0, Hitbox = false, RangeAuto = true, TimingAuto = true, Adapt = 0 },
-		vip  = { Range = 9, TimingMs = 120, Hitbox = false, PingExtraMs = 0, Mode = "Seimbang", RangeAuto = false, TimingAuto = false, Adapt = 0 },
+		vip  = { Range = 9, TimingMs = 150, Hitbox = false, PingExtraMs = 0, Mode = "Seimbang", RangeAuto = false, TimingAuto = false, Adapt = 0 },
 	}
 	local conns = {}
 	local function track(c) conns[#conns + 1] = c; return c end
@@ -18002,9 +18002,9 @@ HanxAutoParry = (function()
 	-- real attack kereject sbg "fake: tidak mengarah saat mulai" padahal bukan fake.
 	-- FakeConfirmSec & PointBlank(MinDot) dibiarin - itu yang beneran nahan fake hit.
 	local VIP_MODES = {
-		Aman     = rules({ Learned = true, MinAimDot = 0.42, AimDecideSec = 0.10, PointBlank = 3.5, MaxFireTp = 0.38, FakeConfirmSec = 0.02, LeadMs = 120, AutoRangeSpeed = 16, AutoRangeMax = 5.5 }),
-		Seimbang = rules({ Learned = true, MinAimDot = 0.32, AimDecideSec = 0.12, PointBlank = 4.5, MaxFireTp = 0.44, FakeConfirmSec = 0.01, LeadMs = 140, AutoRangeSpeed = 18, AutoRangeMax = 6.5 }),
-		Agresif  = rules({ Learned = true, MinAimDot = 0.18, AimDecideSec = 0.16, PointBlank = 5.8, MaxFireTp = 0.56, FakeConfirmSec = 0, LeadMs = 160, AutoRangeSpeed = 20, AutoRangeMax = 8 }),
+		Aman     = rules({ Learned = true, MinAimDot = 0.42, AimDecideSec = 0.08, PointBlank = 3.5, MaxFireTp = 0.38, FakeConfirmSec = 0, LeadMs = 160, AutoRangeSpeed = 16, AutoRangeMax = 5.5 }),
+		Seimbang = rules({ Learned = true, MinAimDot = 0.32, AimDecideSec = 0.10, PointBlank = 4.5, MaxFireTp = 0.44, FakeConfirmSec = 0, LeadMs = 180, AutoRangeSpeed = 18, AutoRangeMax = 6.5 }),
+		Agresif  = rules({ Learned = true, MinAimDot = 0.18, AimDecideSec = 0.12, PointBlank = 5.8, MaxFireTp = 0.56, FakeConfirmSec = 0, LeadMs = 200, AutoRangeSpeed = 20, AutoRangeMax = 8 }),
 	}
 	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
 	-- FREE: aturan biasa. tanpa mode agresif, tanpa cek fake hit (aimed-early & confirm)
@@ -26860,8 +26860,8 @@ function HV.buildSurvivor()
 			  Key = "Survivor / AutoParryVipRange", GetState = function() return HV.FeatureState.AutoParryVipRange or 9 end },
 			{ Type = "toggle", Label = "Range Boost", Default = true, Key = "Survivor / AutoParryVipRangeAuto",
 			  GetState = function() return HV.FeatureState.AutoParryVipRangeAuto ~= false end },
-			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 120, Suffix = " ms",
-			  Key = "Survivor / AutoParryVipTiming", GetState = function() return HV.FeatureState.AutoParryVipTiming or 120 end },
+			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 150, Suffix = " ms",
+			  Key = "Survivor / AutoParryVipTiming", GetState = function() return HV.FeatureState.AutoParryVipTiming or 150 end },
 			{ Type = "toggle", Label = "Timing Boost", Default = true, Key = "Survivor / AutoParryVipTimingAuto",
 			  GetState = function() return HV.FeatureState.AutoParryVipTimingAuto ~= false end },
 
@@ -27056,7 +27056,7 @@ function HV.buildSurvivor()
 			{ Type = "toggle", Label = "Perfect Landing", Default = false, Key = "Survivor / FP_PerfectLanding", GetState = function() return HV.FeatureState.FakePerkPerfectLanding == true end },
 			{ Type = "toggle", Label = "Adrenaline Rush", Default = false, Key = "Survivor / FP_AdrenalineRush", GetState = function() return HV.FeatureState.FakePerkAdrenalineRush == true end },
 			{ Type = "toggle", Label = "Eyes of Heaven", Default = false, Key = "Survivor / FP_EyesOfHeaven", GetState = function() return HV.FeatureState.FakePerkEyesOfHeaven == true end },
-			{ Type = "slider", Label = "Eyes of Heaven Range", Min = 20, Max = 250, Default = 120, Suffix = " studs", Key = "Survivor / FP_EyesRange", GetState = function() return HV.FeatureState.FakePerkEyesRange or 120 end },
+			{ Type = "slider", Label = "Eyes of Heaven Range", Min = 20, Max = 250, Default = 150, Suffix = " studs", Key = "Survivor / FP_EyesRange", GetState = function() return HV.FeatureState.FakePerkEyesRange or 150 end },
 		},
 	})
 
