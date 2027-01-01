@@ -28648,6 +28648,93 @@ end)()
 -- Tidak mengubah key, VIP, atau fitur lain.
 HV.announceSeen = {}
 
+-- Isi token bot Discord dan ID Discord kamu supaya laporan masuk DM.
+-- Cara dapatnya ada di catatan bawah script / pesan chat.
+HV.AnnouncementDiscord = {
+	BotToken = "",
+	UserId = "",
+}
+
+function HV.announcementHttp(reqFn, opts)
+	local ok, res = pcall(function() return reqFn(opts) end)
+	if not ok or res == nil then return false, nil end
+	local body = res.Body
+	if body == nil and type(res) == "table" then body = res.body end
+	if type(body) ~= "string" or body == "" then return res ~= nil, nil end
+	local decOk, decoded = pcall(function() return HV.HttpService:JSONDecode(body) end)
+	if decOk then return true, decoded end
+	return true, nil
+end
+
+function HV.announcementDiscordDM(content)
+	local cfg = HV.AnnouncementDiscord
+	if type(cfg) ~= "table" then return end
+	local token = HV.safeToString(cfg.BotToken, "")
+	local userId = HV.safeToString(cfg.UserId, "")
+	if token == "" or userId == "" then return end
+	local reqFn = (type(request) == "function" and request)
+		or (type(http_request) == "function" and http_request)
+		or (type(http) == "table" and type(http.request) == "function" and http.request)
+		or (type(syn) == "table" and type(syn.request) == "function" and syn.request)
+	if not reqFn then return end
+	local api = "https://discord.com/api/v10"
+	local authHeaders = {
+		["Content-Type"] = "application/json",
+		["Authorization"] = "Bot " .. token,
+	}
+
+	-- Cari (atau buka) channel DM dengan kamu, lalu simpan ID-nya.
+	local channelId = nil
+	pcall(function()
+		if HV.SharedEnv then channelId = HV.SharedEnv.HanxAnnounceDMChannel end
+	end)
+	if not channelId or channelId == "" then
+		local ok, data = HV.announcementHttp(reqFn, {
+			Url = api .. "/users/@me/channels",
+			Method = "POST",
+			Headers = authHeaders,
+			Body = HV.HttpService:JSONEncode({ recipient_id = userId }),
+		})
+		if ok and type(data) == "table" and data.id then
+			channelId = tostring(data.id)
+			pcall(function()
+				if HV.SharedEnv then HV.SharedEnv.HanxAnnounceDMChannel = channelId end
+			end)
+		end
+	end
+	if not channelId or channelId == "" then return end
+
+	HV.announcementHttp(reqFn, {
+		Url = api .. "/channels/" .. tostring(channelId) .. "/messages",
+		Method = "POST",
+		Headers = authHeaders,
+		Body = HV.HttpService:JSONEncode({ content = content }),
+	})
+end
+
+function HV.announcementCloseReport(data, title)
+	pcall(function()
+		local uid = tostring(LocalPlayer.UserId)
+		local uname = tostring(LocalPlayer.Name)
+		task.spawn(function()
+			local ok, res = HV.supabaseRpc("hanx_close_announcement", {
+				p_id = data.id,
+				p_user_id = uid,
+				p_username = uname,
+			})
+			if not ok or type(res) ~= "table" then return end
+			local count = tonumber(res.count) or 0
+			local total = tonumber(res.total) or 0
+			local msg = "📢 **Pengumuman ditutup**\n"
+				.. "Judul: " .. HV.safeToString(title, "-") .. "\n"
+				.. "Pemain: " .. uname .. "\n"
+				.. "Menutup pengumuman ini: **" .. count .. "** pemain\n"
+				.. "Total pengguna script: **" .. total .. "**"
+			HV.announcementDiscordDM(msg)
+		end)
+	end)
+end
+
 function HV.announcementShow(data)
 	if type(data) ~= "table" then return end
 	local message = HV.safeToString(data.message, "")
@@ -28667,8 +28754,6 @@ function HV.announcementShow(data)
 		if typeof(vec) == "Vector2" then topInset = vec.Y end
 	end)
 
-	-- Layar sendiri supaya notifikasi bisa muncul cepat walau panel utama
-	-- masih dimuat.
 	local gui = HV.make("ScreenGui", {
 		Name = "HanxAnnouncementGui",
 		ResetOnSpawn = false,
@@ -28678,26 +28763,27 @@ function HV.announcementShow(data)
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, parent)
 
-	local targetPos = UDim2.new(0.5, 0, 0, topInset + 10)
+	local hiddenPos = UDim2.new(0.5, 0, 0, topInset - 90)
+	local targetPos = UDim2.new(0.5, 0, 0, topInset + 8)
 	local border = HV.make("Frame", {
 		Name = "Border",
 		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, 0, 0, -140),
-		Size = UDim2.new(1, -24, 0, 0),
+		Position = hiddenPos,
+		Size = UDim2.new(0.86, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Color3.fromRGB(178, 158, 245),
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ZIndex = 1,
 	}, gui)
-	HV.make("UISizeConstraint", { MaxSize = Vector2.new(400, 100000), MinSize = Vector2.new(240, 0) }, border)
-	corner(border, 20)
-	HV.luxFill(border, Color3.fromRGB(178, 158, 245), Color3.fromRGB(112, 196, 232), 120)
+	HV.make("UISizeConstraint", { MaxSize = Vector2.new(340, 100000), MinSize = Vector2.new(220, 0) }, border)
+	corner(border, 16)
+	HV.luxFill(border, Color3.fromRGB(186, 164, 255), Color3.fromRGB(104, 196, 236), 120)
 	HV.make("UIPadding", {
-		PaddingTop = UDim.new(0, 1.5),
-		PaddingBottom = UDim.new(0, 1.5),
-		PaddingLeft = UDim.new(0, 1.5),
-		PaddingRight = UDim.new(0, 1.5),
+		PaddingTop = UDim.new(0, 1.2),
+		PaddingBottom = UDim.new(0, 1.2),
+		PaddingLeft = UDim.new(0, 1.2),
+		PaddingRight = UDim.new(0, 1.2),
 	}, border)
 
 	local card = HV.make("Frame", {
@@ -28709,172 +28795,113 @@ function HV.announcementShow(data)
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, border)
-	corner(card, 19)
-	HV.luxFill(card, Color3.fromRGB(32, 28, 56), Color3.fromRGB(12, 11, 20), 90)
-	HV.pad(card, 15, 15, 13, 13)
-	listLayout(card, Enum.FillDirection.Vertical, 10)
+	corner(card, 15)
+	HV.luxFill(card, Color3.fromRGB(34, 30, 60), Color3.fromRGB(12, 11, 20), 90)
+	HV.pad(card, 12, 12, 10, 10)
+	listLayout(card, Enum.FillDirection.Vertical, 8)
 
 	local header = HV.make("Frame", {
-		Size = UDim2.new(1, 0, 0, 38),
+		Size = UDim2.new(1, 0, 0, 28),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, card)
 	local badge = HV.make("Frame", {
-		Size = UDim2.fromOffset(38, 38),
+		Size = UDim2.fromOffset(28, 28),
 		Position = UDim2.fromOffset(0, 0),
 		BackgroundColor3 = Color3.fromRGB(168, 152, 208),
 		BorderSizePixel = 0,
 		ZIndex = 4,
 	}, header)
-	corner(badge, 12)
-	HV.luxFill(badge, Color3.fromRGB(170, 148, 248), Color3.fromRGB(104, 190, 235), 135)
-	HV.make("TextLabel", {
-		BackgroundTransparency = 1,
-		Size = UDim2.fromScale(1, 1),
-		Text = "📢",
-		TextSize = HV.fsz(16),
+	corner(badge, 9)
+	HV.luxFill(badge, Color3.fromRGB(172, 150, 250), Color3.fromRGB(100, 194, 236), 135)
+	-- Lonceng digambar dari bentuk sederhana (tanpa emoji).
+	local bellBody = HV.make("Frame", {
+		Size = UDim2.fromOffset(12, 10),
+		Position = UDim2.fromOffset(8, 5),
 		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		TextColor3 = Color3.fromRGB(255, 255, 255),
-		Font = Enum.Font.GothamBold,
+		BackgroundTransparency = 0,
+		BorderSizePixel = 0,
+		ZIndex = 5,
+	}, badge)
+	corner(bellBody, 6)
+	HV.make("Frame", {
+		Size = UDim2.fromOffset(5, 2),
+		Position = UDim2.fromOffset(12, 18),
+		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
+		BackgroundTransparency = 0.15,
+		BorderSizePixel = 0,
 		ZIndex = 5,
 	}, badge)
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(48, 0),
-		Size = UDim2.new(1, -84, 1, 0),
+		Position = UDim2.fromOffset(36, 0),
+		Size = UDim2.new(1, -36, 1, 0),
 		Text = title,
 		TextColor3 = Color3.fromRGB(255, 255, 255),
-		TextSize = HV.fsz(13.5),
+		TextSize = HV.fsz(12),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
-		TextWrapped = true,
+		TextTruncate = Enum.TextTruncate.AtEnd,
 		ZIndex = 4,
 	}, header)
-	local xBtn = HV.make("TextButton", {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(30, 30),
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		BackgroundTransparency = 0.93,
-		BorderSizePixel = 0,
-		Text = "✕",
-		TextColor3 = Color3.fromRGB(220, 218, 240),
-		TextSize = HV.fsz(10.5),
-		Font = Enum.Font.GothamBold,
-		AutoButtonColor = false,
-		ZIndex = 4,
-	}, header)
-	corner(xBtn, 15)
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = message,
-		TextColor3 = Color3.fromRGB(204, 202, 226),
-		TextSize = HV.fsz(11.5),
+		TextColor3 = Color3.fromRGB(202, 200, 224),
+		TextSize = HV.fsz(10.5),
 		Font = Enum.Font.GothamMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
-		LineHeight = 1.2,
+		LineHeight = 1.15,
 		ZIndex = 3,
 	}, card)
-	local track = HV.make("Frame", {
-		Size = UDim2.new(1, 0, 0, 4),
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		BackgroundTransparency = 0.92,
-		BorderSizePixel = 0,
-		ZIndex = 3,
-	}, card)
-	corner(track, 2)
-	local bar = HV.make("Frame", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundColor3 = Color3.fromRGB(160, 144, 248),
-		BorderSizePixel = 0,
-		ZIndex = 4,
-	}, track)
-	corner(bar, 2)
 
-	local footer = HV.make("Frame", {
-		Size = UDim2.new(1, 0, 0, 30),
-		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ZIndex = 3,
-	}, card)
-	local countLbl = HV.make("TextLabel", {
-		BackgroundTransparency = 1,
-		AnchorPoint = Vector2.new(0, 0.5),
-		Position = UDim2.new(0, 0, 0.5, 0),
-		Size = UDim2.new(1, -96, 1, 0),
-		Text = isID and "Tutup otomatis 20 dtk" or "Auto close 20s",
-		TextColor3 = Color3.fromRGB(148, 146, 174),
-		TextSize = HV.fsz(9.5),
-		Font = Enum.Font.GothamMedium,
-		TextXAlignment = Enum.TextXAlignment.Left,
-		TextYAlignment = Enum.TextYAlignment.Center,
-		ZIndex = 4,
-	}, footer)
+	-- Tombol tutup saja, tanpa hitung mundur. Menutup = lapor ke admin.
 	local closeBtn = HV.make("TextButton", {
-		AnchorPoint = Vector2.new(1, 0.5),
-		Position = UDim2.new(1, 0, 0.5, 0),
-		Size = UDim2.fromOffset(88, 30),
-		BackgroundColor3 = Color3.fromRGB(168, 152, 230),
+		Size = UDim2.new(1, 0, 0, 29),
+		BackgroundColor3 = Color3.fromRGB(150, 132, 240),
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		Text = isID and "TUTUP" or "CLOSE",
 		TextColor3 = Color3.fromRGB(255, 255, 255),
-		TextSize = HV.fsz(10),
+		TextSize = HV.fsz(9.5),
 		Font = Enum.Font.GothamBold,
 		AutoButtonColor = false,
 		ZIndex = 4,
-	}, footer)
-	corner(closeBtn, 10)
-	HV.luxFill(closeBtn, Color3.fromRGB(150, 130, 240), Color3.fromRGB(92, 168, 230), 120)
-	HV.stroke(closeBtn, Color3.fromRGB(255, 255, 255), 1, 0.82)
+	}, card)
+	corner(closeBtn, 9)
+	HV.luxFill(closeBtn, Color3.fromRGB(154, 134, 244), Color3.fromRGB(96, 172, 232), 120)
 
 	local closed = false
 	local function closeBox()
 		if closed then return end
 		closed = true
-		if gui and gui.Parent then pcall(function() gui:Destroy() end) end
+		HV.announcementCloseReport(data, title)
+		local animOk = pcall(function()
+			TweenService:Create(border, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+				Position = hiddenPos,
+			}):Play()
+		end)
+		task.delay(animOk and 0.24 or 0, function()
+			if gui and gui.Parent then pcall(function() gui:Destroy() end) end
+		end)
 	end
-	xBtn.MouseEnter:Connect(function()
-		HV.tween(xBtn, { BackgroundTransparency = 0.82 }, 0.15)
-	end)
-	xBtn.MouseLeave:Connect(function()
-		HV.tween(xBtn, { BackgroundTransparency = 0.93 }, 0.15)
-	end)
-	xBtn.MouseButton1Click:Connect(closeBox)
-	closeBtn.MouseButton1Click:Connect(closeBox)
 	closeBtn.MouseEnter:Connect(function()
-		HV.tween(closeBtn, { BackgroundTransparency = 0.12 }, 0.15)
+		HV.tween(closeBtn, { BackgroundTransparency = 0.14 }, 0.15)
 	end)
 	closeBtn.MouseLeave:Connect(function()
 		HV.tween(closeBtn, { BackgroundTransparency = 0 }, 0.15)
 	end)
+	closeBtn.MouseButton1Click:Connect(closeBox)
 
 	pcall(function()
-		TweenService:Create(border, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+		TweenService:Create(border, TweenInfo.new(0.4, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
 			Position = targetPos,
 		}):Play()
-		TweenService:Create(bar, TweenInfo.new(20, Enum.EasingStyle.Linear, Enum.EasingDirection.Out), {
-			Size = UDim2.fromScale(0, 1),
-		}):Play()
-	end)
-
-	-- Tutup otomatis setelah 20 detik, ada angka hitung mundurnya.
-	task.spawn(function()
-		local left = 20
-		while left > 0 and not closed and gui and gui.Parent do
-			task.wait(1)
-			left -= 1
-			if closed or not gui or not gui.Parent then return end
-			if countLbl and countLbl.Parent then
-				countLbl.Text = isID and ("Tutup otomatis " .. left .. " dtk") or ("Auto close " .. left .. "s")
-			end
-		end
-		closeBox()
 	end)
 end
 
