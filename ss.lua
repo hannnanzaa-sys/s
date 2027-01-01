@@ -18002,9 +18002,9 @@ HanxAutoParry = (function()
 	-- real attack kereject sbg "fake: tidak mengarah saat mulai" padahal bukan fake.
 	-- FakeConfirmSec & PointBlank(MinDot) dibiarin - itu yang beneran nahan fake hit.
 	local VIP_MODES = {
-		Aman     = rules({ Learned = true, MinAimDot = 0.48, AimDecideSec = 0.12, PointBlank = 3.2, MaxFireTp = 0.34, FakeConfirmSec = 0.05 }),
-		Seimbang = rules({ Learned = true, MinAimDot = 0.38, AimDecideSec = 0.14, PointBlank = 4.0, MaxFireTp = 0.38, FakeConfirmSec = 0.04 }),
-		Agresif  = rules({ Learned = true, MinAimDot = 0.22, AimDecideSec = 0.18, PointBlank = 5.0, MaxFireTp = 0.50, FakeConfirmSec = 0.02 }),
+		Aman     = rules({ Learned = true, MinAimDot = 0.42, AimDecideSec = 0.10, PointBlank = 3.5, MaxFireTp = 0.38, FakeConfirmSec = 0.03, LeadMs = 70, AutoRangeSpeed = 22, AutoRangeMax = 8 }),
+		Seimbang = rules({ Learned = true, MinAimDot = 0.32, AimDecideSec = 0.12, PointBlank = 4.5, MaxFireTp = 0.44, FakeConfirmSec = 0.02, LeadMs = 85, AutoRangeSpeed = 24, AutoRangeMax = 9 }),
+		Agresif  = rules({ Learned = true, MinAimDot = 0.18, AimDecideSec = 0.16, PointBlank = 5.8, MaxFireTp = 0.56, FakeConfirmSec = 0.01, LeadMs = 110, AutoRangeSpeed = 28, AutoRangeMax = 11 }),
 	}
 	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
 	-- FREE: aturan biasa. tanpa mode agresif, tanpa cek fake hit (aimed-early & confirm)
@@ -18820,10 +18820,11 @@ HanxAutoParry = (function()
 			return false
 		end
 
-		-- Point blank: hampir selalu valid (kecuali benar-benar membelakangi ekstrem)
+		-- Point blank: VIP tetap cek arah biar tidak buang dagger meski di dalam ring
 		if gap <= (tune.PointBlank or 4) then
-			if anyDir then return true end
-			return aimDot >= (tune.PointBlankMinDot or -0.45)
+			if anyDir and not vipStrict then return true end
+			local minDot = vipStrict and 0.1 or (tune.PointBlankMinDot or -0.45)
+			return aimDot >= minDot
 		end
 
 		-- AnyDir aktif (bebas hadap): cukup jarak masuk + tidak fake swing
