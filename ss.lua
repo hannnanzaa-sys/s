@@ -18002,9 +18002,9 @@ HanxAutoParry = (function()
 	-- real attack kereject sbg "fake: tidak mengarah saat mulai" padahal bukan fake.
 	-- FakeConfirmSec & PointBlank(MinDot) dibiarin - itu yang beneran nahan fake hit.
 	local VIP_MODES = {
-		Aman     = rules({ Learned = true, MinAimDot = 0.42, AimDecideSec = 0.10, PointBlank = 3.5, MaxFireTp = 0.38, FakeConfirmSec = 0.03, LeadMs = 70, AutoRangeSpeed = 22, AutoRangeMax = 8 }),
-		Seimbang = rules({ Learned = true, MinAimDot = 0.32, AimDecideSec = 0.12, PointBlank = 4.5, MaxFireTp = 0.44, FakeConfirmSec = 0.02, LeadMs = 85, AutoRangeSpeed = 24, AutoRangeMax = 9 }),
-		Agresif  = rules({ Learned = true, MinAimDot = 0.18, AimDecideSec = 0.16, PointBlank = 5.8, MaxFireTp = 0.56, FakeConfirmSec = 0.01, LeadMs = 110, AutoRangeSpeed = 28, AutoRangeMax = 11 }),
+		Aman     = rules({ Learned = true, MinAimDot = 0.42, AimDecideSec = 0.10, PointBlank = 3.5, MaxFireTp = 0.38, FakeConfirmSec = 0.03, LeadMs = 90, AutoRangeSpeed = 16, AutoRangeMax = 5.5 }),
+		Seimbang = rules({ Learned = true, MinAimDot = 0.32, AimDecideSec = 0.12, PointBlank = 4.5, MaxFireTp = 0.44, FakeConfirmSec = 0.02, LeadMs = 110, AutoRangeSpeed = 18, AutoRangeMax = 6.5 }),
+		Agresif  = rules({ Learned = true, MinAimDot = 0.18, AimDecideSec = 0.16, PointBlank = 5.8, MaxFireTp = 0.56, FakeConfirmSec = 0.01, LeadMs = 130, AutoRangeSpeed = 20, AutoRangeMax = 8 }),
 	}
 	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
 	-- FREE: aturan biasa. tanpa mode agresif, tanpa cek fake hit (aimed-early & confirm)
@@ -18959,7 +18959,7 @@ HanxAutoParry = (function()
 		local old = math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400)
 		local new = math.clamp(old + step, 0, 400)
 		setTimingUi(tierName, new, "+" .. step)
-		adaptNotify("+" .. step .. " ms (ping " .. math.floor(pingMs) .. ") | Timing " .. old .. " -> " .. new)
+		-- notif dihapus
 	end
 
 	local healthConn = nil
@@ -19069,7 +19069,7 @@ HanxAutoParry = (function()
 					targetTp = computeFireTp(data.tp, ping * rule.RttScale, rule.LeadMs / 1000, speed)
 				else
 					-- anim belum dipelajari: pakai slider Timing
-					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000) - (cfg.TimingAuto and ping or 0))
+					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000))
 				end
 				targetTp = math.max(0, targetTp + (cfg.Adapt or 0))
 				-- CHASE KILLER (opsional, default off): char tetap gerak, ga diem di tempat
@@ -19111,7 +19111,7 @@ HanxAutoParry = (function()
 					if toFlat.Magnitude > 0.1 and velEst then
 						closing = (velEst - myHRP.AssemblyLinearVelocity):Dot(toFlat.Unit)
 					end
-					local pingAdd = cfg.RangeAuto and autoRange(ping, rule.AutoRangeSpeed, rule.AutoRangeMax) or 0
+					local pingAdd = 0
 					local horizon, reach = ping + rule.SwingSec, cfg.Range + pingAdd
 					local lastTp = rule.MaxFireTp
 					if data then
@@ -26851,11 +26851,11 @@ function HV.buildSurvivor()
 			  GetState = function() return HV.FeatureState.AutoParryRingWings == true end },
 			{ Type = "slider", Label = "Parry Range", Min = 1, Max = 30, Default = 9, Suffix = " studs",
 			  Key = "Survivor / AutoParryVipRange", GetState = function() return HV.FeatureState.AutoParryVipRange or 9 end },
-			{ Type = "toggle", Label = "Auto Range (Ping)", Default = true, Key = "Survivor / AutoParryVipRangeAuto",
+			{ Type = "toggle", Label = "Range Boost", Default = true, Key = "Survivor / AutoParryVipRangeAuto",
 			  GetState = function() return HV.FeatureState.AutoParryVipRangeAuto ~= false end },
 			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 0, Suffix = " ms",
 			  Key = "Survivor / AutoParryVipTiming", GetState = function() return HV.FeatureState.AutoParryVipTiming or 0 end },
-			{ Type = "toggle", Label = "Auto Timing (Ping)", Default = true, Key = "Survivor / AutoParryVipTimingAuto",
+			{ Type = "toggle", Label = "Timing Boost", Default = true, Key = "Survivor / AutoParryVipTimingAuto",
 			  GetState = function() return HV.FeatureState.AutoParryVipTimingAuto ~= false end },
 
 		},
