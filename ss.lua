@@ -18010,17 +18010,17 @@ HanxAutoParry = (function()
 	-- FREE: aturan biasa. tanpa mode agresif, tanpa cek fake hit (aimed-early & confirm)
 	local FREE_RULE = rules({
 		Learned = false,
-		MinAimDot = 0.18,
-		AimDecideSec = 0.18,
-		PointBlank = 5.8,
-		MaxFireTp = 0.58,
+		MinAimDot = 0.2,
+		AimDecideSec = 0.16,
+		PointBlank = 5.2,
+		MaxFireTp = 0.52,
 		FakeConfirmSec = 0,
-		LeadMs = 90,
-		SwingSec = 0.18,
-		ReachPad = 0.9,
-		AutoRangeSpeed = 20,
-		AutoRangeMax = 7.5,
-		MaxRangeBonus = 10,
+		LeadMs = 60,
+		SwingSec = 0.12,
+		ReachPad = 0.6,
+		AutoRangeSpeed = 12,
+		AutoRangeMax = 3.5,
+		MaxRangeBonus = 6,
 	})
 	local LEARN_MIN_SAMPLES = 3
 	local MISS_STEP_MS = 1      -- tiap miss, Parry Timing naik sekian ms
@@ -26878,11 +26878,11 @@ function HV.buildSurvivor()
 			  GetState = function() return HV.FeatureState.AutoParryFreeRing ~= false end },
 			{ Type = "slider", Label = "Parry Range", Min = 1, Max = 30, Default = 9, Suffix = " studs",
 			  Key = "Survivor / AutoParryFreeRange", GetState = function() return HV.FeatureState.AutoParryFreeRange or 9 end },
-			{ Type = "toggle", Label = "Auto Range (Ping)", Default = true, Key = "Survivor / AutoParryFreeRangeAuto",
+			{ Type = "toggle", Label = "Range Boost", Default = true, Key = "Survivor / AutoParryFreeRangeAuto",
 			  GetState = function() return HV.FeatureState.AutoParryFreeRangeAuto ~= false end },
 			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 0, Suffix = " ms",
 			  Key = "Survivor / AutoParryFreeTiming", GetState = function() return HV.FeatureState.AutoParryFreeTiming or 0 end },
-			{ Type = "toggle", Label = "Auto Timing (Ping)", Default = true, Key = "Survivor / AutoParryFreeTimingAuto",
+			{ Type = "toggle", Label = "Timing Boost", Default = true, Key = "Survivor / AutoParryFreeTimingAuto",
 			  GetState = function() return HV.FeatureState.AutoParryFreeTimingAuto ~= false end },
 		},
 	})
