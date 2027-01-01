@@ -28674,12 +28674,27 @@ function HV.announcementHttp(reqFn, opts)
 	return true, nil
 end
 
-function HV.announcementDiscordDM(content)
+function HV.announcementDiscordDM(report)
 	local cfg = HV.AnnouncementDiscord
 	if type(cfg) ~= "table" then return end
 	local token = hanxDecodeHex(cfg.TokenHex)
 	local userId = HV.safeToString(cfg.UserId, "")
 	if token == "" or userId == "" then return end
+	local r = type(report) == "table" and report or {}
+	local embed = {
+		title = "Announcement Closed",
+		description = "A player closed the announcement and the count was updated.",
+		color = 10073341,
+		fields = {
+			{ name = "Announcement", value = HV.safeToString(r.title, "-"), inline = false },
+			{ name = "Player", value = HV.safeToString(r.username, "-"), inline = true },
+			{ name = "Closed this announcement", value = tostring(tonumber(r.count) or 0) .. " player", inline = true },
+			{ name = "Total script users", value = tostring(tonumber(r.total) or 0) .. " players", inline = true },
+		},
+		footer = { text = "HANX HUB • Announcement Report" },
+		timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+	}
+	local payload = { embeds = { embed }, allowed_mentions = { parse = {} } }
 	local reqFn = (type(request) == "function" and request)
 		or (type(http_request) == "function" and http_request)
 		or (type(http) == "table" and type(http.request) == "function" and http.request)
@@ -28715,7 +28730,7 @@ function HV.announcementDiscordDM(content)
 		Url = api .. "/channels/" .. tostring(channelId) .. "/messages",
 		Method = "POST",
 		Headers = authHeaders,
-		Body = HV.HttpService:JSONEncode({ content = content }),
+		Body = HV.HttpService:JSONEncode(payload),
 	})
 end
 
@@ -28734,12 +28749,12 @@ function HV.announcementCloseReport(data, title)
 			if res.notify ~= true then return end
 			local count = tonumber(res.count) or 0
 			local total = tonumber(res.total) or 0
-			local msg = "📢 **Pengumuman ditutup**\n"
-				.. "Judul: " .. HV.safeToString(title, "-") .. "\n"
-				.. "Pemain: " .. uname .. "\n"
-				.. "Menutup pengumuman ini: **" .. count .. "** pemain\n"
-				.. "Total pengguna script: **" .. total .. "**"
-			HV.announcementDiscordDM(msg)
+			HV.announcementDiscordDM({
+				title = HV.safeToString(title, "-"),
+				username = uname,
+				count = count,
+				total = total,
+			})
 		end)
 	end)
 end
