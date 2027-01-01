@@ -28730,6 +28730,8 @@ function HV.announcementCloseReport(data, title)
 				p_username = uname,
 			})
 			if not ok or type(res) ~= "table" then return end
+			-- Supabase hanya izinkan 1 notifikasi tiap 10 menit per pengumuman.
+			if res.notify ~= true then return end
 			local count = tonumber(res.count) or 0
 			local total = tonumber(res.total) or 0
 			local msg = "📢 **Pengumuman ditutup**\n"
@@ -28747,7 +28749,7 @@ function HV.announcementShow(data)
 	local message = HV.safeToString(data.message, "")
 	if #message == 0 then return end
 	local title = HV.safeToString(data.title, "")
-	if #title == 0 then title = "PENGUMUMAN" end
+	if #title == 0 then title = "IMPORTANT ANNOUNCEMENT" end
 	local parent = HV.GUIParent
 		or (HV.GUIRefs and HV.GUIRefs.ScreenGui and HV.GUIRefs.ScreenGui.Parent)
 		or HV.CoreGui or PlayerGui
@@ -28770,118 +28772,97 @@ function HV.announcementShow(data)
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, parent)
 
-	local hiddenPos = UDim2.new(0.5, 0, 0, topInset - 90)
-	local targetPos = UDim2.new(0.5, 0, 0, topInset + 8)
+	local hiddenPos = UDim2.new(0.5, 0, 0, topInset - 100)
+	local targetPos = UDim2.new(0.5, 0, 0, topInset + 10)
 	local border = HV.make("Frame", {
 		Name = "Border",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = hiddenPos,
-		Size = UDim2.new(0.86, 0, 0, 0),
+		Size = UDim2.new(0.9, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromRGB(178, 158, 245),
+		BackgroundColor3 = Color3.fromRGB(150, 130, 245),
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ZIndex = 1,
 	}, gui)
-	HV.make("UISizeConstraint", { MaxSize = Vector2.new(340, 100000), MinSize = Vector2.new(220, 0) }, border)
-	corner(border, 16)
-	HV.luxFill(border, Color3.fromRGB(186, 164, 255), Color3.fromRGB(104, 196, 236), 120)
+	HV.make("UISizeConstraint", { MaxSize = Vector2.new(360, 100000), MinSize = Vector2.new(230, 0) }, border)
+	corner(border, 18)
+	HV.luxFill(border, Color3.fromRGB(170, 148, 255), Color3.fromRGB(96, 186, 240), 120)
 	HV.make("UIPadding", {
-		PaddingTop = UDim.new(0, 1.2),
-		PaddingBottom = UDim.new(0, 1.2),
-		PaddingLeft = UDim.new(0, 1.2),
-		PaddingRight = UDim.new(0, 1.2),
+		PaddingTop = UDim.new(0, 1.5),
+		PaddingBottom = UDim.new(0, 1.5),
+		PaddingLeft = UDim.new(0, 1.5),
+		PaddingRight = UDim.new(0, 1.5),
 	}, border)
 
 	local card = HV.make("Frame", {
 		Name = "Card",
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
-		BackgroundColor3 = Color3.fromRGB(16, 15, 26),
+		BackgroundColor3 = Color3.fromRGB(14, 13, 24),
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, border)
-	corner(card, 15)
-	HV.luxFill(card, Color3.fromRGB(34, 30, 60), Color3.fromRGB(12, 11, 20), 90)
-	HV.pad(card, 12, 12, 10, 10)
+	corner(card, 17)
+	HV.luxFill(card, Color3.fromRGB(28, 25, 48), Color3.fromRGB(11, 10, 18), 90)
+	HV.pad(card, 15, 15, 13, 13)
 	listLayout(card, Enum.FillDirection.Vertical, 8)
 
-	local header = HV.make("Frame", {
-		Size = UDim2.new(1, 0, 0, 28),
+	local tag = HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		BorderSizePixel = 0,
-		ZIndex = 3,
-	}, card)
-	local badge = HV.make("Frame", {
-		Size = UDim2.fromOffset(28, 28),
-		Position = UDim2.fromOffset(0, 0),
-		BackgroundColor3 = Color3.fromRGB(168, 152, 208),
-		BorderSizePixel = 0,
-		ZIndex = 4,
-	}, header)
-	corner(badge, 9)
-	HV.luxFill(badge, Color3.fromRGB(172, 150, 250), Color3.fromRGB(100, 194, 236), 135)
-	-- Lonceng digambar dari bentuk sederhana (tanpa emoji).
-	local bellBody = HV.make("Frame", {
-		Size = UDim2.fromOffset(12, 10),
-		Position = UDim2.fromOffset(8, 5),
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		BackgroundTransparency = 0,
-		BorderSizePixel = 0,
-		ZIndex = 5,
-	}, badge)
-	corner(bellBody, 6)
-	HV.make("Frame", {
-		Size = UDim2.fromOffset(5, 2),
-		Position = UDim2.fromOffset(12, 18),
-		BackgroundColor3 = Color3.fromRGB(255, 255, 255),
-		BackgroundTransparency = 0.15,
-		BorderSizePixel = 0,
-		ZIndex = 5,
-	}, badge)
-	HV.make("TextLabel", {
-		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(36, 0),
-		Size = UDim2.new(1, -36, 1, 0),
-		Text = title,
-		TextColor3 = Color3.fromRGB(255, 255, 255),
-		TextSize = HV.fsz(12),
+		Size = UDim2.new(1, 0, 0, 14),
+		Text = "ANNOUNCEMENT",
+		TextColor3 = Color3.fromRGB(172, 156, 255),
+		TextSize = HV.fsz(10),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
-		TextTruncate = Enum.TextTruncate.AtEnd,
-		ZIndex = 4,
-	}, header)
+		ZIndex = 3,
+	}, card)
+	HV.make("TextLabel", {
+		BackgroundTransparency = 1,
+		Size = UDim2.new(1, 0, 0, 0),
+		AutomaticSize = Enum.AutomaticSize.Y,
+		Text = title,
+		TextColor3 = Color3.fromRGB(255, 255, 255),
+		TextSize = HV.fsz(15),
+		Font = Enum.Font.GothamBold,
+		TextXAlignment = Enum.TextXAlignment.Left,
+		TextWrapped = true,
+		LineHeight = 1.05,
+		ZIndex = 3,
+	}, card)
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.new(1, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = message,
-		TextColor3 = Color3.fromRGB(202, 200, 224),
-		TextSize = HV.fsz(10.5),
+		TextColor3 = Color3.fromRGB(224, 226, 240),
+		TextSize = HV.fsz(13),
 		Font = Enum.Font.GothamMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
-		LineHeight = 1.15,
+		LineHeight = 1.25,
 		ZIndex = 3,
 	}, card)
 
 	-- Tombol tutup saja, tanpa hitung mundur. Menutup = lapor ke admin.
 	local closeBtn = HV.make("TextButton", {
-		Size = UDim2.new(1, 0, 0, 29),
-		BackgroundColor3 = Color3.fromRGB(150, 132, 240),
+		Size = UDim2.new(1, 0, 0, 36),
+		BackgroundColor3 = Color3.fromRGB(110, 90, 240),
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
-		Text = isID and "TUTUP" or "CLOSE",
+		Text = "CLOSE",
 		TextColor3 = Color3.fromRGB(255, 255, 255),
-		TextSize = HV.fsz(9.5),
+		TextSize = HV.fsz(12.5),
 		Font = Enum.Font.GothamBold,
 		AutoButtonColor = false,
 		ZIndex = 4,
 	}, card)
-	corner(closeBtn, 9)
-	HV.luxFill(closeBtn, Color3.fromRGB(154, 134, 244), Color3.fromRGB(96, 172, 232), 120)
+	corner(closeBtn, 11)
+	HV.luxFill(closeBtn, Color3.fromRGB(138, 108, 255), Color3.fromRGB(62, 152, 250), 110)
+	HV.stroke(closeBtn, Color3.fromRGB(255, 255, 255), 1, 0.7)
 
 	local closed = false
 	local function closeBox()
@@ -28898,7 +28879,7 @@ function HV.announcementShow(data)
 		end)
 	end
 	closeBtn.MouseEnter:Connect(function()
-		HV.tween(closeBtn, { BackgroundTransparency = 0.14 }, 0.15)
+		HV.tween(closeBtn, { BackgroundTransparency = 0.12 }, 0.15)
 	end)
 	closeBtn.MouseLeave:Connect(function()
 		HV.tween(closeBtn, { BackgroundTransparency = 0 }, 0.15)
