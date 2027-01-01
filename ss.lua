@@ -18820,15 +18820,15 @@ HanxAutoParry = (function()
 			return false
 		end
 
-		-- Point blank: VIP cek arah + serangan harus mengenai (anti fake hit dekat)
+		-- Point blank: VIP longgar saat dikejar, ketat saat fake
 		if gap <= (tune.PointBlank or 4) then
 			if anyDir and not vipStrict then return true end
-			local minDot = vipStrict and 0.3 or (tune.PointBlankMinDot or -0.45)
-			if aimDot < minDot then return false end
-			-- VIP: killer harus mendekat DAN serangan mengarah ke badan
+			-- VIP: cukup menghadap sedikit + mendekat
 			if vipStrict then
-				if closing < 0.3 then return false end
-				if aimDot < 0.4 then return false end
+				if aimDot < 0.05 then return false end
+				if closing < -1.0 then return false end
+			else
+				if aimDot < (tune.PointBlankMinDot or -0.45) then return false end
 			end
 			return true
 		end
