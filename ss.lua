@@ -19052,14 +19052,15 @@ HanxAutoParry = (function()
 				end
 				lastPos, lastT = pos, now
 
-				-- diputuskan di awal ayunan: menoleh belakangan = fake hit
+				-- VIP: longgar, cukup jarak dekat atau menghadap sedikit
 				if anyDir or not isVipTier then aimedEarly = true end
 				if not aimedEarly then
 					local startGap, startDot = bodyThreat(myChar, myHRP, kHRP)
-					local early = (now - startT) <= rule.AimDecideSec + math.min(net.jitter, 0.1)
-					-- VIP: longgar saat dekat (dikejar), ketat saat jauh
-					local minDot = (startGap <= rule.PointBlank) and -0.1 or rule.MinAimDot
-					if early and startDot >= minDot then
+					local early = (now - startT) <= rule.AimDecideSec + 0.15
+					-- dekat = langsung lolos, jauh = cek arah longgar
+					if startGap <= rule.PointBlank + 2 then
+						aimedEarly = true
+					elseif early and startDot >= 0.0 then
 						aimedEarly = true
 					elseif not early then
 						handledTracks[track] = true
