@@ -25530,8 +25530,9 @@ function HV.buildSurvivor()
 		local ff = Vector3.new(fast.X, 0, fast.Z)
 		if ff.Magnitude < 3 or past.Magnitude < 3 then return 1 end
 		local dot = past.Unit:Dot(ff.Unit)
-		if dot < 0.15 then return 0.35 end -- balik arah / zigzag tajam
-		if dot < 0.55 then return 0.6 end -- belok sedang
+		-- Zigzag berat: lead tetap cukup, jangan dipotong sampai hampir nol
+		if dot < 0.15 then return 0.72 end -- balik arah / zigzag tajam
+		if dot < 0.55 then return 0.85 end -- belok sedang
 		return 1
 	end
 	HV.trackConn(RunService.Heartbeat:Connect(function()
@@ -25858,7 +25859,7 @@ function HV.buildSurvivor()
 		-- bukan rata-rata lama. Lead dikurangi saat arah killer berubah tajam.
 		local fast = getReactiveVel(kc)
 		if fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.5 then
-			leadScale = leadScale * 0.65
+			leadScale = leadScale * 0.88
 		end
 		leadScale = leadScale * jukeLeadMult(kc, fast)
 		-- [HANX FIX] ANTI MISS: saat arah killer sama dengan sebelumnya, campur sedikit
@@ -25869,15 +25870,14 @@ function HV.buildSurvivor()
 		else
 			vel = fast
 		end
-		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.85 end
+		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.92 end
 
-		-- [HANX] Jarak dekat & menengah: lead dikurangi supaya tidak meleset di 50 stud.
+		-- [HANX] Jarak dekat & menengah: lead dikurangi. Zigzag tetap pakai lead cukup.
 		local lockedPos
 		if dist and dist < 35 then
 			lockedPos = anchorPos
 		elseif dist and dist < 70 then
-			-- 35-70 stud (termasuk 50): lead kecil saja, jangan penuh
-			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.45)
+			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.55)
 		else
 			lockedPos = predictPoint(origin, anchorPos, vel, leadScale)
 		end
@@ -25894,12 +25894,7 @@ function HV.buildSurvivor()
 		local dropPct = HV.safeClamp(tonumber(HV.FeatureState.TofVipDropComp) or 100, 0, 200) / 100
 		if dropPct > 0 then
 			local travel = math.max(0, (lockedPos - origin).Magnitude / getBulletSpeed())
-			local drop = 0.5 * 196.2 * travel * travel * dropPct
-			-- Di 50 stud drop dikurangi sedikit biar tidak terlalu tinggi
-			if dist and dist < 70 then
-				drop = drop * 0.6
-			end
-			lockedPos = lockedPos + Vector3.new(0, drop, 0)
+			lockedPos = lockedPos + Vector3.new(0, 0.5 * 196.2 * travel * travel * dropPct, 0)
 		end
 
 		vipSmoothPos = lockedPos
