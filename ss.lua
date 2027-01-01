@@ -17961,7 +17961,7 @@ HanxAutoParry = (function()
 
 	-- Nilai tuning. Dioptimasi anti-fake-hit + support ping tinggi + prioritas VIP.
 	local TUNE = {
-		LeadMs = 70,            -- jeda parry sampai di server sebelum pukulan
+		LeadMs = 130,           -- dagger keluar lebih awal sebelum pukulan
 		RttScale = 1.0,         -- porsi ping (round trip) yang dikompensasi
 		ReachPad = 0.75,        -- stud tambahan di atas jangkauan hasil belajar
 		MinAimDot = 0.28,       -- killer harus mengarah ke badan kita (lebih ketat)
@@ -17969,7 +17969,7 @@ HanxAutoParry = (function()
 		SwingSec = 0.15,        -- prediksi gerak killer selain delay sinyal
 		MaxFireTp = 0.32,       -- lewat posisi anim ini parry dianggap telat
 		AimDecideSec = 0.12,    -- killer harus sudah mengarah ke kita dalam jeda ini
-		FakeConfirmSec = 0.03,  -- tunggu anim hidup sebentar (anti fake hit)
+		FakeConfirmSec = 0.01,  -- hampir tanpa tunggu
 		RelockSec = 0.18,       -- jarak minimum antar parry
 		LearnByPriority = false,
 		MaxSamples = 9,
@@ -17998,7 +17998,7 @@ HanxAutoParry = (function()
 	local VIP_MODES = {
 		Aman     = rules({ Learned = true, MinAimDot = 0.48, AimDecideSec = 0.12, PointBlank = 3.2, MaxFireTp = 0.34, FakeConfirmSec = 0.05 }),
 		Seimbang = rules({ Learned = true, MinAimDot = 0.38, AimDecideSec = 0.14, PointBlank = 4.0, MaxFireTp = 0.38, FakeConfirmSec = 0.04 }),
-		Agresif  = rules({ Learned = true, MinAimDot = 0.22, AimDecideSec = 0.18, PointBlank = 5.0, MaxFireTp = 0.50, FakeConfirmSec = 0.02 }),
+		Agresif  = rules({ Learned = true, MinAimDot = 0.15, AimDecideSec = 0.22, PointBlank = 6.0, MaxFireTp = 0.62, FakeConfirmSec = 0.005, LeadMs = 150 }),
 	}
 	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
 	local LEARN_MIN_SAMPLES = 3
@@ -19098,7 +19098,7 @@ HanxAutoParry = (function()
 					end
 					DBG.RangeBonus = pingAdd + rangeBonus(closing, horizon, rule.MaxRangeBonus or 8)
 					local vipStrict = (activeTier() == "vip")
-					local confirmWait = vipStrict and math.max(rule.FakeConfirmSec or 0, 0.04) or (rule.FakeConfirmSec or 0)
+					local confirmWait = rule.FakeConfirmSec or 0
 					-- anyDir = bebas hadap (termasuk saat killer ngejar dari belakang)
 					local connects = aimedEarly
 						and tp <= lastTp
@@ -19112,7 +19112,7 @@ HanxAutoParry = (function()
 					-- dulu cutoff di 92% dari data.tp doang -> nyisain ~0.02s window sementara
 					-- lastTp = data.tp+0.1 ngasih kesan boleh lebih lambat. Window nyata
 					-- sekarang di tengah antara data.tp dan lastTp (~0.05-0.08s, muat 3-5 frame).
-					if vipStrict and data and tp > (data.tp + lastTp) * 0.5 then
+					if vipStrict and data and tp > (data.tp + lastTp) * 0.75 then
 						connects = false
 					end
 					if connects then
