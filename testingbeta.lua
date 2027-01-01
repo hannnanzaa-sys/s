@@ -1372,7 +1372,7 @@ do
 			AutoParryVipEnable = HV.FeatureState.AutoParryVipEnable == true,
 			AutoParryVipRange = HV.safeClamp(tonumber(HV.FeatureState.AutoParryVipRange) or 9, 1, 30),
 			AutoParryVipRangeAuto = HV.FeatureState.AutoParryVipRangeAuto ~= false,
-			AutoParryVipTiming = HV.safeClamp(tonumber(HV.FeatureState.AutoParryVipTiming) or 0, 0, 400),
+			AutoParryVipTiming = HV.safeClamp(tonumber(HV.FeatureState.AutoParryVipTiming) or 180, 0, 400),
 			AutoParryVipTimingAuto = HV.FeatureState.AutoParryVipTimingAuto ~= false,
 			AutoParryVipHitbox = HV.FeatureState.AutoParryVipHitbox == true,
 			AutoParryVipMode = (HV.FeatureState.AutoParryVipMode == "Aman" or HV.FeatureState.AutoParryVipMode == "Agresif") and HV.FeatureState.AutoParryVipMode or "Seimbang",
@@ -1659,7 +1659,7 @@ do
 		if HV.FeatureState.AutoParryVipEnable then HV.FeatureState.AutoParryFreeEnable = false end
 		HV.FeatureState.AutoParryVipRange = HV.safeClamp(tonumber(data.AutoParryVipRange) or 9, 1, 30)
 		HV.FeatureState.AutoParryVipRangeAuto = (data.AutoParryVipRangeAuto ~= false)
-		HV.FeatureState.AutoParryVipTiming = HV.safeClamp(tonumber(data.AutoParryVipTiming) or 0, 0, 400)
+		HV.FeatureState.AutoParryVipTiming = HV.safeClamp(tonumber(data.AutoParryVipTiming) or 180, 0, 400)
 		HV.FeatureState.AutoParryVipTimingAuto = (data.AutoParryVipTimingAuto ~= false)
 		HV.FeatureState.AutoParryVipHitbox = (data.AutoParryVipHitbox == true)
 		HV.FeatureState.AutoParryVipMode = (data.AutoParryVipMode == "Aman" or data.AutoParryVipMode == "Agresif") and data.AutoParryVipMode or "Seimbang"
@@ -15312,8 +15312,8 @@ function HV.buildKiller()
 		SyncKey = "KillerAimM1",
 		GetState = function() return HV.FeatureState.KillerAimM1 == true end,
 		Controls = {
-			{ Type = "slider", Label = "Max Distance", Min = 20, Max = 700, Decimals = 0, Default = 120, Suffix = "m", Key = "Killer / AimM1Distance",
-			  GetState = function() return HV.FeatureState.KillerAimM1Distance or 120 end },
+			{ Type = "slider", Label = "Max Distance", Min = 20, Max = 700, Decimals = 0, Default = 180, Suffix = "m", Key = "Killer / AimM1Distance",
+			  GetState = function() return HV.FeatureState.KillerAimM1Distance or 180 end },
 			{ Type = "slider", Label = "Camera Smoothness", Min = 0.01, Max = 0.5, Decimals = 2, Default = 0.25, Suffix = "", Key = "Killer / AimM1Smooth",
 			  GetState = function() return HV.FeatureState.KillerAimM1Smooth or 0.25 end },
 			{ Type = "toggle", Label = "Aim Head", Default = false, Key = "Killer / AimM1Head",
@@ -17959,7 +17959,7 @@ HanxAutoParry = (function()
 	}
 	local T = {
 		free = { Range = 9, TimingMs = 0, Hitbox = false, RangeAuto = true, TimingAuto = true, Adapt = 0 },
-		vip  = { Range = 9, TimingMs = 0, Hitbox = false, PingExtraMs = 0, Mode = "Seimbang", RangeAuto = true, TimingAuto = true, Adapt = 0 },
+		vip  = { Range = 9, TimingMs = 180, Hitbox = false, PingExtraMs = 0, Mode = "Seimbang", RangeAuto = false, TimingAuto = false, Adapt = 0 },
 	}
 	local conns = {}
 	local function track(c) conns[#conns + 1] = c; return c end
@@ -17976,7 +17976,7 @@ HanxAutoParry = (function()
 		MaxFireTp = 0.32,       -- lewat posisi anim ini parry dianggap telat
 		AimDecideSec = 0.12,    -- killer harus sudah mengarah ke kita dalam jeda ini
 		FakeConfirmSec = 0.03,  -- tunggu anim hidup sebentar (anti fake hit)
-		RelockSec = 0.18,       -- jarak minimum antar parry
+		RelockSec = 0.05,       -- jarak minimum antar parry
 		LearnByPriority = false,
 		MaxSamples = 9,
 		StrictAttackIds = true,
@@ -18002,9 +18002,9 @@ HanxAutoParry = (function()
 	-- real attack kereject sbg "fake: tidak mengarah saat mulai" padahal bukan fake.
 	-- FakeConfirmSec & PointBlank(MinDot) dibiarin - itu yang beneran nahan fake hit.
 	local VIP_MODES = {
-		Aman     = rules({ Learned = true, MinAimDot = 0.48, AimDecideSec = 0.12, PointBlank = 3.2, MaxFireTp = 0.34, FakeConfirmSec = 0.05 }),
-		Seimbang = rules({ Learned = true, MinAimDot = 0.38, AimDecideSec = 0.14, PointBlank = 4.0, MaxFireTp = 0.38, FakeConfirmSec = 0.04 }),
-		Agresif  = rules({ Learned = true, MinAimDot = 0.22, AimDecideSec = 0.18, PointBlank = 5.0, MaxFireTp = 0.50, FakeConfirmSec = 0.02 }),
+		Aman     = rules({ Learned = true, MinAimDot = 0.42, AimDecideSec = 0.06, PointBlank = 3.5, MaxFireTp = 0.38, FakeConfirmSec = 0, LeadMs = 200, AutoRangeSpeed = 16, AutoRangeMax = 5.5 }),
+		Seimbang = rules({ Learned = true, MinAimDot = 0.32, AimDecideSec = 0.08, PointBlank = 4.5, MaxFireTp = 0.44, FakeConfirmSec = 0, LeadMs = 220, AutoRangeSpeed = 18, AutoRangeMax = 6.5 }),
+		Agresif  = rules({ Learned = true, MinAimDot = 0.18, AimDecideSec = 0.10, PointBlank = 5.8, MaxFireTp = 0.56, FakeConfirmSec = 0, LeadMs = 250, AutoRangeSpeed = 20, AutoRangeMax = 8 }),
 	}
 	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
 	-- FREE: aturan biasa. tanpa mode agresif, tanpa cek fake hit (aimed-early & confirm)
@@ -18440,17 +18440,17 @@ HanxAutoParry = (function()
 
 	local function sweptHitboxHit(myChar, myRoot, killerRoot, kVel)
 		local bMin, bMax = getBodyBounds(myChar, myRoot)
-		local horizon = math.clamp(pingEff() * 0.85 + 0.03, 0.03, 0.14)
+		local horizon = math.clamp(pingEff() * 0.9 + 0.04, 0.04, 0.16)
 		local posRaw = killerRoot.Position
 		local posPred = posRaw + (kVel * horizon)
 		local look = killerRoot.CFrame.LookVector
 		local lookFlat = Vector3.new(look.X, 0, look.Z)
 		if lookFlat.Magnitude > 0.05 then
-			posPred = posPred + (lookFlat.Unit * math.clamp(kVel.Magnitude * 0.03, 0.15, 1.2))
+			posPred = posPred + (lookFlat.Unit * math.clamp(kVel.Magnitude * 0.04, 0.2, 1.5))
 		end
-		local maxBoxDist = math.clamp(3.6 + pingEff() * 2.0, 3.6, 4.8)
-		for si = 0, 8 do
-			local pt = posRaw:Lerp(posPred, si / 8)
+		local maxBoxDist = math.clamp(3.2 + pingEff() * 1.6, 3.2, 4.2)
+		for si = 0, 10 do
+			local pt = posRaw:Lerp(posPred, si / 10)
 			local clamped = Vector3.new(
 				math.clamp(pt.X, bMin.X, bMax.X),
 				math.clamp(pt.Y, bMin.Y, bMax.Y),
@@ -18820,10 +18820,10 @@ HanxAutoParry = (function()
 			return false
 		end
 
-		-- Point blank: hampir selalu valid (kecuali benar-benar membelakangi ekstrem)
+		-- Point blank: dekat + mengarah ke badan (seluruh tubuh)
 		if gap <= (tune.PointBlank or 4) then
-			if anyDir then return true end
-			return aimDot >= (tune.PointBlankMinDot or -0.45)
+			if aimDot >= -0.2 then return true end
+			return false
 		end
 
 		-- AnyDir aktif (bebas hadap): cukup jarak masuk + tidak fake swing
@@ -18958,7 +18958,7 @@ HanxAutoParry = (function()
 		local old = math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400)
 		local new = math.clamp(old + step, 0, 400)
 		setTimingUi(tierName, new, "+" .. step)
-		adaptNotify("+" .. step .. " ms (ping " .. math.floor(pingMs) .. ") | Timing " .. old .. " -> " .. new)
+		-- notif dihapus
 	end
 
 	local healthConn = nil
@@ -19047,15 +19047,16 @@ HanxAutoParry = (function()
 				end
 				lastPos, lastT = pos, now
 
-				-- diputuskan di awal ayunan: menoleh belakangan = fake hit
-				if anyDir or not isVipTier then aimedEarly = true end
+				-- dekat = langsung lolos
+				local startGap = (myHRP.Position - kHRP.Position).Magnitude
+				if anyDir or not isVipTier or startGap <= 6 then aimedEarly = true end
 				if not aimedEarly then
-					local startGap, startDot = bodyThreat(myChar, myHRP, kHRP)
-					local early = (now - startT) <= rule.AimDecideSec + math.min(net.jitter, 0.1)
-					if early and (startDot >= rule.MinAimDot or (startGap <= rule.PointBlank and startDot >= rule.PointBlankMinDot)) then
+					local _, startDot = bodyThreat(myChar, myHRP, kHRP)
+					local early = (now - startT) <= rule.AimDecideSec + 0.15
+					if early and startDot >= 0.0 then
 						aimedEarly = true
 					elseif not early then
-						handledTracks[track] = true -- dibuka lagi saat anim diputar ulang
+						handledTracks[track] = true
 						DBG.LastErr = "fake: tidak mengarah saat mulai"
 						break
 					end
@@ -19067,9 +19068,10 @@ HanxAutoParry = (function()
 				if data then
 					targetTp = computeFireTp(data.tp, ping * rule.RttScale, rule.LeadMs / 1000, speed)
 				else
-					-- anim belum dipelajari: pakai slider Timing
-					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000) - (cfg.TimingAuto and ping or 0))
+					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000))
 				end
+				-- VIP: fire lebih awal
+				if isVipTier then targetTp = math.max(0.02, targetTp - 0.05) end
 				targetTp = math.max(0, targetTp + (cfg.Adapt or 0))
 				-- CHASE KILLER (opsional, default off): char tetap gerak, ga diem di tempat
 				-- - jauh (> jangkauan, <= 20 stud): kejar bertahap
@@ -19110,7 +19112,7 @@ HanxAutoParry = (function()
 					if toFlat.Magnitude > 0.1 and velEst then
 						closing = (velEst - myHRP.AssemblyLinearVelocity):Dot(toFlat.Unit)
 					end
-					local pingAdd = cfg.RangeAuto and autoRange(ping, rule.AutoRangeSpeed, rule.AutoRangeMax) or 0
+					local pingAdd = 0
 					local horizon, reach = ping + rule.SwingSec, cfg.Range + pingAdd
 					local lastTp = rule.MaxFireTp
 					if data then
@@ -19120,7 +19122,7 @@ HanxAutoParry = (function()
 					end
 					DBG.RangeBonus = pingAdd + rangeBonus(closing, horizon, rule.MaxRangeBonus or 8)
 					local vipStrict = (activeTier() == "vip")
-					local confirmWait = vipStrict and math.max(rule.FakeConfirmSec or 0, 0.04) or (rule.FakeConfirmSec or 0)
+					local confirmWait = rule.FakeConfirmSec or 0
 					-- anyDir = bebas hadap (termasuk saat killer ngejar dari belakang)
 					local connects = aimedEarly
 						and tp <= lastTp
@@ -19130,13 +19132,7 @@ HanxAutoParry = (function()
 							attackReachesMe(gap, aimDot, closing, horizon, reach, rule, vipStrict, anyDir)
 							or (cfg.Hitbox and threatInRange(myHRP, kHRP, char) and gap <= reach * 1.1)
 						)
-					-- VIP: jangan fire terlalu dekat ke akhir anim (cegah miss karena telat)
-					-- dulu cutoff di 92% dari data.tp doang -> nyisain ~0.02s window sementara
-					-- lastTp = data.tp+0.1 ngasih kesan boleh lebih lambat. Window nyata
-					-- sekarang di tengah antara data.tp dan lastTp (~0.05-0.08s, muat 3-5 frame).
-					if vipStrict and data and tp > (data.tp + lastTp) * 0.5 then
-						connects = false
-					end
+					-- VIP: fire segera, jangan blokir
 					if connects and activeTier() ~= "vip" and math.random() < 0.08 then
 						connects = false
 					end
@@ -19901,7 +19897,7 @@ HanxAutoParry = (function()
 		API.Refresh()
 	end
 	function API.SetFreeRange(v) T.free.Range = math.clamp(tonumber(v) or 9, 1, 30) end
-	function API.SetFreeTiming(ms) T.free.TimingMs = math.clamp(tonumber(ms) or 150, 0, 400) end
+	function API.SetFreeTiming(ms) T.free.TimingMs = math.clamp(tonumber(ms) or 180, 0, 400) end
 	function API.SetRing(v) API.RingOn = (v == true) end
 	function API.SetFreeRangeAuto(v) T.free.RangeAuto = (v == true) end
 	function API.SetFreeTimingAuto(v) T.free.TimingAuto = (v == true) end
@@ -19909,7 +19905,7 @@ HanxAutoParry = (function()
 	function API.SetVipTimingAuto(v) T.vip.TimingAuto = (v == true) end
 	function API.SetVipMode(m) if VIP_MODES[m] then T.vip.Mode = m end end
 	function API.SetVipRange(v) T.vip.Range = math.clamp(tonumber(v) or 5, 1, 30) end
-	function API.SetVipTiming(ms) T.vip.TimingMs = math.clamp(tonumber(ms) or 150, 0, 400) end
+	function API.SetVipTiming(ms) T.vip.TimingMs = math.clamp(tonumber(ms) or 180, 0, 400) end
 	function API.SetVipHitbox(v) T.vip.Hitbox = (v == true); T.free.Hitbox = T.vip.Hitbox end
 	function API.SetVipPing(ms) T.vip.PingExtraMs = math.clamp(tonumber(ms) or 0, 0, 150) end
 	function API.GetClientCount()
@@ -26850,13 +26846,25 @@ function HV.buildSurvivor()
 			  GetState = function() return HV.FeatureState.AutoParryRingWings == true end },
 			{ Type = "slider", Label = "Parry Range", Min = 1, Max = 30, Default = 9, Suffix = " studs",
 			  Key = "Survivor / AutoParryVipRange", GetState = function() return HV.FeatureState.AutoParryVipRange or 9 end },
-			{ Type = "toggle", Label = "Auto Range (Ping)", Default = true, Key = "Survivor / AutoParryVipRangeAuto",
+			{ Type = "toggle", Label = "Range Boost", Default = true, Key = "Survivor / AutoParryVipRangeAuto",
 			  GetState = function() return HV.FeatureState.AutoParryVipRangeAuto ~= false end },
-			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 0, Suffix = " ms",
-			  Key = "Survivor / AutoParryVipTiming", GetState = function() return HV.FeatureState.AutoParryVipTiming or 0 end },
-			{ Type = "toggle", Label = "Auto Timing (Ping)", Default = true, Key = "Survivor / AutoParryVipTimingAuto",
+			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 180, Suffix = " ms",
+			  Key = "Survivor / AutoParryVipTiming", GetState = function() return HV.FeatureState.AutoParryVipTiming or 180 end },
+			{ Type = "toggle", Label = "Timing Boost", Default = true, Key = "Survivor / AutoParryVipTimingAuto",
 			  GetState = function() return HV.FeatureState.AutoParryVipTimingAuto ~= false end },
-
+			{ Type = "toggle", Label = "Hitbox Detect", Default = false, Key = "Survivor / AutoParryVipHitbox",
+			  GetState = function() return HV.FeatureState.AutoParryVipHitbox == true end },
+			{ Type = "toggle", Label = "Chase Killer", Default = false, Key = "Survivor / AutoParryChase",
+			  GetState = function() return HV.FeatureState.AutoParryChase == true end },
+			{ Type = "toggle", Label = "Any Direction", Default = false, Key = "Survivor / AutoParryAnyDir",
+			  GetState = function() return HV.FeatureState.AutoParryAnyDir == true end },
+			{ Type = "choice", Label = "Mode", Default = "Seimbang", Key = "Survivor / AutoParryVipMode",
+			  Options = {
+				{ Label = "Safe", Value = "Aman" },
+				{ Label = "Balanced", Value = "Seimbang" },
+				{ Label = "Aggressive", Value = "Agresif" },
+			  },
+			  GetState = function() return HV.FeatureState.AutoParryVipMode or "Seimbang" end },
 		},
 	})
 
@@ -27048,7 +27056,7 @@ function HV.buildSurvivor()
 			{ Type = "toggle", Label = "Perfect Landing", Default = false, Key = "Survivor / FP_PerfectLanding", GetState = function() return HV.FeatureState.FakePerkPerfectLanding == true end },
 			{ Type = "toggle", Label = "Adrenaline Rush", Default = false, Key = "Survivor / FP_AdrenalineRush", GetState = function() return HV.FeatureState.FakePerkAdrenalineRush == true end },
 			{ Type = "toggle", Label = "Eyes of Heaven", Default = false, Key = "Survivor / FP_EyesOfHeaven", GetState = function() return HV.FeatureState.FakePerkEyesOfHeaven == true end },
-			{ Type = "slider", Label = "Eyes of Heaven Range", Min = 20, Max = 250, Default = 120, Suffix = " studs", Key = "Survivor / FP_EyesRange", GetState = function() return HV.FeatureState.FakePerkEyesRange or 120 end },
+			{ Type = "slider", Label = "Eyes of Heaven Range", Min = 20, Max = 250, Default = 180, Suffix = " studs", Key = "Survivor / FP_EyesRange", GetState = function() return HV.FeatureState.FakePerkEyesRange or 180 end },
 		},
 	})
 
