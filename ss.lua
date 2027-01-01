@@ -25450,7 +25450,6 @@ function HV.buildSurvivor()
 			toPos = fromPos + (delta.Unit * safeMax)
 			dist = safeMax
 		end
-		-- Berhenti di objek yang menghalangi (tidak tembus)
 		pcall(function()
 			local params = RaycastParams.new()
 			params.FilterType = Enum.RaycastFilterType.Exclude
@@ -25574,9 +25573,35 @@ function HV.buildSurvivor()
 		local ff = Vector3.new(fast.X, 0, fast.Z)
 		if ff.Magnitude < 3 or past.Magnitude < 3 then return 1 end
 		local dot = past.Unit:Dot(ff.Unit)
-		if dot < 0.15 then return 0.72 end -- balik arah / zigzag tajam
-		if dot < 0.55 then return 0.85 end -- belok sedang
+		if dot < 0.15 then return 0.25 end -- balik arah / zigzag tajam
+		if dot < 0.55 then return 0.5 end -- belok sedang
 		return 1
+	end
+
+	-- Deteksi zigzag cepat kiri-kanan: arah berubah bolak-balik dalam waktu singkat.
+	local function isRapidZigzag(kc)
+		local list = velHist[kc]
+		if not list or #list < 4 then return false end
+		local flips = 0
+		local lastDir = nil
+		for i = math.max(1, #list - 6), #list do
+			local s = list[i]
+			if s and s.p then
+				local prev = list[i - 1]
+				if prev and prev.p then
+					local d = s.p - prev.p
+					local flat = Vector3.new(d.X, 0, d.Z)
+					if flat.Magnitude > 0.3 then
+						local dir = flat.Unit
+						if lastDir and lastDir:Dot(dir) < 0.2 then
+							flips = flips + 1
+						end
+						lastDir = dir
+					end
+				end
+			end
+		end
+		return flips >= 2
 	end
 	HV.trackConn(RunService.Heartbeat:Connect(function()
 		if HV.unloaded then return end
@@ -25902,9 +25927,13 @@ function HV.buildSurvivor()
 		-- bukan rata-rata lama. Lead dikurangi saat arah killer berubah tajam.
 		local fast = getReactiveVel(kc)
 		if fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.5 then
-			leadScale = leadScale * 0.88
+			leadScale = leadScale * 0.55
 		end
 		leadScale = leadScale * jukeLeadMult(kc, fast)
+		-- Zigzag cepat kiri-kanan: lead dipotong lebih kuat supaya peluru kena badan, bukan ke depan
+		if isRapidZigzag(kc) then
+			leadScale = leadScale * 0.4
+		end
 		-- [HANX FIX] ANTI MISS: saat arah killer sama dengan sebelumnya, campur sedikit
 		-- kecepatan halus (25%) supaya lead tidak goyang karena noise kecepatan sesaat.
 		-- Saat killer belok, tetap pakai kecepatan reaktif penuh.
@@ -25915,12 +25944,14 @@ function HV.buildSurvivor()
 		end
 		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.85 end
 
-		-- [HANX] Jarak dekat & menengah: lead dikurangi. Zigzag tetap pakai lead cukup.
+		-- [HANX] Jarak dekat & menengah: lead dikurangi. Zigzag cepat pakai lead lebih kecil.
 		local lockedPos
 		if dist and dist < 35 then
 			lockedPos = anchorPos
 		elseif dist and dist < 70 then
-			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.55)
+			local midScale = leadScale * 0.5
+			if isRapidZigzag(kc) then midScale = midScale * 0.5 end
+			lockedPos = predictPoint(origin, anchorPos, vel, midScale)
 		else
 			lockedPos = predictPoint(origin, anchorPos, vel, leadScale)
 		end
@@ -26466,7 +26497,6 @@ function HV.buildSurvivor()
 					end)
 				end
 				renderTargetBox(kc)
-				-- Laser hanya saat hold scope (klik kanan / Aiming / F). Sentuhan biasa tidak menampilkan.
 				local holdingScope = false
 				pcall(function()
 					holdingScope = HV.UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
