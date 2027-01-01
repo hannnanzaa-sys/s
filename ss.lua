@@ -19128,7 +19128,7 @@ HanxAutoParry = (function()
 					end
 					DBG.RangeBonus = pingAdd + rangeBonus(closing, horizon, rule.MaxRangeBonus or 8)
 					local vipStrict = (activeTier() == "vip")
-					local confirmWait = vipStrict and math.max(rule.FakeConfirmSec or 0, 0.04) or (rule.FakeConfirmSec or 0)
+					local confirmWait = rule.FakeConfirmSec or 0
 					-- anyDir = bebas hadap (termasuk saat killer ngejar dari belakang)
 					local connects = aimedEarly
 						and tp <= lastTp
