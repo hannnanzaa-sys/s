@@ -25573,9 +25573,22 @@ function HV.buildSurvivor()
 		local ff = Vector3.new(fast.X, 0, fast.Z)
 		if ff.Magnitude < 3 or past.Magnitude < 3 then return 1 end
 		local dot = past.Unit:Dot(ff.Unit)
-		if dot < 0.15 then return 0.2 end -- balik arah / zigzag tajam
-		if dot < 0.55 then return 0.45 end -- belok sedang
+		if dot < 0.15 then return 0.3 end -- balik arah / zigzag tajam
+		if dot < 0.55 then return 0.55 end -- belok sedang
 		return 1
+	end
+
+	-- Kecepatan maju (rata-rata lebih panjang) untuk zigzag kiri-kanan sambil maju.
+	local function getForwardTrend(kc)
+		local list = velHist[kc]
+		if not list or #list < 3 then return Vector3.zero end
+		local last = list[#list]
+		local old = list[1]
+		local dt = last.t - old.t
+		if dt < 0.1 then return Vector3.zero end
+		local v = (last.p - old.p) / dt
+		if v.Magnitude > 150 then return Vector3.zero end
+		return Vector3.new(v.X, 0, v.Z)
 	end
 	HV.trackConn(RunService.Heartbeat:Connect(function()
 		if HV.unloaded then return end
@@ -25900,29 +25913,29 @@ function HV.buildSurvivor()
 		-- [HANX FIX] Selalu pakai kecepatan terbaru (live engine / jendela 0.07 s),
 		-- bukan rata-rata lama. Lead dikurangi saat arah killer berubah tajam.
 		local fast = getReactiveVel(kc)
-		local zigzagHard = false
-		if fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.3 then
-			zigzagHard = true
-			leadScale = leadScale * 0.15
-		elseif fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.5 then
-			leadScale = leadScale * 0.4
+		local zigzagSide = false
+		if fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.4 then
+			zigzagSide = true
 		end
 		leadScale = leadScale * jukeLeadMult(kc, fast)
-		if fast.Magnitude >= 1.5 and vel.Magnitude >= 1.5 and vel.Unit:Dot(fast.Unit) >= 0.5 then
+
+		-- Zigzag kiri-kanan sambil maju: pakai arah maju (rata-rata), bukan arah sesaat.
+		local forward = getForwardTrend(kc)
+		if zigzagSide and forward.Magnitude >= 1 then
+			vel = forward
+			leadScale = leadScale * 0.7
+		elseif fast.Magnitude >= 1.5 and vel.Magnitude >= 1.5 and vel.Unit:Dot(fast.Unit) >= 0.5 then
 			vel = fast:Lerp(vel, 0.25)
 		else
 			vel = fast
 		end
-		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.7 end
+		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.8 end
 
-		-- Zigzag keras: bidik hampir ke badan biar langsung kena stun
 		local lockedPos
-		if zigzagHard then
-			lockedPos = anchorPos
-		elseif dist and dist < 35 then
+		if dist and dist < 35 then
 			lockedPos = anchorPos
 		elseif dist and dist < 70 then
-			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.4)
+			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.5)
 		else
 			lockedPos = predictPoint(origin, anchorPos, vel, leadScale)
 		end
