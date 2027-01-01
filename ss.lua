@@ -28762,6 +28762,22 @@ function HV.announcementShow(data)
 		local vec = GuiService:GetGuiInset()
 		if typeof(vec) == "Vector2" then topInset = vec.Y end
 	end)
+	-- Di HP ukuran kartu dan huruf dibuat sedikit lebih besar supaya jelas.
+	local isMobile = false
+	pcall(function()
+		local vx = 900
+		if workspace and workspace.CurrentCamera then
+			local vs = workspace.CurrentCamera.ViewportSize
+			if vs and vs.X and vs.X > 0 then vx = vs.X end
+		end
+		local touch = HV.UserInputService and HV.UserInputService.TouchEnabled == true
+		isMobile = touch or vx < 760
+	end)
+	local sc = isMobile and 1.22 or 1
+	local function sz(n)
+		if sc == 1 then return n end
+		return math.floor(n * sc + 0.5)
+	end
 
 	local gui = HV.make("ScreenGui", {
 		Name = "HanxAnnouncementGui",
@@ -28772,27 +28788,27 @@ function HV.announcementShow(data)
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
 	}, parent)
 
-	local hiddenPos = UDim2.new(0.5, 0, 0, topInset - 100)
-	local targetPos = UDim2.new(0.5, 0, 0, topInset + 10)
+	local hiddenPos = UDim2.new(0.5, 0, 0, topInset - 140)
+	local targetPos = UDim2.new(0.5, 0, 0, topInset + (isMobile and 14 or 10))
 	local border = HV.make("Frame", {
 		Name = "Border",
 		AnchorPoint = Vector2.new(0.5, 0),
 		Position = hiddenPos,
-		Size = UDim2.new(0.72, 0, 0, 0),
+		Size = UDim2.new(isMobile and 0.88 or 0.72, 0, 0, 0),
 		AutomaticSize = Enum.AutomaticSize.Y,
 		BackgroundColor3 = Color3.fromRGB(150, 130, 245),
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		ZIndex = 1,
 	}, gui)
-	HV.make("UISizeConstraint", { MaxSize = Vector2.new(300, 100000), MinSize = Vector2.new(200, 0) }, border)
-	corner(border, 16)
+	HV.make("UISizeConstraint", { MaxSize = Vector2.new(isMobile and 370 or 300, 100000), MinSize = Vector2.new(200, 0) }, border)
+	corner(border, sz(16))
 	HV.luxFill(border, Color3.fromRGB(170, 148, 255), Color3.fromRGB(96, 186, 240), 120)
 	HV.make("UIPadding", {
-		PaddingTop = UDim.new(0, 1.2),
-		PaddingBottom = UDim.new(0, 1.2),
-		PaddingLeft = UDim.new(0, 1.2),
-		PaddingRight = UDim.new(0, 1.2),
+		PaddingTop = UDim.new(0, 1.4),
+		PaddingBottom = UDim.new(0, 1.4),
+		PaddingLeft = UDim.new(0, 1.4),
+		PaddingRight = UDim.new(0, 1.4),
 	}, border)
 
 	local card = HV.make("Frame", {
@@ -28804,33 +28820,33 @@ function HV.announcementShow(data)
 		BorderSizePixel = 0,
 		ZIndex = 2,
 	}, border)
-	corner(card, 15)
+	corner(card, sz(15))
 	HV.luxFill(card, Color3.fromRGB(28, 25, 48), Color3.fromRGB(11, 10, 18), 90)
-	HV.pad(card, 12, 12, 10, 10)
-	listLayout(card, Enum.FillDirection.Vertical, 6)
+	HV.pad(card, sz(12), sz(12), sz(10), sz(10))
+	listLayout(card, Enum.FillDirection.Vertical, sz(6))
 
 	local topRow = HV.make("Frame", {
-		Size = UDim2.new(1, 0, 0, 22),
+		Size = UDim2.new(1, 0, 0, sz(22)),
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
 		ZIndex = 3,
 	}, card)
 	-- Ikon info digambar sendiri (lingkaran gradasi + huruf i), tanpa emoji.
 	local icon = HV.make("Frame", {
-		Size = UDim2.fromOffset(22, 22),
+		Size = UDim2.fromOffset(sz(22), sz(22)),
 		Position = UDim2.fromOffset(0, 0),
 		BackgroundColor3 = Color3.fromRGB(150, 132, 250),
 		BorderSizePixel = 0,
 		ZIndex = 4,
 	}, topRow)
-	corner(icon, 11)
+	corner(icon, sz(11))
 	HV.luxFill(icon, Color3.fromRGB(150, 128, 250), Color3.fromRGB(70, 165, 240), 135)
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
 		Text = "i",
 		TextColor3 = Color3.fromRGB(255, 255, 255),
-		TextSize = HV.fsz(11),
+		TextSize = HV.fsz(sz(11)),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Center,
 		TextYAlignment = Enum.TextYAlignment.Center,
@@ -28838,11 +28854,11 @@ function HV.announcementShow(data)
 	}, icon)
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
-		Position = UDim2.fromOffset(29, 0),
-		Size = UDim2.new(1, -29, 1, 0),
+		Position = UDim2.fromOffset(sz(29), 0),
+		Size = UDim2.new(1, -sz(29), 1, 0),
 		Text = "ANNOUNCEMENT",
 		TextColor3 = Color3.fromRGB(172, 156, 255),
-		TextSize = HV.fsz(8.5),
+		TextSize = HV.fsz(sz(8.5)),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextYAlignment = Enum.TextYAlignment.Center,
@@ -28854,11 +28870,11 @@ function HV.announcementShow(data)
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = title,
 		TextColor3 = Color3.fromRGB(255, 255, 255),
-		TextSize = HV.fsz(12.5),
+		TextSize = HV.fsz(sz(12.5)),
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
-		LineHeight = 1.05,
+		LineHeight = 1.08,
 		ZIndex = 3,
 	}, card)
 	HV.make("TextLabel", {
@@ -28867,7 +28883,7 @@ function HV.announcementShow(data)
 		AutomaticSize = Enum.AutomaticSize.Y,
 		Text = message,
 		TextColor3 = Color3.fromRGB(224, 226, 240),
-		TextSize = HV.fsz(11),
+		TextSize = HV.fsz(sz(11)),
 		Font = Enum.Font.GothamMedium,
 		TextXAlignment = Enum.TextXAlignment.Left,
 		TextWrapped = true,
@@ -28877,18 +28893,18 @@ function HV.announcementShow(data)
 
 	-- Tombol tutup saja, tanpa hitung mundur. Menutup = lapor ke admin.
 	local closeBtn = HV.make("TextButton", {
-		Size = UDim2.new(1, 0, 0, 29),
+		Size = UDim2.new(1, 0, 0, sz(29)),
 		BackgroundColor3 = Color3.fromRGB(110, 90, 240),
 		BackgroundTransparency = 0,
 		BorderSizePixel = 0,
 		Text = "CLOSE",
 		TextColor3 = Color3.fromRGB(255, 255, 255),
-		TextSize = HV.fsz(10.5),
+		TextSize = HV.fsz(sz(10.5)),
 		Font = Enum.Font.GothamBold,
 		AutoButtonColor = false,
 		ZIndex = 4,
 	}, card)
-	corner(closeBtn, 9)
+	corner(closeBtn, sz(9))
 	HV.luxFill(closeBtn, Color3.fromRGB(138, 108, 255), Color3.fromRGB(62, 152, 250), 110)
 	HV.stroke(closeBtn, Color3.fromRGB(255, 255, 255), 1, 0.7)
 
