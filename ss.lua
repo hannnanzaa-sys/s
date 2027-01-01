@@ -19068,9 +19068,10 @@ HanxAutoParry = (function()
 				if data then
 					targetTp = computeFireTp(data.tp, ping * rule.RttScale, rule.LeadMs / 1000, speed)
 				else
-					-- anim belum dipelajari: pakai slider Timing
 					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000))
 				end
+				-- VIP: fire lebih awal
+				if isVipTier then targetTp = math.max(0.02, targetTp - 0.05) end
 				targetTp = math.max(0, targetTp + (cfg.Adapt or 0))
 				-- CHASE KILLER (opsional, default off): char tetap gerak, ga diem di tempat
 				-- - jauh (> jangkauan, <= 20 stud): kejar bertahap
@@ -19131,13 +19132,7 @@ HanxAutoParry = (function()
 							attackReachesMe(gap, aimDot, closing, horizon, reach, rule, vipStrict, anyDir)
 							or (cfg.Hitbox and threatInRange(myHRP, kHRP, char) and gap <= reach * 1.1)
 						)
-					-- VIP: jangan fire terlalu dekat ke akhir anim (cegah miss karena telat)
-					-- dulu cutoff di 92% dari data.tp doang -> nyisain ~0.02s window sementara
-					-- lastTp = data.tp+0.1 ngasih kesan boleh lebih lambat. Window nyata
-					-- sekarang di tengah antara data.tp dan lastTp (~0.05-0.08s, muat 3-5 frame).
-					if vipStrict and data and tp > (data.tp + lastTp) * 0.5 then
-						connects = false
-					end
+					-- VIP: fire segera, jangan blokir
 					if connects and activeTier() ~= "vip" and math.random() < 0.08 then
 						connects = false
 					end
