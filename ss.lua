@@ -18440,17 +18440,17 @@ HanxAutoParry = (function()
 
 	local function sweptHitboxHit(myChar, myRoot, killerRoot, kVel)
 		local bMin, bMax = getBodyBounds(myChar, myRoot)
-		local horizon = math.clamp(pingEff() * 0.85 + 0.03, 0.03, 0.14)
+		local horizon = math.clamp(pingEff() * 0.9 + 0.04, 0.04, 0.16)
 		local posRaw = killerRoot.Position
 		local posPred = posRaw + (kVel * horizon)
 		local look = killerRoot.CFrame.LookVector
 		local lookFlat = Vector3.new(look.X, 0, look.Z)
 		if lookFlat.Magnitude > 0.05 then
-			posPred = posPred + (lookFlat.Unit * math.clamp(kVel.Magnitude * 0.03, 0.15, 1.2))
+			posPred = posPred + (lookFlat.Unit * math.clamp(kVel.Magnitude * 0.04, 0.2, 1.5))
 		end
-		local maxBoxDist = math.clamp(3.6 + pingEff() * 2.0, 3.6, 4.8)
-		for si = 0, 8 do
-			local pt = posRaw:Lerp(posPred, si / 8)
+		local maxBoxDist = math.clamp(3.2 + pingEff() * 1.6, 3.2, 4.2)
+		for si = 0, 10 do
+			local pt = posRaw:Lerp(posPred, si / 10)
 			local clamped = Vector3.new(
 				math.clamp(pt.X, bMin.X, bMax.X),
 				math.clamp(pt.Y, bMin.Y, bMax.Y),
@@ -18820,13 +18820,16 @@ HanxAutoParry = (function()
 			return false
 		end
 
-		-- Point blank: VIP cek arah + serangan harus mendekat (anti fake saat dikejar)
+		-- Point blank: VIP cek arah + serangan harus mengenai (anti fake hit dekat)
 		if gap <= (tune.PointBlank or 4) then
 			if anyDir and not vipStrict then return true end
-			local minDot = vipStrict and 0.25 or (tune.PointBlankMinDot or -0.45)
+			local minDot = vipStrict and 0.3 or (tune.PointBlankMinDot or -0.45)
 			if aimDot < minDot then return false end
-			-- VIP: killer harus mendekat, bukan sekadar di belakang
-			if vipStrict and closing < 0.5 then return false end
+			-- VIP: killer harus mendekat DAN serangan mengarah ke badan
+			if vipStrict then
+				if closing < 0.3 then return false end
+				if aimDot < 0.4 then return false end
+			end
 			return true
 		end
 
