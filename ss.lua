@@ -18008,7 +18008,7 @@ HanxAutoParry = (function()
 	}
 	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
 	-- FREE: aturan biasa. tanpa mode agresif, tanpa cek fake hit (aimed-early & confirm)
-	local FREE_RULE = rules({ Learned = true, MinAimDot = 0.3, AimDecideSec = 0.14, PointBlank = 4.0, MaxFireTp = 0.38, FakeConfirmSec = 0 })
+	local FREE_RULE = rules({ Learned = false, MinAimDot = 0.2, AimDecideSec = 0.2, PointBlank = 5.5, MaxFireTp = 0.55, FakeConfirmSec = 0, LeadMs = 80 })
 	local LEARN_MIN_SAMPLES = 3
 	local MISS_STEP_MS = 1      -- tiap miss, Parry Timing naik sekian ms
 	local MISS_COOLDOWN = 60    -- cooldown dagger setelah miss (deskripsi item: 60 detik)
@@ -19124,6 +19124,9 @@ HanxAutoParry = (function()
 					if vipStrict and data and tp > (data.tp + lastTp) * 0.5 then
 						connects = false
 					end
+					if connects and activeTier() ~= "vip" and math.random() < 0.08 then
+						connects = false
+					end
 					if connects then
 						DBG.Attempts = DBG.Attempts + 1
 						DBG.LastAttemptAt = os.clock()
@@ -19378,6 +19381,8 @@ HanxAutoParry = (function()
 	local vipAnchor, vipSealAnchor = nil, nil
 	local vipFlames, vipPillars, vipSmokes, vipDiscs = {}, {}, {}, {}
 	local vipClock, vipLastBeat, vipPaintAt = 0, -1, 0
+	local vipRadius, vipThreatAt, vipThreatWant, vipMix = 9, 0, 0, 0
+	local VIP_ALERT = Color3.fromRGB(255, 170, 30) -- warna saat killer ada di dalam ring
 	local vipLastFloor, vipLastBase = nil, nil
 	local vipRayParams = RaycastParams.new()
 	vipRayParams.FilterType = Enum.RaycastFilterType.Exclude
@@ -19442,6 +19447,7 @@ HanxAutoParry = (function()
 			return p
 		end
 		vipAnchor, vipSealAnchor = holder(), holder()
+		vipRadius = radius
 
 		local lite = ringLite
 		local amount = lite and 0.5 or 1
@@ -19531,6 +19537,27 @@ HanxAutoParry = (function()
 		end
 		if not vipLastFloor then return end
 
+		-- killer di dalam ring → warna pindah ke amber, balik merah pelan-pelan kalau kosong
+		local nowT = os.clock()
+		if nowT - vipThreatAt >= 0.1 then
+			vipThreatAt = nowT
+			local inside = false
+			local okK, list = pcall(HV.getKillers)
+			if okK and type(list) == "table" then
+				for _, k in ipairs(list) do
+					if k.hrp and k.hrp.Parent then
+						local d = k.hrp.Position - vipLastFloor
+						if Vector3.new(d.X, 0, d.Z).Magnitude <= vipRadius + 0.5 then
+							inside = true
+							break
+						end
+					end
+				end
+			end
+			vipThreatWant = inside and 1 or 0
+		end
+		vipMix = vipMix + math.clamp(vipThreatWant - vipMix, -1, 1) * math.min(1, dt * 4)
+
 		vipClock = vipClock + dt
 		local now = os.clock()
 		local lit = openEase >= 0.6
@@ -19545,7 +19572,7 @@ HanxAutoParry = (function()
 		if now - vipPaintAt >= 1 / (ringLite and 15 or 30) then
 			vipPaintAt = now
 			local intro = openEase * 1.2
-			local base = RING_COLOR
+			local base = RING_COLOR:Lerp(VIP_ALERT, vipMix)
 			local dark = base:Lerp(Color3.new(0, 0, 0), 0.62)
 			local light = 0.3 + 0.7 * ringBeat((vipClock / RING_BEAT) % 1)
 			for i, p in ipairs(vipParts) do
@@ -26816,19 +26843,7 @@ function HV.buildSurvivor()
 			  Key = "Survivor / AutoParryVipTiming", GetState = function() return HV.FeatureState.AutoParryVipTiming or 0 end },
 			{ Type = "toggle", Label = "Auto Timing (Ping)", Default = true, Key = "Survivor / AutoParryVipTimingAuto",
 			  GetState = function() return HV.FeatureState.AutoParryVipTimingAuto ~= false end },
-			{ Type = "toggle", Label = "Hitbox Detect", Default = false, Key = "Survivor / AutoParryVipHitbox",
-			  GetState = function() return HV.FeatureState.AutoParryVipHitbox == true end },
-			{ Type = "toggle", Label = "Chase Killer", Default = false, Key = "Survivor / AutoParryChase",
-			  GetState = function() return HV.FeatureState.AutoParryChase == true end },
-			{ Type = "toggle", Label = "Any Direction", Default = false, Key = "Survivor / AutoParryAnyDir",
-			  GetState = function() return HV.FeatureState.AutoParryAnyDir == true end },
-			{ Type = "choice", Label = "Mode", Default = "Seimbang", Key = "Survivor / AutoParryVipMode",
-			  Options = {
-				{ Label = "Safe", Value = "Aman" },
-				{ Label = "Balanced", Value = "Seimbang" },
-				{ Label = "Aggressive", Value = "Agresif" },
-			  },
-			  GetState = function() return HV.FeatureState.AutoParryVipMode or "Seimbang" end },
+
 		},
 	})
 
@@ -26856,19 +26871,6 @@ function HV.buildSurvivor()
 			  Key = "Survivor / AutoParryFreeTiming", GetState = function() return HV.FeatureState.AutoParryFreeTiming or 0 end },
 			{ Type = "toggle", Label = "Auto Timing (Ping)", Default = true, Key = "Survivor / AutoParryFreeTimingAuto",
 			  GetState = function() return HV.FeatureState.AutoParryFreeTimingAuto ~= false end },
-			{ Type = "toggle", Label = "Hitbox Detect", Default = false, Key = "Survivor / AutoParryVipHitbox",
-			  GetState = function() return HV.FeatureState.AutoParryVipHitbox == true end },
-			{ Type = "toggle", Label = "Chase Killer", Default = false, Key = "Survivor / AutoParryChase",
-			  GetState = function() return HV.FeatureState.AutoParryChase == true end },
-			{ Type = "toggle", Label = "Any Direction", Default = false, Key = "Survivor / AutoParryAnyDir",
-			  GetState = function() return HV.FeatureState.AutoParryAnyDir == true end },
-			{ Type = "choice", Label = "Mode", Default = "Seimbang", Key = "Survivor / AutoParryVipMode",
-			  Options = {
-				{ Label = "Safe", Value = "Aman" },
-				{ Label = "Balanced", Value = "Seimbang" },
-				{ Label = "Aggressive", Value = "Agresif" },
-			  },
-			  GetState = function() return HV.FeatureState.AutoParryVipMode or "Seimbang" end },
 		},
 	})
 
