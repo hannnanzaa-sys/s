@@ -18001,13 +18001,14 @@ HanxAutoParry = (function()
 	-- sempit buat killer yang muter badan pas windup / anim yang belum ke-learn, bikin
 	-- real attack kereject sbg "fake: tidak mengarah saat mulai" padahal bukan fake.
 	-- FakeConfirmSec & PointBlank(MinDot) dibiarin - itu yang beneran nahan fake hit.
-	local FREE_RULE = { Learned = false, MinAimDot = 0.15, AimDecideSec = 0.2, PointBlank = 6.0, MaxFireTp = 0.6, FakeConfirmSec = 0.01, LeadMs = 100 }
 	local VIP_MODES = {
 		Aman     = rules({ Learned = true, MinAimDot = 0.48, AimDecideSec = 0.12, PointBlank = 3.2, MaxFireTp = 0.34, FakeConfirmSec = 0.05 }),
 		Seimbang = rules({ Learned = true, MinAimDot = 0.38, AimDecideSec = 0.14, PointBlank = 4.0, MaxFireTp = 0.38, FakeConfirmSec = 0.04 }),
 		Agresif  = rules({ Learned = true, MinAimDot = 0.22, AimDecideSec = 0.18, PointBlank = 5.0, MaxFireTp = 0.50, FakeConfirmSec = 0.02 }),
 	}
 	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
+	-- FREE: aturan biasa. tanpa mode agresif, tanpa cek fake hit (aimed-early & confirm)
+	local FREE_RULE = rules({ Learned = true, MinAimDot = 0.3, AimDecideSec = 0.14, PointBlank = 4.0, MaxFireTp = 0.38, FakeConfirmSec = 0 })
 	local LEARN_MIN_SAMPLES = 3
 	local MISS_STEP_MS = 1      -- tiap miss, Parry Timing naik sekian ms
 	local MISS_COOLDOWN = 60    -- cooldown dagger setelah miss (deskripsi item: 60 detik)
@@ -19008,8 +19009,9 @@ HanxAutoParry = (function()
 				if not cfg then break end
 				local isPlay, tp, len = readTrack(track)
 				if not isPlay then break end
-				-- FREE pakai aturan sederhana, VIP pakai mode
-				local rule = (activeTier() == "vip") and VIP_MODES[T.vip.Mode] or FREE_RULE
+				-- FREE dan VIP memakai aturan yang sama (fitur sama).
+				local isVipTier = (activeTier() == "vip")
+				local rule = isVipTier and VIP_MODES[T.vip.Mode] or FREE_RULE
 				local anyDir = HV.FeatureState.AutoParryAnyDir == true
 				local data = rule.Learned and HIT_DATA[trackAnimId] or nil
 				if data and data.n and data.n < LEARN_MIN_SAMPLES then data = nil end
@@ -19033,7 +19035,7 @@ HanxAutoParry = (function()
 				lastPos, lastT = pos, now
 
 				-- diputuskan di awal ayunan: menoleh belakangan = fake hit
-				if anyDir then aimedEarly = true end
+				if anyDir or not isVipTier then aimedEarly = true end
 				if not aimedEarly then
 					local startGap, startDot = bodyThreat(myChar, myHRP, kHRP)
 					local early = (now - startT) <= rule.AimDecideSec + math.min(net.jitter, 0.1)
@@ -19310,8 +19312,64 @@ HanxAutoParry = (function()
 				line(cx + x1, cy + y1, cx + x2, cy + y2, w)
 			end
 		end
-		-- simple circle only
-		circle(0, 0, 1.00, 48, 1.5)
+		local function star(cx, cy, r, points, skip, start, w)
+			for i = 0, points - 1 do
+				local x1, y1 = polar(r, start + i * 360 / points)
+				local x2, y2 = polar(r, start + (i + skip) * 360 / points)
+				line(cx + x1, cy + y1, cx + x2, cy + y2, w)
+			end
+		end
+
+		circle(0, 0, 1.00, 72, 1.3)
+		circle(0, 0, 0.955, 72, 0.8)
+		circle(0, 0, 0.755, 60, 1.1)
+		circle(0, 0, 0.725, 60, 0.7)
+
+		star(0, 0, 0.52, 6, 2, 90)
+		for i = 0, 5 do
+			local x, y = polar(0.62, 90 + i * 60)
+			circle(x, y, 0.105, 24, 0.9)
+			if i % 2 == 0 then
+				star(x, y, 0.075, 3, 1, 90 + i * 60, 0.7)
+				line(x - 0.06, y - 0.02, x + 0.06, y + 0.02, 0.6)
+			else
+				star(x, y, 0.075, 5, 2, 90, 0.6)
+			end
+		end
+		star(0, 0, 0.37, 5, 2, 270, 1.4)
+		circle(0, 0, 0.39, 40, 0.8)
+
+		local glyphs = {
+			{ { -.3, -.5, -.3, .5 }, { -.3, .5, .3, .2 }, { .3, .2, -.3, -.1 } },
+			{ { -.4, -.5, .4, .5 }, { .4, -.5, -.4, .5 }, { -.2, .5, .2, .5 } },
+			{ { 0, -.5, 0, .5 }, { -.4, .1, 0, .5 }, { .4, .1, 0, .5 }, { -.3, -.2, .3, -.2 } },
+			{ { -.4, -.5, 0, .5 }, { 0, .5, .4, -.5 }, { -.2, 0, .35, .1 } },
+			{ { -.3, -.5, -.3, .5 }, { .3, -.5, .3, .5 }, { -.3, .3, .3, -.3 } },
+			{ { -.4, .4, .4, .4 }, { .4, .4, -.3, -.5 }, { -.3, -.5, .4, -.3 } },
+			{ { 0, -.5, -.4, 0 }, { -.4, 0, 0, .5 }, { 0, .5, .4, 0 }, { .4, 0, -.1, -.2 } },
+		}
+		local count = 34
+		for i = 0, count - 1 do
+			local deg = i * 360 / count
+			local cx, cy = polar(0.855, deg)
+			local ux, uy = -cx / 0.855, -cy / 0.855
+			local rx, ry = uy, -ux
+			for _, s in ipairs(glyphs[(i * 3) % #glyphs + 1]) do
+				local k = 0.105
+				line(cx + (rx * s[1] + ux * s[2]) * k, cy + (ry * s[1] + uy * s[2]) * k,
+					cx + (rx * s[3] + ux * s[4]) * k, cy + (ry * s[3] + uy * s[4]) * k, 0.8)
+			end
+		end
+		return lines
+	end
+
+	-- free: cincin polos saja (dua lingkaran, tanpa rune/bintang)
+	local function freeRingGeometry()
+		local lines, segs = {}, 72
+		for i = 0, segs - 1 do
+			local a1, a2 = math.rad(i * 360 / segs), math.rad((i + 1) * 360 / segs)
+			lines[#lines + 1] = { math.cos(a1), math.sin(a1), math.cos(a2), math.sin(a2), 1.2 }
+		end
 		return lines
 	end
 
@@ -19542,7 +19600,7 @@ HanxAutoParry = (function()
 		ringBuiltVip = isVip
 		clearVipState()
 		if isVip then buildVipRing(radius) return end
-		for _, l in ipairs(ringGeometry()) do
+		for _, l in ipairs(freeRingGeometry()) do
 			local x1, z1 = l[1] * radius, -l[2] * radius
 			local x2, z2 = l[3] * radius, -l[4] * radius
 			local w = math.max(0.04, lineW * l[5])
