@@ -28648,68 +28648,51 @@ end)()
 -- Tidak mengubah key, VIP, atau fitur lain.
 HV.announceSeen = {}
 
--- Isi token bot Discord dan ID Discord kamu supaya laporan masuk DM.
--- Cara dapatnya ada di catatan bawah script / pesan chat.
-HV.AnnouncementDiscord = {
-	BotToken = "",
-	UserId = "",
-}
-
+-- Laporan DM Discord dikirim lewat Supabase (Edge Function hanx-discord-dm).
+-- Token bot tidak ada di script ini; token disimpan di rahasia Supabase.
 function HV.announcementHttp(reqFn, opts)
 	local ok, res = pcall(function() return reqFn(opts) end)
 	if not ok or res == nil then return false, nil end
 	local body = res.Body
 	if body == nil and type(res) == "table" then body = res.body end
-	if type(body) ~= "string" or body == "" then return res ~= nil, nil end
+	if type(body) ~= "string" or body == "" then return true, nil end
 	local decOk, decoded = pcall(function() return HV.HttpService:JSONDecode(body) end)
 	if decOk then return true, decoded end
 	return true, nil
 end
 
-function HV.announcementDiscordDM(content)
-	local cfg = HV.AnnouncementDiscord
-	if type(cfg) ~= "table" then return end
-	local token = HV.safeToString(cfg.BotToken, "")
-	local userId = HV.safeToString(cfg.UserId, "")
-	if token == "" or userId == "" then return end
+function HV.announcementDiscordDM(payload)
 	local reqFn = (type(request) == "function" and request)
 		or (type(http_request) == "function" and http_request)
 		or (type(http) == "table" and type(http.request) == "function" and http.request)
 		or (type(syn) == "table" and type(syn.request) == "function" and syn.request)
 	if not reqFn then return end
-	local api = "https://discord.com/api/v10"
-	local authHeaders = {
-		["Content-Type"] = "application/json",
-		["Authorization"] = "Bot " .. token,
-	}
-
-	-- Cari (atau buka) channel DM dengan kamu, lalu simpan ID-nya.
-	local channelId = nil
-	pcall(function()
-		if HV.SharedEnv then channelId = HV.SharedEnv.HanxAnnounceDMChannel end
-	end)
-	if not channelId or channelId == "" then
-		local ok, data = HV.announcementHttp(reqFn, {
-			Url = api .. "/users/@me/channels",
+	local url = "https://ufirwkocznxrstcezbug.supabase.co/functions/v1/hanx-discord-dm"
+	local anon = "sb_publishable_vaXrn6g08VoMLSLzZwl2SA_H4zOtT19"
+	local ok, res = pcall(function()
+		return reqFn({
+			Url = url,
 			Method = "POST",
-			Headers = authHeaders,
-			Body = HV.HttpService:JSONEncode({ recipient_id = userId }),
+			Headers = {
+				["Content-Type"] = "application/json",
+				["apikey"] = anon,
+				["Authorization"] = "Bearer " .. anon,
+			},
+			Body = HV.HttpService:JSONEncode(payload or {}),
 		})
-		if ok and type(data) == "table" and data.id then
-			channelId = tostring(data.id)
+	end)
+	if ok and res then
+		local body = res.Body
+		if body == nil then body = res.body end
+		if type(body) == "string" and body ~= "" then
 			pcall(function()
-				if HV.SharedEnv then HV.SharedEnv.HanxAnnounceDMChannel = channelId end
+				local dec = HV.HttpService:JSONDecode(body)
+				if type(dec) == "table" then
+					HV.LastAnnouncementReport = dec
+				end
 			end)
 		end
 	end
-	if not channelId or channelId == "" then return end
-
-	HV.announcementHttp(reqFn, {
-		Url = api .. "/channels/" .. tostring(channelId) .. "/messages",
-		Method = "POST",
-		Headers = authHeaders,
-		Body = HV.HttpService:JSONEncode({ content = content }),
-	})
 end
 
 function HV.announcementCloseReport(data, title)
@@ -28717,20 +28700,17 @@ function HV.announcementCloseReport(data, title)
 		local uid = tostring(LocalPlayer.UserId)
 		local uname = tostring(LocalPlayer.Name)
 		task.spawn(function()
-			local ok, res = HV.supabaseRpc("hanx_close_announcement", {
+			-- Catat di database dulu, lalu minta Supabase kirim DM ke admin.
+			HV.supabaseRpc("hanx_close_announcement", {
 				p_id = data.id,
 				p_user_id = uid,
 				p_username = uname,
 			})
-			if not ok or type(res) ~= "table" then return end
-			local count = tonumber(res.count) or 0
-			local total = tonumber(res.total) or 0
-			local msg = "📢 **Pengumuman ditutup**\n"
-				.. "Judul: " .. HV.safeToString(title, "-") .. "\n"
-				.. "Pemain: " .. uname .. "\n"
-				.. "Menutup pengumuman ini: **" .. count .. "** pemain\n"
-				.. "Total pengguna script: **" .. total .. "**"
-			HV.announcementDiscordDM(msg)
+			HV.announcementDiscordDM({
+				id = data.id,
+				user_id = uid,
+				username = uname,
+			})
 		end)
 	end)
 end
