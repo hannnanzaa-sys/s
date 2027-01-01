@@ -1372,7 +1372,7 @@ do
 			AutoParryVipEnable = HV.FeatureState.AutoParryVipEnable == true,
 			AutoParryVipRange = HV.safeClamp(tonumber(HV.FeatureState.AutoParryVipRange) or 9, 1, 30),
 			AutoParryVipRangeAuto = HV.FeatureState.AutoParryVipRangeAuto ~= false,
-			AutoParryVipTiming = HV.safeClamp(tonumber(HV.FeatureState.AutoParryVipTiming) or 0, 0, 400),
+			AutoParryVipTiming = HV.safeClamp(tonumber(HV.FeatureState.AutoParryVipTiming) or 90, 0, 400),
 			AutoParryVipTimingAuto = HV.FeatureState.AutoParryVipTimingAuto ~= false,
 			AutoParryVipHitbox = HV.FeatureState.AutoParryVipHitbox == true,
 			AutoParryVipMode = (HV.FeatureState.AutoParryVipMode == "Aman" or HV.FeatureState.AutoParryVipMode == "Agresif") and HV.FeatureState.AutoParryVipMode or "Seimbang",
@@ -1659,7 +1659,7 @@ do
 		if HV.FeatureState.AutoParryVipEnable then HV.FeatureState.AutoParryFreeEnable = false end
 		HV.FeatureState.AutoParryVipRange = HV.safeClamp(tonumber(data.AutoParryVipRange) or 9, 1, 30)
 		HV.FeatureState.AutoParryVipRangeAuto = (data.AutoParryVipRangeAuto ~= false)
-		HV.FeatureState.AutoParryVipTiming = HV.safeClamp(tonumber(data.AutoParryVipTiming) or 0, 0, 400)
+		HV.FeatureState.AutoParryVipTiming = HV.safeClamp(tonumber(data.AutoParryVipTiming) or 90, 0, 400)
 		HV.FeatureState.AutoParryVipTimingAuto = (data.AutoParryVipTimingAuto ~= false)
 		HV.FeatureState.AutoParryVipHitbox = (data.AutoParryVipHitbox == true)
 		HV.FeatureState.AutoParryVipMode = (data.AutoParryVipMode == "Aman" or data.AutoParryVipMode == "Agresif") and data.AutoParryVipMode or "Seimbang"
@@ -17959,7 +17959,7 @@ HanxAutoParry = (function()
 	}
 	local T = {
 		free = { Range = 9, TimingMs = 0, Hitbox = false, RangeAuto = true, TimingAuto = true, Adapt = 0 },
-		vip  = { Range = 9, TimingMs = 0, Hitbox = false, PingExtraMs = 0, Mode = "Seimbang", RangeAuto = true, TimingAuto = true, Adapt = 0 },
+		vip  = { Range = 9, TimingMs = 90, Hitbox = false, PingExtraMs = 0, Mode = "Seimbang", RangeAuto = false, TimingAuto = false, Adapt = 0 },
 	}
 	local conns = {}
 	local function track(c) conns[#conns + 1] = c; return c end
@@ -26853,8 +26853,8 @@ function HV.buildSurvivor()
 			  Key = "Survivor / AutoParryVipRange", GetState = function() return HV.FeatureState.AutoParryVipRange or 9 end },
 			{ Type = "toggle", Label = "Range Boost", Default = true, Key = "Survivor / AutoParryVipRangeAuto",
 			  GetState = function() return HV.FeatureState.AutoParryVipRangeAuto ~= false end },
-			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 0, Suffix = " ms",
-			  Key = "Survivor / AutoParryVipTiming", GetState = function() return HV.FeatureState.AutoParryVipTiming or 0 end },
+			{ Type = "slider", Label = "Parry Timing", Min = 0, Max = 400, Default = 90, Suffix = " ms",
+			  Key = "Survivor / AutoParryVipTiming", GetState = function() return HV.FeatureState.AutoParryVipTiming or 90 end },
 			{ Type = "toggle", Label = "Timing Boost", Default = true, Key = "Survivor / AutoParryVipTimingAuto",
 			  GetState = function() return HV.FeatureState.AutoParryVipTimingAuto ~= false end },
 
