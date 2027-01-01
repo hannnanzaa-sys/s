@@ -18942,23 +18942,8 @@ HanxAutoParry = (function()
 	end
 
 	local function adaptOnHit()
-		local cfg = curCfg()
-		if not cfg or not API.Enabled then return end
-		local now = os.clock()
-		local tierName = activeTier()
-		local key = (tierName == "vip") and "Survivor / AutoParryVipTiming" or "Survivor / AutoParryFreeTiming"
-		-- Hanya ubah timing kalau parry benar-benar terkirim sebelum hit.
-		-- Kalau tidak terkirim (cooldown / jauh / anim batal), jangan kunci 60 dtk:
-		-- dulu kena hit apa pun membuat auto parry mati 60 dtk dan timing naik terus.
-		local firedRecent = (now - (DBG.LastFireAt or -999)) <= 1.0
-		if not firedRecent then return end
-		-- kenaikan mengikuti ping + delay: ~25% dari RTT efektif, minimal 1 ms, maksimal 60 ms
-		local pingMs = (tonumber(pingEff()) or 0) * 1000
-		local step = math.clamp(math.ceil(pingMs * 0.25), 1, 60)
-		local old = math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400)
-		local new = math.clamp(old + step, 0, 400)
-		setTimingUi(tierName, new, "+" .. step)
-		-- notif dihapus
+		-- auto naik/turun dimatikan, pakai slider saja
+		return
 	end
 
 	local healthConn = nil
