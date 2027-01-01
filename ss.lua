@@ -18008,7 +18008,20 @@ HanxAutoParry = (function()
 	}
 	local VIP_MODE_ORDER = { "Aman", "Seimbang", "Agresif" }
 	-- FREE: aturan biasa. tanpa mode agresif, tanpa cek fake hit (aimed-early & confirm)
-	local FREE_RULE = rules({ Learned = false, MinAimDot = 0.2, AimDecideSec = 0.2, PointBlank = 5.5, MaxFireTp = 0.55, FakeConfirmSec = 0, LeadMs = 80 })
+	local FREE_RULE = rules({
+		Learned = false,
+		MinAimDot = 0.18,
+		AimDecideSec = 0.18,
+		PointBlank = 5.8,
+		MaxFireTp = 0.58,
+		FakeConfirmSec = 0,
+		LeadMs = 90,
+		SwingSec = 0.18,
+		ReachPad = 0.9,
+		AutoRangeSpeed = 20,
+		AutoRangeMax = 7.5,
+		MaxRangeBonus = 10,
+	})
 	local LEARN_MIN_SAMPLES = 3
 	local MISS_STEP_MS = 1      -- tiap miss, Parry Timing naik sekian ms
 	local MISS_COOLDOWN = 60    -- cooldown dagger setelah miss (deskripsi item: 60 detik)
