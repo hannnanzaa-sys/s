@@ -766,7 +766,7 @@ HV.FeatureState = {
 	TofVipLaserThick   = 16,
 	TofVipTargetBox    = false,
 	TofVipHitText      = false,
-	TofVipBulletSpeed   = 850,
+	TofVipBulletSpeed   = 800,
 	TofVipPingComp      = 60,
 	TofVipDropComp      = 100,
 	InvisVipEnable      = false,
@@ -25586,19 +25586,19 @@ function HV.buildSurvivor()
 	local function predictPoint(origin, anchorPos, vel, leadScale)
 		local speed = getBulletSpeed()
 		local latency = getLatency()
-		local dist0 = (anchorPos - origin).Magnitude
-		local t = latency + dist0 / math.max(speed, 1)
+		local t = latency + (anchorPos - origin).Magnitude / speed
 		local pos = anchorPos
-		for _ = 1, 5 do
+		for _ = 1, 4 do
 			pos = anchorPos + vel * (t * leadScale)
-			t = latency + (pos - origin).Magnitude / math.max(speed, 1)
+			t = latency + (pos - origin).Magnitude / speed
 		end
 		local offset = pos - anchorPos
 		if tofLeadCalib ~= 1 then
 			offset = offset * tofLeadCalib
 		end
-		-- Lead cap dinamis: lebih longgar di jauh, tetap aman di dekat
-		local maxLead = math.min(36, math.max(5.5, dist0 * 0.40))
+		-- [HANX PATCH] ANTI MISS: batasi lead supaya tidak menembak ke depan target.
+		-- 26 stud ternyata membuat peluru terlalu jauh di depan killer, jadi dikembalikan ke 18.
+		local maxLead = math.min(18, math.max(4, (anchorPos - origin).Magnitude * 0.3))
 		if offset.Magnitude > maxLead then
 			pos = anchorPos + offset.Unit * maxLead
 		end
@@ -25857,8 +25857,8 @@ function HV.buildSurvivor()
 		-- [HANX FIX] Selalu pakai kecepatan terbaru (live engine / jendela 0.07 s),
 		-- bukan rata-rata lama. Lead dikurangi saat arah killer berubah tajam.
 		local fast = getReactiveVel(kc)
-		if fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.45 then
-			leadScale = leadScale * 0.80
+		if fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.5 then
+			leadScale = leadScale * 0.65
 		end
 		leadScale = leadScale * jukeLeadMult(kc, fast)
 		-- [HANX FIX] ANTI MISS: saat arah killer sama dengan sebelumnya, campur sedikit
@@ -25871,12 +25871,10 @@ function HV.buildSurvivor()
 		end
 		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.85 end
 
-		-- [HANX ANTI MISS] Jarak dekat tetap lead kecil biar tidak miss saat killer bergerak
+		-- [HANX] Jarak dekat: bidik langsung ke target. Lead bikin peluru lewat di jarak dekat.
 		local lockedPos
-		if dist and dist < 20 then
-			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.5)
-		elseif dist and dist < 38 then
-			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.72)
+		if dist and dist < 35 then
+			lockedPos = anchorPos
 		else
 			lockedPos = predictPoint(origin, anchorPos, vel, leadScale)
 		end
@@ -25890,11 +25888,10 @@ function HV.buildSurvivor()
 
 		-- [HANX PATCH] ANTI MISS JARAK JAUH: peluru game jatuh karena gravitasi.
 		-- Bidik sedikit di atas target sesuai waktu terbang peluru.
-		local dropPct = HV.safeClamp(tonumber(HV.FeatureState.TofVipDropComp) or 105, 0, 200) / 100
+		local dropPct = HV.safeClamp(tonumber(HV.FeatureState.TofVipDropComp) or 100, 0, 200) / 100
 		if dropPct > 0 then
 			local travel = math.max(0, (lockedPos - origin).Magnitude / getBulletSpeed())
-			local distFactor = math.clamp((lockedPos - origin).Magnitude / 160, 0.75, 1.3)
-			lockedPos = lockedPos + Vector3.new(0, 0.5 * 196.2 * travel * travel * dropPct * distFactor, 0)
+			lockedPos = lockedPos + Vector3.new(0, 0.5 * 196.2 * travel * travel * dropPct, 0)
 		end
 
 		vipSmoothPos = lockedPos
