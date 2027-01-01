@@ -757,7 +757,7 @@ HV.FeatureState = {
 	TofVipRange        = 1000,
 	TofVipFov          = 180,
 	TofVipIgnoreFov    = false,
-	TofVipLeadScale    = 108,
+	TofVipLeadScale    = 100,
 	TofVipLineSmooth   = 70,
 	TofVipZigZag       = false,
 	TofVipLaser        = false,
@@ -766,9 +766,9 @@ HV.FeatureState = {
 	TofVipLaserThick   = 16,
 	TofVipTargetBox    = false,
 	TofVipHitText      = false,
-	TofVipBulletSpeed   = 860,
-	TofVipPingComp      = 80,
-	TofVipDropComp      = 115,
+	TofVipBulletSpeed   = 800,
+	TofVipPingComp      = 60,
+	TofVipDropComp      = 100,
 	InvisVipEnable      = false,
 	InvisGhost          = true,
 	InvisAlpha          = 55,
@@ -25396,37 +25396,60 @@ function HV.buildSurvivor()
 		end
 	end
 
+	local laserBeam, laserAtt0, laserAtt1
+	local function ensureLaser()
+		if laserBeam and laserBeam.Parent then return end
+		local a0 = Instance.new("Attachment")
+		local a1 = Instance.new("Attachment")
+		local b = Instance.new("Beam")
+		b.Name = "HanxHub_TofLaser"
+		b.Attachment0 = a0
+		b.Attachment1 = a1
+		b.FaceCamera = true
+		b.LightEmission = 1
+		b.LightInfluence = 0
+		b.Color = ColorSequence.new(Color3.fromRGB(180, 90, 255), Color3.fromRGB(120, 40, 220))
+		b.Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.05),
+			NumberSequenceKeypoint.new(0.7, 0.15),
+			NumberSequenceKeypoint.new(1, 0.45),
+		})
+		b.Width0 = 0.18
+		b.Width1 = 0.06
+		b.Segments = 1
+		b.Parent = workspace
+		a0.Parent = b
+		a1.Parent = b
+		laserBeam, laserAtt0, laserAtt1 = b, a0, a1
+	end
+
 	local function renderLaser(fromPos, toPos, thick, maxLen)
 		if typeof(fromPos) ~= "Vector3" or typeof(toPos) ~= "Vector3" then
 			hideLaser()
 			return
 		end
-		if not (laserPart and laserPart.Parent) then
-			local p = Instance.new("Part")
-			p.Name = "HanxHub_TofLaser"
-			p.Anchored, p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = true, false, false, false, false
-			p.Material = Enum.Material.Neon
-			p.Color = Color3.fromRGB(168, 72, 255)
-			p.Transparency = 1
-			p.Parent = workspace
-			laserPart = p
-		end
-
+		ensureLaser()
 		local delta = toPos - fromPos
 		local dist = delta.Magnitude
 		if dist < 0.5 then hideLaser(); return end
 		local safeMax = math.max(10, tonumber(maxLen) or 550)
 		if dist > safeMax then
 			toPos = fromPos + (delta.Unit * safeMax)
-			dist = safeMax
 		end
-		local safeThick = HV.safeClamp(tonumber(thick) or 0.16, 0.05, 0.65)
-
 		pcall(function()
-			laserPart.Size = Vector3.new(safeThick, safeThick, dist)
-			laserPart.CFrame = CFrame.new((fromPos + toPos) * 0.5, toPos)
-			laserPart.Transparency = 0.15
+			laserAtt0.WorldPosition = fromPos
+			laserAtt1.WorldPosition = toPos
+			laserBeam.Enabled = true
+			local w = HV.safeClamp(tonumber(thick) or 0.16, 0.04, 0.4)
+			laserBeam.Width0 = w
+			laserBeam.Width1 = w * 0.35
 		end)
+	end
+
+	local function hideLaser()
+		if laserBeam and laserBeam.Parent then
+			pcall(function() laserBeam.Enabled = false end)
+		end
 	end
 
 
@@ -25530,8 +25553,8 @@ function HV.buildSurvivor()
 		local ff = Vector3.new(fast.X, 0, fast.Z)
 		if ff.Magnitude < 3 or past.Magnitude < 3 then return 1 end
 		local dot = past.Unit:Dot(ff.Unit)
-		if dot < 0.15 then return 0.82 end -- balik arah / zigzag tajam
-		if dot < 0.55 then return 0.92 end -- belok sedang
+		if dot < 0.15 then return 0.35 end -- balik arah / zigzag tajam
+		if dot < 0.55 then return 0.6 end -- belok sedang
 		return 1
 	end
 	HV.trackConn(RunService.Heartbeat:Connect(function()
@@ -25598,7 +25621,7 @@ function HV.buildSurvivor()
 		end
 		-- [HANX PATCH] ANTI MISS: batasi lead supaya tidak menembak ke depan target.
 		-- 26 stud ternyata membuat peluru terlalu jauh di depan killer, jadi dikembalikan ke 18.
-		local maxLead = math.min(34, math.max(6, (anchorPos - origin).Magnitude * 0.42))
+		local maxLead = math.min(18, math.max(4, (anchorPos - origin).Magnitude * 0.3))
 		if offset.Magnitude > maxLead then
 			pos = anchorPos + offset.Unit * maxLead
 		end
@@ -25858,7 +25881,7 @@ function HV.buildSurvivor()
 		-- bukan rata-rata lama. Lead dikurangi saat arah killer berubah tajam.
 		local fast = getReactiveVel(kc)
 		if fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.5 then
-			leadScale = leadScale * 0.9
+			leadScale = leadScale * 0.65
 		end
 		leadScale = leadScale * jukeLeadMult(kc, fast)
 		-- [HANX FIX] ANTI MISS: saat arah killer sama dengan sebelumnya, campur sedikit
@@ -25869,12 +25892,12 @@ function HV.buildSurvivor()
 		else
 			vel = fast
 		end
-		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.95 end
+		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.85 end
 
-		-- [HANX] Jarak dekat tetap ada lead kecil supaya zigzag dekat tidak ketinggalan.
+		-- [HANX] Jarak dekat: bidik langsung ke target. Lead bikin peluru lewat di jarak dekat.
 		local lockedPos
 		if dist and dist < 35 then
-			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.55)
+			lockedPos = anchorPos
 		else
 			lockedPos = predictPoint(origin, anchorPos, vel, leadScale)
 		end
@@ -26420,8 +26443,17 @@ function HV.buildSurvivor()
 					end)
 				end
 				renderTargetBox(kc)
-				-- Laser hanya saat senjata sedang dipegang, bukan saat tap/klik layar.
-				local wantLaser = hasTof and isOn(HV.FeatureState.TofVipLaser)
+				-- Laser hanya saat hold scope (klik kanan / Aiming attribute), bukan sentuhan biasa.
+				local holdingScope = false
+				pcall(function()
+					holdingScope = HV.UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
+						or HV.UserInputService:IsKeyDown(Enum.KeyCode.F)
+					if not holdingScope then
+						local okA, aiming = pcall(function() return ch:GetAttribute("Aiming") end)
+						if okA and aiming == true then holdingScope = true end
+					end
+				end)
+				local wantLaser = hasTof and isOn(HV.FeatureState.TofVipLaser) and holdingScope
 				if wantLaser then
 					renderLaser(origin, aimPos or (origin + dir * getLaserMaxLen()), getLaserThick(), getLaserMaxLen())
 				else
