@@ -25578,7 +25578,6 @@ function HV.buildSurvivor()
 		return 1
 	end
 
-	-- Kecepatan maju (rata-rata lebih panjang) untuk zigzag kiri-kanan sambil maju.
 	local function getForwardTrend(kc)
 		local list = velHist[kc]
 		if not list or #list < 3 then return Vector3.zero end
@@ -25654,7 +25653,7 @@ function HV.buildSurvivor()
 		end
 		-- [HANX PATCH] ANTI MISS: batasi lead supaya tidak menembak ke depan target.
 		-- 26 stud ternyata membuat peluru terlalu jauh di depan killer, jadi dikembalikan ke 18.
-		local maxLead = math.min(18, math.max(4, (anchorPos - origin).Magnitude * 0.3))
+		local maxLead = math.min(12, math.max(3, (anchorPos - origin).Magnitude * 0.22))
 		if offset.Magnitude > maxLead then
 			pos = anchorPos + offset.Unit * maxLead
 		end
@@ -25919,33 +25918,34 @@ function HV.buildSurvivor()
 		end
 		leadScale = leadScale * jukeLeadMult(kc, fast)
 
-		-- Zigzag kiri-kanan sambil maju: pakai arah maju (rata-rata), bukan arah sesaat.
 		local forward = getForwardTrend(kc)
 		if zigzagSide and forward.Magnitude >= 1 then
 			vel = forward
-			leadScale = leadScale * 0.7
+			leadScale = leadScale * 0.65
 		elseif fast.Magnitude >= 1.5 and vel.Magnitude >= 1.5 and vel.Unit:Dot(fast.Unit) >= 0.5 then
 			vel = fast:Lerp(vel, 0.25)
 		else
 			vel = fast
 		end
-		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.8 end
+		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.75 end
 
 		local lockedPos
 		if dist and dist < 35 then
 			lockedPos = anchorPos
 		elseif dist and dist < 70 then
-			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.5)
+			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.45)
 		else
 			lockedPos = predictPoint(origin, anchorPos, vel, leadScale)
 		end
 
-		-- Bidik pusat tubuh (bukan pure head-only), biarkan Y mengikuti target + lead (boleh beda jauh saat target loncat)
+		-- Bidik pusat tubuh, tarik sedikit ke badan supaya tidak miss tipis
 		lockedPos = Vector3.new(
 			lockedPos.X,
 			HV.safeClamp(lockedPos.Y, anchorPos.Y - 1.2, anchorPos.Y + 2.2),
 			lockedPos.Z
 		)
+		-- Tarik 25% ke badan: lead tetap ada tapi tidak kelebihan
+		lockedPos = lockedPos:Lerp(anchorPos, 0.25)
 
 		-- [HANX PATCH] ANTI MISS JARAK JAUH: peluru game jatuh karena gravitasi.
 		-- Bidik sedikit di atas target sesuai waktu terbang peluru.
