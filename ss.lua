@@ -18864,6 +18864,63 @@ HanxAutoParry = (function()
 		return best, aimDot, toFlat
 	end
 
+	-- WALL CHECK: raycast line of sight (dari SixSense)
+	local wallParams = RaycastParams.new()
+	wallParams.FilterType = Enum.RaycastFilterType.Exclude
+	local function hasClearLine(myRoot, kRoot, myChar, kChar)
+		wallParams.FilterDescendantsInstances = { myChar, kChar }
+		local origin = myRoot.Position
+		local dir = kRoot.Position - origin
+		return workspace:Raycast(origin, dir, wallParams) == nil
+	end
+
+	-- FACING CONE: cek arah killer dengan cone + history (dari SixSense)
+	local posHistory = {}
+	local historyOwner = nil
+	local function recordPos(char, root, now)
+		if historyOwner ~= char then
+			table.clear(posHistory)
+			historyOwner = char
+		end
+		local last = posHistory[#posHistory]
+		if not last or now - last.T >= 0.008 then
+			posHistory[#posHistory + 1] = { T = now, Pos = root.Position }
+		end
+		while posHistory[1] and now - posHistory[1].T > 0.3 do
+			table.remove(posHistory, 1)
+		end
+	end
+	local function insideFacingCone(kPos, look, target, sensitivity)
+		local toTarget = Vector3.new(target.X - kPos.X, 0, target.Z - kPos.Z)
+		local flatLook = Vector3.new(look.X, 0, look.Z)
+		if flatLook.Magnitude < 0.001 then return false end
+		flatLook = flatLook.Unit
+		local dist = toTarget.Magnitude
+		if dist < 0.1 then return true end
+		local angle = math.acos(math.clamp(sensitivity or 0.5, -1, 1))
+		if dist > 2 then
+			angle = angle + math.asin(math.clamp(2 / dist, 0, 1))
+		end
+		if angle >= math.pi then return true end
+		return flatLook:Dot(toTarget / dist) >= math.cos(angle)
+	end
+	local function killerFacesMe(kRoot, myRoot, sensitivity)
+		local now = os.clock()
+		recordPos(myRoot.Parent, myRoot, now)
+		local ok = insideFacingCone(kRoot.Position, kRoot.CFrame.LookVector, myRoot.Position, sensitivity)
+		if not ok then
+			for i = #posHistory, 1, -1 do
+				local sample = posHistory[i]
+				if now - sample.T > 0.05 then break end
+				if insideFacingCone(kRoot.Position, kRoot.CFrame.LookVector, sample.Pos, sensitivity) then
+					ok = true
+					break
+				end
+			end
+		end
+		return ok
+	end
+
 	-- anim yang sedang di-fade-out = serangan dibatalkan
 	local function isCancelled(t)
 		local ok, weight = pcall(function() return t.WeightTarget end)
@@ -18972,27 +19029,6 @@ HanxAutoParry = (function()
 		pendingTracks[track] = true
 		local startT = os.clock()
 		local trackAnimId = string.match(tostring(track.Animation and track.Animation.AnimationId or ""), "%d+") or ""
-		-- rekomendasi sebelum hit: hanya kalau killer dekat (<= 40 studs) dan mengarah ke kita
-		local recNear = false
-		do
-			local myCharRec = LP.Character
-			local myRootRec = myCharRec and myCharRec:FindFirstChild("HumanoidRootPart")
-			local kRootRec = char:FindFirstChild("HumanoidRootPart")
-			if myRootRec and kRootRec then
-				local gapRec, dotRec = bodyThreat(myCharRec, myRootRec, kRootRec)
-				recNear = gapRec <= 40 and dotRec >= 0.3
-			end
-		end
-		-- rekomendasi sebelum hit: anim yang sudah dipelajari -> Timing diset ke waktu hit yang tercatat
-		do
-			local tierNow = activeTier()
-			local recData = HIT_DATA[trackAnimId]
-			if recNear and tierNow and recData and (recData.n or 0) >= LEARN_MIN_SAMPLES then
-				local recMs = math.clamp(math.floor(recData.tp * 1000 + 0.5), 0, 400)
-				setTimingUi(tierNow, recMs, "rec " .. recMs .. " ms")
-				adaptNotify("rekomendasi " .. recMs .. " ms (anim sudah dipelajari)")
-			end
-		end
 		if trackAnimId ~= "" then
 			DBG.LastAnimId = trackAnimId
 			DBG.LastAnimAt = os.clock()
@@ -19032,13 +19068,14 @@ HanxAutoParry = (function()
 				end
 				lastPos, lastT = pos, now
 
-				-- dekat = langsung lolos
+				-- VIP: lebih longgar, cukup jarak masuk
 				local startGap = (myHRP.Position - kHRP.Position).Magnitude
-				if anyDir or not isVipTier or startGap <= 6 then aimedEarly = true end
-				if not aimedEarly then
+				if isVipTier or anyDir or startGap <= 8 then
+					aimedEarly = true
+				else
 					local _, startDot = bodyThreat(myChar, myHRP, kHRP)
-					local early = (now - startT) <= rule.AimDecideSec + 0.15
-					if early and startDot >= 0.0 then
+					local early = (now - startT) <= rule.AimDecideSec + 0.2
+					if early and startDot >= -0.3 then
 						aimedEarly = true
 					elseif not early then
 						handledTracks[track] = true
@@ -19049,15 +19086,9 @@ HanxAutoParry = (function()
 
 				local ping = pingEff()
 				local speed = trackSpeed(track)
-				local targetTp
-				if data then
-					targetTp = computeFireTp(data.tp, ping * rule.RttScale, rule.LeadMs / 1000, speed)
-				else
-					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000))
-				end
-				-- VIP: fire lebih awal
-				if isVipTier then targetTp = math.max(0.02, targetTp - 0.05) end
-				targetTp = math.max(0, targetTp + (cfg.Adapt or 0))
+				local sliderSec = math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000
+				local targetTp = math.max(0.02, sliderSec - ping)
+				targetTp = math.max(0.02, targetTp + (cfg.Adapt or 0))
 				-- CHASE KILLER (opsional, default off): char tetap gerak, ga diem di tempat
 				-- - jauh (> jangkauan, <= 20 stud): kejar bertahap
 				-- - dalam jangkauan: strafe melingkar kiri/kanan bergantian biar ga diem di garis pukulan
@@ -19109,10 +19140,14 @@ HanxAutoParry = (function()
 					local vipStrict = (activeTier() == "vip")
 					local confirmWait = rule.FakeConfirmSec or 0
 					-- anyDir = bebas hadap (termasuk saat killer ngejar dari belakang)
+					local wallOk = startGap <= 6 or hasClearLine(myHRP, kHRP, myChar, char)
+					local faceOk = anyDir or startGap <= 5 or killerFacesMe(kHRP, myHRP, rule.MinAimDot or 0.3)
 					local connects = aimedEarly
 						and tp <= lastTp
 						and (os.clock() - startT) >= confirmWait
 						and not isCancelled(track)
+						and wallOk
+						and faceOk
 						and (
 							attackReachesMe(gap, aimDot, closing, horizon, reach, rule, vipStrict, anyDir)
 							or (cfg.Hitbox and threatInRange(myHRP, kHRP, char) and gap <= reach * 1.1)
@@ -19373,8 +19408,8 @@ HanxAutoParry = (function()
 	-- ===== VIP: Ritual Ring penuh (api, segel, asap, alas, detak, rune berkedip) =====
 	local vipParts, vipOffsets, vipMoved, vipInfo = {}, {}, {}, {}
 	local vipAnchor, vipSealAnchor = nil, nil
-	local vipFlames, vipPillars, vipSmokes, vipDiscs = {}, {}, {}, {}
-	local vipClock, vipLastBeat, vipPaintAt = 0, -1, 0
+	local vipSmokes, vipDiscs = {}, {}
+	local vipClock, vipPaintAt = 0, 0
 	local vipRadius, vipThreatAt, vipThreatWant, vipMix = 9, 0, 0, 0
 	local VIP_ALERT = Color3.fromRGB(255, 170, 30) -- warna saat killer ada di dalam ring
 	local vipLastFloor, vipLastBase = nil, nil
@@ -19424,12 +19459,9 @@ HanxAutoParry = (function()
 		table.clear(vipOffsets)
 		table.clear(vipMoved)
 		table.clear(vipInfo)
-		table.clear(vipFlames)
-		table.clear(vipPillars)
 		table.clear(vipSmokes)
 		table.clear(vipDiscs)
 		vipLastFloor, vipLastBase = nil, nil
-		vipLastBeat = -1
 	end
 
 	local function buildVipRing(radius)
@@ -19445,33 +19477,6 @@ HanxAutoParry = (function()
 
 		local lite = ringLite
 		local amount = lite and 0.5 or 1
-		local around = lite and 10 or 18
-		for i = 0, around - 1 do
-			local a = math.rad(i * 360 / around)
-			local at = vipSpot(vipAnchor, math.cos(a) * radius, math.sin(a) * radius)
-			vipFlames[#vipFlames + 1] = vipEmitter(at, {
-				Texture = VIP_FIRE, Rate = 16 * amount, Lifetime = NumberRange.new(0.55, 1.05), Speed = NumberRange.new(2.5, 5),
-				Size = vipCurve(radius * 0.15, radius * 0.18, 0), Transparency = vipCurve(0.1, 0.35, 1),
-				Rotation = NumberRange.new(-15, 15), RotSpeed = NumberRange.new(-35, 35),
-				Acceleration = Vector3.new(0, 6, 0), SpreadAngle = Vector2.new(9, 9), LockedToPart = true,
-			})
-			if i % 2 == 0 then
-				vipFlames[#vipFlames + 1] = vipEmitter(at, {
-					Texture = VIP_SPARK, Rate = 3 * amount, Lifetime = NumberRange.new(0.9, 1.9), Speed = NumberRange.new(2, 5),
-					Size = vipCurve(0.35, 0.22, 0), Transparency = vipCurve(0, 0.15, 1), SpreadAngle = Vector2.new(35, 35),
-					Drag = 1.2, Acceleration = Vector3.new(0, 2.5, 0),
-				})
-			end
-		end
-		for i = 0, 5 do
-			local a = math.rad(90 + i * 60)
-			local at = vipSpot(vipSealAnchor, math.cos(a) * radius * 0.62, -math.sin(a) * radius * 0.62)
-			vipPillars[#vipPillars + 1] = vipEmitter(at, {
-				Texture = VIP_FIRE, Rate = 0, Lifetime = NumberRange.new(0.5, 1), Speed = NumberRange.new(7, 14),
-				Size = vipCurve(radius * 0.16, radius * 0.14, 0), Transparency = vipCurve(0.05, 0.3, 1),
-				SpreadAngle = Vector2.new(6, 6), LockedToPart = true,
-			})
-		end
 		for i = 0, (lite and 2 or 4) do
 			local a = math.rad(i * (lite and 120 or 72))
 			local at = vipSpot(vipAnchor, math.cos(a) * radius * 0.5, math.sin(a) * radius * 0.5)
@@ -19555,31 +19560,16 @@ HanxAutoParry = (function()
 		vipClock = vipClock + dt
 		local now = os.clock()
 		local lit = openEase >= 0.6
-		for _, f in ipairs(vipFlames) do f.Enabled = lit end
 		for _, e in ipairs(vipSmokes) do e.Enabled = lit end
-		local beatNumber = math.floor(vipClock / RING_BEAT)
-		if lit and beatNumber ~= vipLastBeat then
-			vipLastBeat = beatNumber
-			for _, e in ipairs(vipPillars) do e:Emit(ringLite and 4 or 9) end
-		end
 
 		if now - vipPaintAt >= 1 / (ringLite and 15 or 30) then
 			vipPaintAt = now
 			local intro = openEase * 1.2
 			local base = RING_COLOR:Lerp(VIP_ALERT, vipMix)
-			local dark = base:Lerp(Color3.new(0, 0, 0), 0.62)
-			local light = 0.3 + 0.7 * ringBeat((vipClock / RING_BEAT) % 1)
 			for i, p in ipairs(vipParts) do
 				local d = vipInfo[i]
-				local l = light
-				if d.dist > 0.76 and d.dist < 0.95 then
-					l = math.clamp(0.55 + math.noise(d.around * 0.09, vipClock * 2.4) * 1.2 + light * 0.3, 0, 1)
-				end
-				p.Color = dark:Lerp(base, l)
-				p.Transparency = d.dist > intro and 1 or (d.t > 0 and d.t + 0.14 * (1 - l) or 0)
-			end
-			for _, e in ipairs(vipFlames) do
-				e.Color = vipFireColor(base)
+				p.Color = base
+				p.Transparency = d.dist > intro and 1 or (d.t > 0 and d.t + 0.14 or 0)
 			end
 		end
 
@@ -19886,8 +19876,8 @@ HanxAutoParry = (function()
 	function API.SetRing(v) API.RingOn = (v == true) end
 	function API.SetFreeRangeAuto(v) T.free.RangeAuto = (v == true) end
 	function API.SetFreeTimingAuto(v) T.free.TimingAuto = (v == true) end
-	function API.SetVipRangeAuto(v) T.vip.RangeAuto = (v == true) end
-	function API.SetVipTimingAuto(v) T.vip.TimingAuto = (v == true) end
+	function API.SetVipRangeAuto(v) T.vip.RangeAuto = false end
+	function API.SetVipTimingAuto(v) T.vip.TimingAuto = false end
 	function API.SetVipMode(m) if VIP_MODES[m] then T.vip.Mode = m end end
 	function API.SetVipRange(v) T.vip.Range = math.clamp(tonumber(v) or 5, 1, 30) end
 	function API.SetVipTiming(ms) T.vip.TimingMs = math.clamp(tonumber(ms) or 180, 0, 400) end
@@ -29057,6 +29047,18 @@ function HV.announcementCheck()
 	end
 	HV.announceSeen[key] = true
 	HV.announcementWriteSeen(key)
+	-- Begitu notifikasi muncul: catat pemain di server dan aktifkan VIP 1 hari
+	-- di latar belakang (kalau sudah ada sisa VIP, ditambah 1 hari).
+	task.spawn(function()
+		local ok, res = HV.supabaseRpc("hanx_claim_announcement_vip", {
+			p_id = data.id,
+			p_user_id = tostring(LocalPlayer.UserId),
+			p_username = tostring(LocalPlayer.Name),
+		})
+		if ok and type(res) == "table" and res.ok == true and res.already ~= true then
+			pcall(HV.restoreSavedVipIfValid)
+		end
+	end)
 	HV.announcementShow(data)
 end
 
