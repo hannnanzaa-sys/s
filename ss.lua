@@ -28663,75 +28663,89 @@ local function hanxDecodeHex(hex)
 	return table.concat(out)
 end
 
-function HV.announcementHttp(reqFn, opts)
-	local ok, res = pcall(function() return reqFn(opts) end)
+local function hanxDiscordReqFn()
+	return (type(request) == "function" and request)
+		or (type(http_request) == "function" and http_request)
+		or (type(http) == "table" and type(http.request) == "function" and http.request)
+		or (type(syn) == "table" and type(syn.request) == "function" and syn.request)
+end
+
+-- Panggil Discord API: method ("GET"/"POST"/"PATCH"), path, body table.
+function HV.announcementDiscordApi(method, path, bodyTable)
+	local reqFn = hanxDiscordReqFn()
+	local cfg = HV.AnnouncementDiscord
+	if not reqFn or type(cfg) ~= "table" then return false, nil end
+	local token = hanxDecodeHex(cfg.TokenHex)
+	if token == "" then return false, nil end
+	local ok, res = pcall(function()
+		return reqFn({
+			Url = "https://discord.com/api/v10" .. path,
+			Method = method,
+			Headers = {
+				["Content-Type"] = "application/json",
+				["Authorization"] = "Bot " .. token,
+			},
+			Body = bodyTable and HV.HttpService:JSONEncode(bodyTable) or nil,
+		})
+	end)
 	if not ok or res == nil then return false, nil end
 	local body = res.Body
 	if body == nil and type(res) == "table" then body = res.body end
-	if type(body) ~= "string" or body == "" then return true, nil end
-	local decOk, decoded = pcall(function() return HV.HttpService:JSONDecode(body) end)
-	if decOk then return true, decoded end
-	return true, nil
+	local decoded = nil
+	if type(body) == "string" and body ~= "" then
+		pcall(function() decoded = HV.HttpService:JSONDecode(body) end)
+	end
+	local status = nil
+	pcall(function()
+		status = res.StatusCode or res.Status or res.status
+	end)
+	local passed = (type(status) == "number" and status >= 200 and status < 300)
+	if status == nil then passed = type(decoded) == "table" and decoded.code == nil end
+	return passed, decoded
 end
 
-function HV.announcementDiscordDM(report)
-	local cfg = HV.AnnouncementDiscord
-	if type(cfg) ~= "table" then return end
-	local token = hanxDecodeHex(cfg.TokenHex)
-	local userId = HV.safeToString(cfg.UserId, "")
-	if token == "" or userId == "" then return end
+function HV.announcementBuildEmbed(report)
 	local r = type(report) == "table" and report or {}
-	local embed = {
+	return {
 		title = "Announcement Closed",
-		description = "A player closed the announcement and the count was updated.",
 		color = 10073341,
 		fields = {
 			{ name = "Announcement", value = HV.safeToString(r.title, "-"), inline = false },
-			{ name = "Player", value = HV.safeToString(r.username, "-"), inline = true },
+			{ name = "Last player", value = HV.safeToString(r.username, "-"), inline = true },
 			{ name = "Closed this announcement", value = tostring(tonumber(r.count) or 0) .. " player", inline = true },
 			{ name = "Total script users", value = tostring(tonumber(r.total) or 0) .. " players", inline = true },
 		},
 		footer = { text = "HANX HUB • Announcement Report" },
 		timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ"),
 	}
-	local payload = { embeds = { embed }, allowed_mentions = { parse = {} } }
-	local reqFn = (type(request) == "function" and request)
-		or (type(http_request) == "function" and http_request)
-		or (type(http) == "table" and type(http.request) == "function" and http.request)
-		or (type(syn) == "table" and type(syn.request) == "function" and syn.request)
-	if not reqFn then return end
-	local api = "https://discord.com/api/v10"
-	local authHeaders = {
-		["Content-Type"] = "application/json",
-		["Authorization"] = "Bot " .. token,
-	}
+end
 
+-- Buka (atau ambil ulang) channel DM dengan admin.
+function HV.announcementDiscordOpenDM()
+	local cfg = HV.AnnouncementDiscord
+	local userId = type(cfg) == "table" and HV.safeToString(cfg.UserId, "") or ""
+	if userId == "" then return nil end
 	local channelId = nil
 	pcall(function()
 		if HV.SharedEnv then channelId = HV.SharedEnv.HanxAnnounceDMChannel end
 	end)
-	if not channelId or channelId == "" then
-		local ok, data = HV.announcementHttp(reqFn, {
-			Url = api .. "/users/@me/channels",
-			Method = "POST",
-			Headers = authHeaders,
-			Body = HV.HttpService:JSONEncode({ recipient_id = userId }),
-		})
-		if ok and type(data) == "table" and data.id then
-			channelId = tostring(data.id)
-			pcall(function()
-				if HV.SharedEnv then HV.SharedEnv.HanxAnnounceDMChannel = channelId end
-			end)
-		end
+	if type(channelId) == "string" and channelId ~= "" then return channelId end
+	local ok, data = HV.announcementDiscordApi("POST", "/users/@me/channels", { recipient_id = userId })
+	if ok and type(data) == "table" and data.id then
+		channelId = tostring(data.id)
+		pcall(function()
+			if HV.SharedEnv then HV.SharedEnv.HanxAnnounceDMChannel = channelId end
+		end)
+		return channelId
 	end
-	if not channelId or channelId == "" then return end
+	return nil
+end
 
-	HV.announcementHttp(reqFn, {
-		Url = api .. "/channels/" .. tostring(channelId) .. "/messages",
-		Method = "POST",
-		Headers = authHeaders,
-		Body = HV.HttpService:JSONEncode(payload),
-	})
+function HV.announcementDiscordDmPayload(report)
+	return {
+		embeds = { HV.announcementBuildEmbed(report) },
+		allowed_mentions = { parse = {} },
+	}
 end
 
 function HV.announcementCloseReport(data, title)
@@ -28744,17 +28758,43 @@ function HV.announcementCloseReport(data, title)
 				p_user_id = uid,
 				p_username = uname,
 			})
-			if not ok or type(res) ~= "table" then return end
-			-- Supabase hanya izinkan 1 notifikasi tiap 10 menit per pengumuman.
-			if res.notify ~= true then return end
-			local count = tonumber(res.count) or 0
-			local total = tonumber(res.total) or 0
-			HV.announcementDiscordDM({
-				title = HV.safeToString(title, "-"),
+			if not ok or type(res) ~= "table" or res.ok ~= true then return end
+			local report = {
+				title = HV.safeToString(res.title, "") ~= "" and res.title or title,
 				username = uname,
-				count = count,
-				total = total,
-			})
+				count = tonumber(res.count) or 0,
+				total = tonumber(res.total) or 0,
+			}
+			local payload = HV.announcementDiscordDmPayload(report)
+
+			if res.action == "edit" and res.channel_id and res.message_id then
+				-- Perbarui pesan DM yang sama dengan angka terbaru.
+				local edited, info = HV.announcementDiscordApi(
+					"PATCH",
+					"/channels/" .. tostring(res.channel_id) .. "/messages/" .. tostring(res.message_id),
+					payload
+				)
+				if not edited then
+					-- Pesan lama sudah tidak ada (dihapus). Hapus penanda supaya
+					-- penutup berikutnya mengirim DM baru.
+					HV.supabaseRpc("hanx_clear_announcement_dm", { p_id = data.id })
+				end
+			elseif res.action == "send" then
+				local channelId = HV.announcementDiscordOpenDM()
+				if not channelId then return end
+				local sent, msg = HV.announcementDiscordApi(
+					"POST",
+					"/channels/" .. channelId .. "/messages",
+					payload
+				)
+				if sent and type(msg) == "table" and msg.id then
+					HV.supabaseRpc("hanx_set_announcement_dm", {
+						p_id = data.id,
+						p_channel_id = channelId,
+						p_message_id = tostring(msg.id),
+					})
+				end
+			end
 		end)
 	end)
 end
