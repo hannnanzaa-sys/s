@@ -26852,7 +26852,19 @@ function HV.buildSurvivor()
 			  Key = "Survivor / AutoParryVipTiming", GetState = function() return HV.FeatureState.AutoParryVipTiming or 180 end },
 			{ Type = "toggle", Label = "Timing Boost", Default = true, Key = "Survivor / AutoParryVipTimingAuto",
 			  GetState = function() return HV.FeatureState.AutoParryVipTimingAuto ~= false end },
-
+			{ Type = "toggle", Label = "Hitbox Detect", Default = false, Key = "Survivor / AutoParryVipHitbox",
+			  GetState = function() return HV.FeatureState.AutoParryVipHitbox == true end },
+			{ Type = "toggle", Label = "Chase Killer", Default = false, Key = "Survivor / AutoParryChase",
+			  GetState = function() return HV.FeatureState.AutoParryChase == true end },
+			{ Type = "toggle", Label = "Any Direction", Default = false, Key = "Survivor / AutoParryAnyDir",
+			  GetState = function() return HV.FeatureState.AutoParryAnyDir == true end },
+			{ Type = "choice", Label = "Mode", Default = "Seimbang", Key = "Survivor / AutoParryVipMode",
+			  Options = {
+				{ Label = "Safe", Value = "Aman" },
+				{ Label = "Balanced", Value = "Seimbang" },
+				{ Label = "Aggressive", Value = "Agresif" },
+			  },
+			  GetState = function() return HV.FeatureState.AutoParryVipMode or "Seimbang" end },
 		},
 	})
 
