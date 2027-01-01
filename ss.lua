@@ -757,7 +757,7 @@ HV.FeatureState = {
 	TofVipRange        = 1000,
 	TofVipFov          = 180,
 	TofVipIgnoreFov    = false,
-	TofVipLeadScale    = 100,
+	TofVipLeadScale    = 108,
 	TofVipLineSmooth   = 70,
 	TofVipZigZag       = false,
 	TofVipLaser        = false,
@@ -766,9 +766,9 @@ HV.FeatureState = {
 	TofVipLaserThick   = 16,
 	TofVipTargetBox    = false,
 	TofVipHitText      = false,
-	TofVipBulletSpeed   = 800,
-	TofVipPingComp      = 60,
-	TofVipDropComp      = 100,
+	TofVipBulletSpeed   = 860,
+	TofVipPingComp      = 80,
+	TofVipDropComp      = 115,
 	InvisVipEnable      = false,
 	InvisGhost          = true,
 	InvisAlpha          = 55,
@@ -25530,8 +25530,8 @@ function HV.buildSurvivor()
 		local ff = Vector3.new(fast.X, 0, fast.Z)
 		if ff.Magnitude < 3 or past.Magnitude < 3 then return 1 end
 		local dot = past.Unit:Dot(ff.Unit)
-		if dot < 0.15 then return 0.35 end -- balik arah / zigzag tajam
-		if dot < 0.55 then return 0.6 end -- belok sedang
+		if dot < 0.15 then return 0.82 end -- balik arah / zigzag tajam
+		if dot < 0.55 then return 0.92 end -- belok sedang
 		return 1
 	end
 	HV.trackConn(RunService.Heartbeat:Connect(function()
@@ -25598,7 +25598,7 @@ function HV.buildSurvivor()
 		end
 		-- [HANX PATCH] ANTI MISS: batasi lead supaya tidak menembak ke depan target.
 		-- 26 stud ternyata membuat peluru terlalu jauh di depan killer, jadi dikembalikan ke 18.
-		local maxLead = math.min(18, math.max(4, (anchorPos - origin).Magnitude * 0.3))
+		local maxLead = math.min(34, math.max(6, (anchorPos - origin).Magnitude * 0.42))
 		if offset.Magnitude > maxLead then
 			pos = anchorPos + offset.Unit * maxLead
 		end
@@ -25858,7 +25858,7 @@ function HV.buildSurvivor()
 		-- bukan rata-rata lama. Lead dikurangi saat arah killer berubah tajam.
 		local fast = getReactiveVel(kc)
 		if fast.Magnitude >= 1.5 and vel.Magnitude > 1.5 and vel.Unit:Dot(fast.Unit) < 0.5 then
-			leadScale = leadScale * 0.65
+			leadScale = leadScale * 0.9
 		end
 		leadScale = leadScale * jukeLeadMult(kc, fast)
 		-- [HANX FIX] ANTI MISS: saat arah killer sama dengan sebelumnya, campur sedikit
@@ -25869,12 +25869,12 @@ function HV.buildSurvivor()
 		else
 			vel = fast
 		end
-		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.85 end
+		if isOn(HV.FeatureState.TofVipZigZag) then leadScale = leadScale * 0.95 end
 
-		-- [HANX] Jarak dekat: bidik langsung ke target. Lead bikin peluru lewat di jarak dekat.
+		-- [HANX] Jarak dekat tetap ada lead kecil supaya zigzag dekat tidak ketinggalan.
 		local lockedPos
 		if dist and dist < 35 then
-			lockedPos = anchorPos
+			lockedPos = predictPoint(origin, anchorPos, vel, leadScale * 0.55)
 		else
 			lockedPos = predictPoint(origin, anchorPos, vel, leadScale)
 		end
@@ -26420,15 +26420,8 @@ function HV.buildSurvivor()
 					end)
 				end
 				renderTargetBox(kc)
-				local aiming = false
-				pcall(function()
-					aiming = HV.UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1)
-						or HV.UserInputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton2)
-						or HV.UserInputService:IsKeyDown(Enum.KeyCode.F)
-				end)
-				local wantLaser = hasTof
-					and isOn(HV.FeatureState.TofVipLaser)
-					and ((not isOn(HV.FeatureState.TofVipLaserOnlyAim)) or aiming)
+				-- Laser hanya saat senjata sedang dipegang, bukan saat tap/klik layar.
+				local wantLaser = hasTof and isOn(HV.FeatureState.TofVipLaser)
 				if wantLaser then
 					renderLaser(origin, aimPos or (origin + dir * getLaserMaxLen()), getLaserThick(), getLaserMaxLen())
 				else
