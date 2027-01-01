@@ -340,7 +340,7 @@ pcall(function()
 	local verLbl = Instance.new("TextLabel")
 	verLbl.BackgroundTransparency = 1
 	verLbl.Size = UDim2.fromScale(1, 1)
-	verLbl.Text = "V4"
+	verLbl.Text = "LIVE"
 	verLbl.TextColor3 = ACCENT_HI
 	verLbl.TextSize = 10
 	verLbl.Font = Enum.Font.GothamBold
@@ -2401,7 +2401,7 @@ HV.GUIRefs.TitleGradient.Parent = HV.GUIRefs.TitleLabel
 	HV.make("TextLabel", {
 		BackgroundTransparency = 1,
 		Size = UDim2.fromScale(1, 1),
-		Text = "V4",
+		Text = "LIVE",
 		TextColor3 = HV.WHITE,
 		TextSize = HV.fsz(7.2),
 		Font = Enum.Font.GothamBold,
@@ -11491,7 +11491,7 @@ function HV.buildHome()
 	}, heroText)
 	local chipLayout = listLayout(chipRow, Enum.FillDirection.Horizontal, 6)
 	chipLayout.VerticalAlignment = Enum.VerticalAlignment.Center
-	addChip(chipRow, "v4.0", 44, Color3.fromRGB(255, 255, 255), 0)
+	addChip(chipRow, "LATEST", 52, Color3.fromRGB(255, 255, 255), 0)
 	local tierChip, tierChipLbl = addChip(chipRow, HV.State.IsVip and "VIP" or trHome("FREE"), 60, Color3.fromRGB(255, 255, 255), 1)
 	if HV.State.IsVip then
 		tierChip.BackgroundColor3 = Color3.fromRGB(255, 208, 110)
