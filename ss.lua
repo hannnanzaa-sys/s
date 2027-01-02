@@ -18702,6 +18702,7 @@ HanxAutoParry = (function()
 		if (now - lastParryAttempt) < TUNE.RelockSec then return false end
 		lastTry = now
 		busy = true
+		local busyStart = os.clock()
 		local didParry = false
 
 		local okRun, runErr = pcall(function()
@@ -18751,11 +18752,20 @@ HanxAutoParry = (function()
 		busy = false
 		return didParry
 	end
+	-- Safety: reset busy jika stuck lebih dari 2 detik
+	track(RunService.Heartbeat:Connect(function()
+		if busy and busyStart and (os.clock() - busyStart) > 2 then
+			busy = false
+			DBG.LastErr = "busy timeout reset"
+		end
+	end))
 
 	-- ===== TRIGGER: tunggu momen pukulan (cek tiap frame) =====
 	local pendingTracks = setmetatable({}, { __mode = "k" })
 	local handledTracks = setmetatable({}, { __mode = "k" }) -- sudah diparry pada putaran anim ini
+	local handledAt = setmetatable({}, { __mode = "k" }) -- waktu handled
 	local watchedChars = setmetatable({}, { __mode = "k" })
+	local HANDLED_TIMEOUT = 1.5 -- reset handled setelah 1.5 detik
 
 	local function readTrack(t)
 		local ok, playing, tp, len = pcall(function()
@@ -18864,63 +18874,6 @@ HanxAutoParry = (function()
 		return best, aimDot, toFlat
 	end
 
-	-- WALL CHECK: raycast line of sight (dari SixSense)
-	local wallParams = RaycastParams.new()
-	wallParams.FilterType = Enum.RaycastFilterType.Exclude
-	local function hasClearLine(myRoot, kRoot, myChar, kChar)
-		wallParams.FilterDescendantsInstances = { myChar, kChar }
-		local origin = myRoot.Position
-		local dir = kRoot.Position - origin
-		return workspace:Raycast(origin, dir, wallParams) == nil
-	end
-
-	-- FACING CONE: cek arah killer dengan cone + history (dari SixSense)
-	local posHistory = {}
-	local historyOwner = nil
-	local function recordPos(char, root, now)
-		if historyOwner ~= char then
-			table.clear(posHistory)
-			historyOwner = char
-		end
-		local last = posHistory[#posHistory]
-		if not last or now - last.T >= 0.008 then
-			posHistory[#posHistory + 1] = { T = now, Pos = root.Position }
-		end
-		while posHistory[1] and now - posHistory[1].T > 0.3 do
-			table.remove(posHistory, 1)
-		end
-	end
-	local function insideFacingCone(kPos, look, target, sensitivity)
-		local toTarget = Vector3.new(target.X - kPos.X, 0, target.Z - kPos.Z)
-		local flatLook = Vector3.new(look.X, 0, look.Z)
-		if flatLook.Magnitude < 0.001 then return false end
-		flatLook = flatLook.Unit
-		local dist = toTarget.Magnitude
-		if dist < 0.1 then return true end
-		local angle = math.acos(math.clamp(sensitivity or 0.5, -1, 1))
-		if dist > 2 then
-			angle = angle + math.asin(math.clamp(2 / dist, 0, 1))
-		end
-		if angle >= math.pi then return true end
-		return flatLook:Dot(toTarget / dist) >= math.cos(angle)
-	end
-	local function killerFacesMe(kRoot, myRoot, sensitivity)
-		local now = os.clock()
-		recordPos(myRoot.Parent, myRoot, now)
-		local ok = insideFacingCone(kRoot.Position, kRoot.CFrame.LookVector, myRoot.Position, sensitivity)
-		if not ok then
-			for i = #posHistory, 1, -1 do
-				local sample = posHistory[i]
-				if now - sample.T > 0.05 then break end
-				if insideFacingCone(kRoot.Position, kRoot.CFrame.LookVector, sample.Pos, sensitivity) then
-					ok = true
-					break
-				end
-			end
-		end
-		return ok
-	end
-
 	-- anim yang sedang di-fade-out = serangan dibatalkan
 	local function isCancelled(t)
 		local ok, weight = pcall(function() return t.WeightTarget end)
@@ -19022,6 +18975,11 @@ HanxAutoParry = (function()
 
 	local function monitorAttack(char, track)
 		if not API.Enabled or not char or not char.Parent then return end
+		-- Reset handled jika sudah timeout
+		if handledTracks[track] and handledAt[track] and (os.clock() - handledAt[track]) > HANDLED_TIMEOUT then
+			handledTracks[track] = nil
+			handledAt[track] = nil
+		end
 		if pendingTracks[track] or handledTracks[track] then return end
 		if not curCfg() then return end
 		local playing = select(1, readTrack(track))
@@ -19029,6 +18987,27 @@ HanxAutoParry = (function()
 		pendingTracks[track] = true
 		local startT = os.clock()
 		local trackAnimId = string.match(tostring(track.Animation and track.Animation.AnimationId or ""), "%d+") or ""
+		-- rekomendasi sebelum hit: hanya kalau killer dekat (<= 40 studs) dan mengarah ke kita
+		local recNear = false
+		do
+			local myCharRec = LP.Character
+			local myRootRec = myCharRec and myCharRec:FindFirstChild("HumanoidRootPart")
+			local kRootRec = char:FindFirstChild("HumanoidRootPart")
+			if myRootRec and kRootRec then
+				local gapRec, dotRec = bodyThreat(myCharRec, myRootRec, kRootRec)
+				recNear = gapRec <= 40 and dotRec >= 0.3
+			end
+		end
+		-- rekomendasi sebelum hit: anim yang sudah dipelajari -> Timing diset ke waktu hit yang tercatat
+		do
+			local tierNow = activeTier()
+			local recData = HIT_DATA[trackAnimId]
+			if recNear and tierNow and recData and (recData.n or 0) >= LEARN_MIN_SAMPLES then
+				local recMs = math.clamp(math.floor(recData.tp * 1000 + 0.5), 0, 400)
+				setTimingUi(tierNow, recMs, "rec " .. recMs .. " ms")
+				adaptNotify("rekomendasi " .. recMs .. " ms (anim sudah dipelajari)")
+			end
+		end
 		if trackAnimId ~= "" then
 			DBG.LastAnimId = trackAnimId
 			DBG.LastAnimAt = os.clock()
@@ -19068,14 +19047,13 @@ HanxAutoParry = (function()
 				end
 				lastPos, lastT = pos, now
 
-				-- VIP: lebih longgar, cukup jarak masuk
+				-- dekat = langsung lolos
 				local startGap = (myHRP.Position - kHRP.Position).Magnitude
-				if isVipTier or anyDir or startGap <= 8 then
-					aimedEarly = true
-				else
+				if anyDir or not isVipTier or startGap <= 6 then aimedEarly = true end
+				if not aimedEarly then
 					local _, startDot = bodyThreat(myChar, myHRP, kHRP)
-					local early = (now - startT) <= rule.AimDecideSec + 0.2
-					if early and startDot >= -0.3 then
+					local early = (now - startT) <= rule.AimDecideSec + 0.15
+					if early and startDot >= 0.0 then
 						aimedEarly = true
 					elseif not early then
 						handledTracks[track] = true
@@ -19086,9 +19064,15 @@ HanxAutoParry = (function()
 
 				local ping = pingEff()
 				local speed = trackSpeed(track)
-				local sliderSec = math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000
-				local targetTp = math.max(0.02, sliderSec - ping)
-				targetTp = math.max(0.02, targetTp + (cfg.Adapt or 0))
+				local targetTp
+				if data then
+					targetTp = computeFireTp(data.tp, ping * rule.RttScale, rule.LeadMs / 1000, speed)
+				else
+					targetTp = math.max(0, (math.clamp(tonumber(cfg.TimingMs) or 0, 0, 400) / 1000))
+				end
+				-- VIP: fire lebih awal
+				if isVipTier then targetTp = math.max(0.02, targetTp - 0.05) end
+				targetTp = math.max(0, targetTp + (cfg.Adapt or 0))
 				-- CHASE KILLER (opsional, default off): char tetap gerak, ga diem di tempat
 				-- - jauh (> jangkauan, <= 20 stud): kejar bertahap
 				-- - dalam jangkauan: strafe melingkar kiri/kanan bergantian biar ga diem di garis pukulan
@@ -19140,14 +19124,10 @@ HanxAutoParry = (function()
 					local vipStrict = (activeTier() == "vip")
 					local confirmWait = rule.FakeConfirmSec or 0
 					-- anyDir = bebas hadap (termasuk saat killer ngejar dari belakang)
-					local wallOk = startGap <= 6 or hasClearLine(myHRP, kHRP, myChar, char)
-					local faceOk = anyDir or startGap <= 5 or killerFacesMe(kHRP, myHRP, rule.MinAimDot or 0.3)
 					local connects = aimedEarly
 						and tp <= lastTp
 						and (os.clock() - startT) >= confirmWait
 						and not isCancelled(track)
-						and wallOk
-						and faceOk
 						and (
 							attackReachesMe(gap, aimDot, closing, horizon, reach, rule, vipStrict, anyDir)
 							or (cfg.Hitbox and threatInRange(myHRP, kHRP, char) and gap <= reach * 1.1)
@@ -19161,6 +19141,7 @@ HanxAutoParry = (function()
 						DBG.LastAttemptAt = os.clock()
 						if ExecuteLegitParry(kHRP) then
 							handledTracks[track] = true
+							handledAt[track] = os.clock()
 							DBG.LastSuccessAnim = trackAnimId
 							DBG.LastSuccessTp = tp
 							break
@@ -19408,8 +19389,8 @@ HanxAutoParry = (function()
 	-- ===== VIP: Ritual Ring penuh (api, segel, asap, alas, detak, rune berkedip) =====
 	local vipParts, vipOffsets, vipMoved, vipInfo = {}, {}, {}, {}
 	local vipAnchor, vipSealAnchor = nil, nil
-	local vipSmokes, vipDiscs = {}, {}
-	local vipClock, vipPaintAt = 0, 0
+	local vipFlames, vipPillars, vipSmokes, vipDiscs = {}, {}, {}, {}
+	local vipClock, vipLastBeat, vipPaintAt = 0, -1, 0
 	local vipRadius, vipThreatAt, vipThreatWant, vipMix = 9, 0, 0, 0
 	local VIP_ALERT = Color3.fromRGB(255, 170, 30) -- warna saat killer ada di dalam ring
 	local vipLastFloor, vipLastBase = nil, nil
@@ -19459,9 +19440,12 @@ HanxAutoParry = (function()
 		table.clear(vipOffsets)
 		table.clear(vipMoved)
 		table.clear(vipInfo)
+		table.clear(vipFlames)
+		table.clear(vipPillars)
 		table.clear(vipSmokes)
 		table.clear(vipDiscs)
 		vipLastFloor, vipLastBase = nil, nil
+		vipLastBeat = -1
 	end
 
 	local function buildVipRing(radius)
@@ -19477,6 +19461,33 @@ HanxAutoParry = (function()
 
 		local lite = ringLite
 		local amount = lite and 0.5 or 1
+		local around = lite and 10 or 18
+		for i = 0, around - 1 do
+			local a = math.rad(i * 360 / around)
+			local at = vipSpot(vipAnchor, math.cos(a) * radius, math.sin(a) * radius)
+			vipFlames[#vipFlames + 1] = vipEmitter(at, {
+				Texture = VIP_FIRE, Rate = 16 * amount, Lifetime = NumberRange.new(0.55, 1.05), Speed = NumberRange.new(2.5, 5),
+				Size = vipCurve(radius * 0.15, radius * 0.18, 0), Transparency = vipCurve(0.1, 0.35, 1),
+				Rotation = NumberRange.new(-15, 15), RotSpeed = NumberRange.new(-35, 35),
+				Acceleration = Vector3.new(0, 6, 0), SpreadAngle = Vector2.new(9, 9), LockedToPart = true,
+			})
+			if i % 2 == 0 then
+				vipFlames[#vipFlames + 1] = vipEmitter(at, {
+					Texture = VIP_SPARK, Rate = 3 * amount, Lifetime = NumberRange.new(0.9, 1.9), Speed = NumberRange.new(2, 5),
+					Size = vipCurve(0.35, 0.22, 0), Transparency = vipCurve(0, 0.15, 1), SpreadAngle = Vector2.new(35, 35),
+					Drag = 1.2, Acceleration = Vector3.new(0, 2.5, 0),
+				})
+			end
+		end
+		for i = 0, 5 do
+			local a = math.rad(90 + i * 60)
+			local at = vipSpot(vipSealAnchor, math.cos(a) * radius * 0.62, -math.sin(a) * radius * 0.62)
+			vipPillars[#vipPillars + 1] = vipEmitter(at, {
+				Texture = VIP_FIRE, Rate = 0, Lifetime = NumberRange.new(0.5, 1), Speed = NumberRange.new(7, 14),
+				Size = vipCurve(radius * 0.16, radius * 0.14, 0), Transparency = vipCurve(0.05, 0.3, 1),
+				SpreadAngle = Vector2.new(6, 6), LockedToPart = true,
+			})
+		end
 		for i = 0, (lite and 2 or 4) do
 			local a = math.rad(i * (lite and 120 or 72))
 			local at = vipSpot(vipAnchor, math.cos(a) * radius * 0.5, math.sin(a) * radius * 0.5)
@@ -19560,16 +19571,31 @@ HanxAutoParry = (function()
 		vipClock = vipClock + dt
 		local now = os.clock()
 		local lit = openEase >= 0.6
+		for _, f in ipairs(vipFlames) do f.Enabled = lit end
 		for _, e in ipairs(vipSmokes) do e.Enabled = lit end
+		local beatNumber = math.floor(vipClock / RING_BEAT)
+		if lit and beatNumber ~= vipLastBeat then
+			vipLastBeat = beatNumber
+			for _, e in ipairs(vipPillars) do e:Emit(ringLite and 4 or 9) end
+		end
 
 		if now - vipPaintAt >= 1 / (ringLite and 15 or 30) then
 			vipPaintAt = now
 			local intro = openEase * 1.2
 			local base = RING_COLOR:Lerp(VIP_ALERT, vipMix)
+			local dark = base:Lerp(Color3.new(0, 0, 0), 0.62)
+			local light = 0.3 + 0.7 * ringBeat((vipClock / RING_BEAT) % 1)
 			for i, p in ipairs(vipParts) do
 				local d = vipInfo[i]
-				p.Color = base
-				p.Transparency = d.dist > intro and 1 or (d.t > 0 and d.t + 0.14 or 0)
+				local l = light
+				if d.dist > 0.76 and d.dist < 0.95 then
+					l = math.clamp(0.55 + math.noise(d.around * 0.09, vipClock * 2.4) * 1.2 + light * 0.3, 0, 1)
+				end
+				p.Color = dark:Lerp(base, l)
+				p.Transparency = d.dist > intro and 1 or (d.t > 0 and d.t + 0.14 * (1 - l) or 0)
+			end
+			for _, e in ipairs(vipFlames) do
+				e.Color = vipFireColor(base)
 			end
 		end
 
@@ -19876,8 +19902,8 @@ HanxAutoParry = (function()
 	function API.SetRing(v) API.RingOn = (v == true) end
 	function API.SetFreeRangeAuto(v) T.free.RangeAuto = (v == true) end
 	function API.SetFreeTimingAuto(v) T.free.TimingAuto = (v == true) end
-	function API.SetVipRangeAuto(v) T.vip.RangeAuto = false end
-	function API.SetVipTimingAuto(v) T.vip.TimingAuto = false end
+	function API.SetVipRangeAuto(v) T.vip.RangeAuto = (v == true) end
+	function API.SetVipTimingAuto(v) T.vip.TimingAuto = (v == true) end
 	function API.SetVipMode(m) if VIP_MODES[m] then T.vip.Mode = m end end
 	function API.SetVipRange(v) T.vip.Range = math.clamp(tonumber(v) or 5, 1, 30) end
 	function API.SetVipTiming(ms) T.vip.TimingMs = math.clamp(tonumber(ms) or 180, 0, 400) end
@@ -24403,9 +24429,38 @@ function HV.buildSurvivor()
 	local ProximityPromptService = game:GetService("ProximityPromptService")
 	local rawSpawn = task.spawn
 
+	-- Killer CD Tracker (Free)
+	print("[HanxHub] Building Killer CD Tracker section...")
+	local killerCDSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "KILLER CD TRACKER")
+	print("[HanxHub] Killer CD section created:", killerCDSec ~= nil)
+	HV.addFeatureRow(killerCDSec, {
+		Title = "Killer CD Tracker",
+		Subtitle = "Track killer skill cooldowns • FREE",
+		Icon = "clock",
+		Key = "Survivor / KillerCD",
+		Vip = false,
+		SyncKey = "KillerCDEnable",
+		GetState = function() return HV.FeatureState.KillerCDEnable == true end,
+		OnToggle = function(v)
+			HV.FeatureState.KillerCDEnable = (v == true)
+			if v then
+				if not HV._killerCDGui then
+					HV._killerCDGui = HV.createKillerCDGui()
+				end
+				if HV._killerCDGui then HV._killerCDGui.Enabled = true end
+			else
+				if HV._killerCDGui then HV._killerCDGui.Enabled = false end
+			end
+		end,
+		Controls = {
+			{ Type = "toggle", Label = "Minimize", Default = false, Key = "Survivor / KillerCDMin",
+			  GetState = function() return HV.FeatureState.KillerCDMin == true end },
+		},
+	})
+
 	-- MOONWALK (Hanx) - di tab Survivor
-	local moveSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "MOVEMENT")
-	HV.addFeatureRow(moveSec, {
+	local mw2Sec = HV.sectionCard(HV.GUIRefs.LeftColumn, "MOONWALK V2")
+	HV.addFeatureRow(mw2Sec, {
 		Title = "Moonwalk V2",
 		Subtitle = "Moonwalk glitch V2 + floating button • FREE",
 		Icon = "fast-forward",
@@ -24421,7 +24476,8 @@ function HV.buildSurvivor()
 			  GetState = function() return (HV.HanxMoonwalk and HV.HanxMoonwalk.V2 and HV.HanxMoonwalk.V2.Float ~= nil) end },
 		},
 	})
-	HV.addFeatureRow(moveSec, {
+	local mw1Sec = HV.sectionCard(HV.GUIRefs.LeftColumn, "MOONWALK V1")
+	HV.addFeatureRow(mw1Sec, {
 		Title = "Moonwalk V1",
 		Subtitle = "Classic moonwalk (B key) • FREE",
 		Icon = "rotate-ccw",
@@ -24490,6 +24546,21 @@ function HV.buildSurvivor()
 		HV.FeatureState.AutoParryFreeTimingAuto = (v == true)
 		if HanxAutoParry then HanxAutoParry.SetFreeTimingAuto(HV.FeatureState.AutoParryFreeTimingAuto) end
 	end
+	HV.Callbacks["Survivor / KillerCD"] = function(v)
+		HV.FeatureState.KillerCDEnable = (v == true)
+		if v then
+			if not HV._killerCDGui then
+				HV._killerCDGui = HV.createKillerCDGui()
+			end
+			if HV._killerCDGui then HV._killerCDGui.Enabled = true end
+		else
+			if HV._killerCDGui then HV._killerCDGui.Enabled = false end
+		end
+	end
+	HV.Callbacks["Survivor / KillerCDMin"] = function(v)
+		HV.FeatureState.KillerCDMin = (v == true)
+	end
+
 	HV.Callbacks["Survivor / AutoParryFree"] = function(v)
 		local want = (v == true)
 		if want then
@@ -26798,6 +26869,321 @@ function HV.buildSurvivor()
 	end
 
 
+	-- Killer CD Tracker GUI
+	function HV.createKillerCDGui()
+		local GuiParent = HV.GUIParent or HV.CoreGui or PlayerGui
+		local old = GuiParent:FindFirstChild("HanxKillerCD")
+		if old then old:Destroy() end
+		
+		local sg = Instance.new("ScreenGui")
+		sg.Name = "HanxKillerCD"
+		sg.ResetOnSpawn = false
+		sg.Enabled = false
+		sg.Parent = GuiParent
+		
+		local minimized = false
+		local frame = Instance.new("Frame")
+		frame.Size = UDim2.fromOffset(140, 0)
+		frame.AutomaticSize = Enum.AutomaticSize.Y
+		frame.Position = UDim2.new(0.5, -70, 0, 8)
+		frame.BackgroundColor3 = Color3.fromRGB(10, 10, 16)
+		frame.BackgroundTransparency = 0.08
+		frame.BorderSizePixel = 0
+		frame.Parent = sg
+		
+		local corner = Instance.new("UICorner")
+		corner.CornerRadius = UDim.new(0, 8)
+		corner.Parent = frame
+		
+		local stroke = Instance.new("UIStroke")
+		stroke.Color = Color3.fromRGB(120, 40, 40)
+		stroke.Thickness = 1
+		stroke.Transparency = 0.5
+		stroke.Parent = frame
+		
+		local pad = Instance.new("UIPadding")
+		pad.PaddingTop = UDim.new(0, 6)
+		pad.PaddingBottom = UDim.new(0, 6)
+		pad.PaddingLeft = UDim.new(0, 8)
+		pad.PaddingRight = UDim.new(0, 8)
+		pad.Parent = frame
+		
+		local layout = Instance.new("UIListLayout")
+		layout.SortOrder = Enum.SortOrder.LayoutOrder
+		layout.Padding = UDim.new(0, 3)
+		layout.Parent = frame
+		
+		local headerRow = Instance.new("Frame")
+		headerRow.Size = UDim2.new(1, 0, 0, 16)
+		headerRow.BackgroundTransparency = 1
+		headerRow.LayoutOrder = 1
+		headerRow.Parent = frame
+		
+		local header = Instance.new("TextLabel")
+		header.Size = UDim2.new(1, -20, 1, 0)
+		header.BackgroundTransparency = 1
+		header.TextColor3 = Color3.fromRGB(255, 255, 255)
+		header.TextSize = 11
+		header.Font = Enum.Font.GothamBold
+		header.TextXAlignment = Enum.TextXAlignment.Left
+		header.Text = "Killer"
+		header.Parent = headerRow
+		
+		local minBtn = Instance.new("TextButton")
+		minBtn.Size = UDim2.fromOffset(16, 16)
+		minBtn.Position = UDim2.new(1, -16, 0, 0)
+		minBtn.BackgroundTransparency = 1
+		minBtn.Text = "−"
+		minBtn.TextColor3 = Color3.fromRGB(150, 150, 160)
+		minBtn.TextSize = 14
+		minBtn.Font = Enum.Font.GothamBold
+		minBtn.Parent = headerRow
+		
+		local rows = {}
+		local currentRows = {}
+		
+		local function makeRow(name, order)
+			local row = Instance.new("Frame")
+			row.Size = UDim2.new(1, 0, 0, 16)
+			row.BackgroundTransparency = 1
+			row.LayoutOrder = order
+			row.Parent = frame
+			
+			local dot = Instance.new("Frame")
+			dot.Size = UDim2.fromOffset(6, 6)
+			dot.Position = UDim2.fromOffset(2, 5)
+			dot.BackgroundColor3 = Color3.fromRGB(80, 220, 80)
+			dot.BorderSizePixel = 0
+			dot.Parent = row
+			local dc = Instance.new("UICorner")
+			dc.CornerRadius = UDim.new(1, 0)
+			dc.Parent = dot
+			
+			local nameLbl = Instance.new("TextLabel")
+			nameLbl.Size = UDim2.new(0.55, -12, 1, 0)
+			nameLbl.Position = UDim2.fromOffset(12, 0)
+			nameLbl.BackgroundTransparency = 1
+			nameLbl.Text = name
+			nameLbl.TextSize = 10
+			nameLbl.Font = Enum.Font.GothamMedium
+			nameLbl.TextColor3 = Color3.fromRGB(170, 170, 180)
+			nameLbl.TextXAlignment = Enum.TextXAlignment.Left
+			nameLbl.Parent = row
+			
+			local statusLbl = Instance.new("TextLabel")
+			statusLbl.Size = UDim2.new(0.45, 0, 1, 0)
+			statusLbl.Position = UDim2.new(0.55, 0, 0, 0)
+			statusLbl.BackgroundTransparency = 1
+			statusLbl.Text = "Ready"
+			statusLbl.TextSize = 10
+			statusLbl.Font = Enum.Font.GothamBold
+			statusLbl.TextColor3 = Color3.fromRGB(80, 220, 80)
+			statusLbl.TextXAlignment = Enum.TextXAlignment.Right
+			statusLbl.Parent = row
+			
+			rows[name] = { status = statusLbl, dot = dot }
+			currentRows[name] = row
+			return row
+		end
+		
+		local dragging, dragStart, startPos = false, nil, nil
+		frame.InputBegan:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = true
+				dragStart = input.Position
+				startPos = frame.Position
+			end
+		end)
+		frame.InputEnded:Connect(function(input)
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				dragging = false
+			end
+		end)
+		HV.UserInputService.InputChanged:Connect(function(input)
+			if dragging and (input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch) then
+				local delta = input.Position - dragStart
+				frame.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+			end
+		end)
+		
+		minBtn.MouseButton1Click:Connect(function()
+			minimized = not minimized
+			minBtn.Text = minimized and "+" or "−"
+			for _, row in pairs(currentRows) do
+				row.Visible = not minimized
+			end
+		end)
+		
+		local skillCD = {}
+		local skillActive = {}
+		local SKILL_ANIMS = {
+			["75613723058031"] = { name = "Kentut", cd = 26 },
+			["100014992013740"] = { name = "Slash", cd = 28 },
+			["88848807662765"] = { name = "Leap", cd = 24 },
+			["98163597193511"] = { name = "Mark", cd = 16 },
+			["134450878841800"] = { name = "Rantai", cd = 46 },
+		}
+		
+		local function triggerCD(skill, duration)
+			skillActive[skill] = false
+			skillCD[skill] = os.clock() + duration
+		end
+		
+		local function findKiller()
+			for _, p in ipairs(Players:GetPlayers()) do
+				if p ~= LP and p.Team and string.find(string.lower(p.Team.Name), "killer") then
+					return p
+				end
+			end
+			return nil
+		end
+		
+		local function getKillerType(player)
+			if not player then return nil end
+			local rs = game:GetService("ReplicatedStorage")
+			local killers = rs:FindFirstChild("Killers")
+			if killers then
+				for _, folder in ipairs(killers:GetChildren()) do
+					if folder:IsA("Folder") and not string.match(folder.Name, "!") then
+						local name = string.lower(folder.Name)
+						for _, val in pairs(player:GetAttributes()) do
+							if type(val) == "string" and string.lower(val) == name then
+								return name
+							end
+						end
+						local char = player.Character
+						if char then
+							for _, val in pairs(char:GetAttributes()) do
+								if type(val) == "string" and string.lower(val) == name then
+									return name
+								end
+							end
+						end
+					end
+				end
+			end
+			return nil
+		end
+		
+		local function getKillerKey(kType)
+			if not kType then return nil end
+			if string.find(kType, "abys") then return "ABYS" end
+			if string.find(kType, "hidden") then return "HIDDEN" end
+			if string.find(kType, "slasher") then return "SLASHER" end
+			if string.find(kType, "veil") then return "VEIL" end
+			if string.find(kType, "butcher") or string.find(kType, "bucther") then return "BUTCHER" end
+			return nil
+		end
+		
+		local hooked = {}
+		local function watchKiller(player)
+			if hooked[player] then return end
+			local char = player.Character
+			if not char then return end
+			local hum = char:FindFirstChildOfClass("Humanoid")
+			local anim = hum and hum:FindFirstChildOfClass("Animator")
+			if not anim then return end
+			hooked[player] = true
+			anim.AnimationPlayed:Connect(function(track)
+				local id = string.match(tostring(track.Animation and track.Animation.AnimationId or ""), "%d+")
+				if id and SKILL_ANIMS[id] then
+					local s = SKILL_ANIMS[id]
+					triggerCD(s.name, s.cd)
+				end
+			end)
+			char.AttributeChanged:Connect(function(attr)
+				if attr == "LakeMist" then
+					local val = char:GetAttribute("LakeMist")
+					if val == true then
+						skillActive["LakeMist"] = true
+						skillCD["LakeMist"] = 0
+					elseif val == false and skillActive["LakeMist"] then
+						triggerCD("LakeMist", 30)
+					end
+				elseif attr == "PursuitStartup" then
+					if char:GetAttribute("PursuitStartup") == true then
+						triggerCD("Kretek", 80)
+					end
+				elseif attr == "special" then
+					if char:GetAttribute("special") == false then
+						triggerCD("SpearPasif", 45)
+					end
+				end
+			end)
+		end
+		
+		local function clearRows()
+			for _, row in pairs(currentRows) do
+				if row and row.Parent then row:Destroy() end
+			end
+			currentRows = {}
+			rows = {}
+		end
+		
+		local function setupRows(kKey)
+			clearRows()
+			local skills = {}
+			if kKey == "ABYS" then
+				skills = { "Kentut", "Slash" }
+			elseif kKey == "HIDDEN" then
+				skills = { "Leap", "Mark" }
+			elseif kKey == "SLASHER" then
+				skills = { "LakeMist", "Kretek" }
+			elseif kKey == "VEIL" then
+				skills = { "Spear" }
+			elseif kKey == "BUTCHER" then
+				skills = { "Rantai" }
+			end
+			for i, name in ipairs(skills) do
+				makeRow(name, i + 1)
+			end
+		end
+		
+		local lastKey = nil
+		RunService.Heartbeat:Connect(function()
+			if not sg.Enabled then return end
+			local killer = findKiller()
+			if killer then
+				watchKiller(killer)
+				header.Text = killer.DisplayName
+				local kType = getKillerType(killer)
+				local kKey = getKillerKey(kType)
+				if kKey ~= lastKey then
+					lastKey = kKey
+					setupRows(kKey)
+				end
+				for name, data in pairs(rows) do
+					local lbl, dot = data.status, data.dot
+					if skillActive[name] then
+						lbl.Text = "AKTIF"
+						lbl.TextColor3 = Color3.fromRGB(255, 200, 50)
+						dot.BackgroundColor3 = Color3.fromRGB(255, 200, 50)
+					else
+						local endT = skillCD[name] or 0
+						local rem = math.ceil(endT - os.clock())
+						if rem > 0 then
+							lbl.Text = rem .. "s"
+							lbl.TextColor3 = Color3.fromRGB(255, 70, 70)
+							dot.BackgroundColor3 = Color3.fromRGB(255, 70, 70)
+						else
+							lbl.Text = "Ready"
+							lbl.TextColor3 = Color3.fromRGB(80, 220, 80)
+							dot.BackgroundColor3 = Color3.fromRGB(80, 220, 80)
+						end
+					end
+				end
+			else
+				header.Text = "No Killer"
+				if lastKey then
+					lastKey = nil
+					clearRows()
+				end
+			end
+		end)
+		
+		return sg
+	end
+
 	-- UI Cards (semua default OFF, kolom kiri = FREE, kolom kanan = VIP)
 	local apVipSec = HV.sectionCard(HV.GUIRefs.RightColumn, "AUTO PARRY (VIP)")
 	HV.addFeatureRow(apVipSec, {
@@ -26914,7 +27300,8 @@ function HV.buildSurvivor()
 		},
 	})
 
-	HV.addFeatureRow(moveSec, {
+	local autoRunSec = HV.sectionCard(HV.GUIRefs.LeftColumn, "AUTO RUN")
+	HV.addFeatureRow(autoRunSec, {
 		Title = "Auto Run (PC Only)",
 		Subtitle = "PC only: hold LeftShift. Not for mobile — do not turn on on phone. • FREE",
 		Icon = "footprints",
@@ -27314,7 +27701,10 @@ function HV.buildSurvivor()
 	HV.addModuleRow({ noFallSec }, { fakePerkSec })
 	HV.addModuleRow({ genFreeSec }, { palletSec })
 	HV.addModuleRow({}, { trapSec })
-	HV.addModuleRow({ moveSec }, {})
+	HV.addModuleRow({ killerCDSec }, {})
+	HV.addModuleRow({ mw2Sec }, {})
+	HV.addModuleRow({ mw1Sec }, {})
+	HV.addModuleRow({ autoRunSec }, {})
 end
 
 -- Navigasi + UI floating + event runtime dibungkus fungsi sendiri agar local register
@@ -29047,16 +29437,24 @@ function HV.announcementCheck()
 	end
 	HV.announceSeen[key] = true
 	HV.announcementWriteSeen(key)
-	-- Begitu notifikasi muncul: catat pemain di server dan aktifkan VIP 1 hari
-	-- di latar belakang (kalau sudah ada sisa VIP, ditambah 1 hari).
+	-- Begitu notifikasi muncul: catat pemain di server.
+	-- VIP 1 hari otomatis hanya diberikan kalau saklar auto_vip di pengumuman aktif.
 	task.spawn(function()
-		local ok, res = HV.supabaseRpc("hanx_claim_announcement_vip", {
-			p_id = data.id,
-			p_user_id = tostring(LocalPlayer.UserId),
-			p_username = tostring(LocalPlayer.Name),
-		})
-		if ok and type(res) == "table" and res.ok == true and res.already ~= true then
-			pcall(HV.restoreSavedVipIfValid)
+		if data.auto_vip == true then
+			local ok, res = HV.supabaseRpc("hanx_claim_announcement_vip", {
+				p_id = data.id,
+				p_user_id = tostring(LocalPlayer.UserId),
+				p_username = tostring(LocalPlayer.Name),
+			})
+			if ok and type(res) == "table" and res.ok == true and res.already ~= true then
+				pcall(HV.restoreSavedVipIfValid)
+			end
+		else
+			HV.supabaseRpc("hanx_mark_announcement_seen", {
+				p_id = data.id,
+				p_user_id = tostring(LocalPlayer.UserId),
+				p_username = tostring(LocalPlayer.Name),
+			})
 		end
 	end)
 	HV.announcementShow(data)
