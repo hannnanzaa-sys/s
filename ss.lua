@@ -19579,10 +19579,10 @@ HanxAutoParry = (function()
 	-- Deteksi animasi serangan di awal (tp < 0.1), fire langsung
 	-- Tidak fire kalau killer tidak serang
 	local fastParryCooldown = 0
-	local FAST_RANGE = 8
-	local FAST_AIMDOT = 0.3
+	local FAST_RANGE = 10 -- lebih jauh
+	local FAST_AIMDOT = 0.15 -- lebih longgar
 	local FAST_COOLDOWN = 0.3 -- lebih cepat
-	local FAST_TP_MAX = 0.2 -- deteksi lebih awal
+	local FAST_TP_MAX = 0.35 -- lebih longgar, kurang miss
 
 	task.spawn(function()
 		while true do
