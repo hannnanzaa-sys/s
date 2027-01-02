@@ -18584,8 +18584,8 @@ HanxAutoParry = (function()
 		if carried then
 			faceTarget = nil
 		end
-		-- killer udah dalam 8 stud: kunci hadap duluan, sebelum animasi serangan nyampe
-		if API.Enabled and not carried and hrp and hum and hum.Health > 0 then
+		-- killer udah dalam 8 stud: kunci hadap duluan (hanya jika Fokus Killer ON)
+		if API.Enabled and HV.FeatureState.AutoParryFocus == true and not carried and hrp and hum and hum.Health > 0 then
 			for _, e in ipairs(HV.getKillers()) do
 				if e.hrp and e.hrp.Parent and (e.hrp.Position - hrp.Position).Magnitude <= 8 then
 					faceTarget = e.hrp
