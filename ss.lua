@@ -19307,10 +19307,24 @@ HanxAutoParry = (function()
 					DBG.RangeBonus = closeBonus
 					local effGap = gap - closeBonus
 					local farTrack = gap > FAR_TRACK_GAP
-					-- hadap killer hanya jika Fokus Killer ON
+					-- hadap killer hanya jika Fokus Killer ON DAN ada animasi serangan
 					if HV.FeatureState.AutoParryFocus == true and not farTrack and gap <= 12 then
-						faceTarget = kHRP
-						faceUntil = os.clock() + 0.3
+						local hum2 = char:FindFirstChildOfClass("Humanoid")
+						local anim2 = hum2 and hum2:FindFirstChildOfClass("Animator")
+						local attacking = false
+						if anim2 then
+							for _, t in ipairs(anim2:GetPlayingAnimationTracks()) do
+								local isPlay, tp2 = readTrack(t)
+								if isPlay and tp2 < 0.5 then
+									local id2 = string.match(tostring(t.Animation and t.Animation.AnimationId or ""), "%d+") or ""
+									if IsAttackAnim(id2) then attacking = true; break end
+								end
+							end
+						end
+						if attacking then
+							faceTarget = kHRP
+							faceUntil = os.clock() + 0.3
+						end
 					end
 					local vipStrict = (activeTier() == "vip")
 					local confirmWait = rule.FakeConfirmSec or 0
