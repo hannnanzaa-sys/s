@@ -19510,7 +19510,7 @@ HanxAutoParry = (function()
 	local FAST_RANGE = 8
 	local FAST_AIMDOT = 0.3
 	local FAST_COOLDOWN = 0.3 -- lebih cepat
-	local FAST_TP_MAX = 0.25 -- deteksi lebih awal, fire langsung
+	local FAST_TP_MAX = 0.4 -- lebih agresif untuk HP
 
 	task.spawn(function()
 		while true do
@@ -19589,7 +19589,7 @@ HanxAutoParry = (function()
 					end
 				end)
 			end
-			task.wait(0.033) -- ~30fps, ringan untuk HP
+			task.wait(0.02) -- ~50fps, lebih responsif
 		end
 	end)
 
