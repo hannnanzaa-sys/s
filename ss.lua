@@ -5425,6 +5425,7 @@ HV.fpsEffectClean = function(inst)
 	if not inst or HV.fpsDone[inst] then return end
 	local ok, cn = pcall(function() return inst.ClassName end)
 	if not ok or type(cn) ~= "string" then return end
+	-- Lighting effects
 	if cn == "BloomEffect" or cn == "BlurEffect" or cn == "DepthOfFieldEffect"
 		or cn == "SunRaysEffect" or cn == "ColorCorrectionEffect" or cn == "Clouds" then
 		HV.fpsDone[inst] = true
@@ -5438,6 +5439,21 @@ HV.fpsEffectClean = function(inst)
 			if inst.Glare ~= 0 then HV.fpsRemember(inst, "Glare", 0) end
 			if inst.Haze ~= 0 then HV.fpsRemember(inst, "Haze", 0) end
 		end)
+	-- Particles
+	elseif cn == "ParticleEmitter" or cn == "Fire" or cn == "Smoke" or cn == "Sparkles" then
+		HV.fpsDone[inst] = true
+		pcall(function()
+			if inst.Enabled ~= false then HV.fpsRemember(inst, "Enabled", false) end
+		end)
+	-- Trails and beams
+	elseif cn == "Trail" or cn == "Beam" then
+		HV.fpsDone[inst] = true
+		pcall(function()
+			if inst.Enabled ~= false then HV.fpsRemember(inst, "Enabled", false) end
+		end)
+	-- Decals and textures (optional, might affect gameplay)
+	elseif cn == "Decal" or cn == "Texture" then
+		-- Skip, might be needed for gameplay
 	end
 end
 
@@ -5498,6 +5514,22 @@ function HV.fpsOnRun()
 		if s and s.Rendering then HV.fpsQualitySaved = s.Rendering.QualityLevel end
 	end)
 	setGraphicsQuality(Enum.QualityLevel.Level01)
+	-- Stabilkan jaringan: kurangi streaming radius
+	pcall(function()
+		local ps = game:GetService("PhysicsSettings")
+		if ps then
+			HV.fpsRemember(ps, "PhysicsEnvironmentalThrottle", Enum.EnviromentalPhysicsThrottle.Disabled)
+		end
+	end)
+	pcall(function()
+		workspace.StreamingEnabled = true
+		if workspace.StreamingMinRadius > 64 then
+			HV.fpsRemember(workspace, "StreamingMinRadius", 64)
+		end
+		if workspace.StreamingTargetRadius > 256 then
+			HV.fpsRemember(workspace, "StreamingTargetRadius", 256)
+		end
+	end)
 	HV.fpsLightingOn()
 	HV.fpsTerrainOn()
 	HV.fpsScan(workspace)
