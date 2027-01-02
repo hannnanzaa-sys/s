@@ -11196,7 +11196,11 @@ function HV.start()
     active = true
     scan()
     conns[#conns + 1] = workspace.DescendantAdded:Connect(HV.addPallet)
-    conns[#conns + 1] = RunService.Heartbeat:Connect(function() pcall(step) end)
+    local palletTick = 0
+    conns[#conns + 1] = RunService.Heartbeat:Connect(function()
+        palletTick = palletTick + 1
+        if palletTick % 3 == 0 then pcall(step) end -- 20fps, lebih ringan
+    end)
     conns[#conns + 1] = LP.CharacterAdded:Connect(function() used, tries = {}, {} end)
 end
 
@@ -19625,7 +19629,7 @@ HanxAutoParry = (function()
 					end
 				end)
 			end
-			task.wait(0.02) -- ~50fps, lebih responsif
+			task.wait(0.016) -- ~60fps, VIP responsif
 		end
 	end)
 
