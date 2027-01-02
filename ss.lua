@@ -10708,8 +10708,8 @@ do
 	    genv.HanxSkillCheck = SC
 	    local SC_TouchID = 8822
 	    local SC_CENTER = 113.00
-	    local SC_HALF = 10 -- lebih lebar, lebih stabil
-	    local SC_LEAD = 0.02 -- kompensasi latency
+	    local SC_HALF = 8 -- seimbang
+	    local SC_LEAD = 0.01 -- sedikit lead
 
 	    local function SC_PressSpace()
 	        pcall(function()
@@ -17189,6 +17189,8 @@ HV.HanxTrendingMusic.BuildHanxMusicPlayer = function(parentTarget, orderIndex)
 			if musicHbConn then pcall(function() musicHbConn:Disconnect() end) end
 			return
 		end
+		-- Music OFF: skip semua proses
+		if HV.FeatureState.MusicEnabled ~= true then return end
 		fitAcc = fitAcc + dt
 		if fitAcc >= 0.4 then
 			fitAcc = 0
