@@ -19307,8 +19307,8 @@ HanxAutoParry = (function()
 					DBG.RangeBonus = closeBonus
 					local effGap = gap - closeBonus
 					local farTrack = gap > FAR_TRACK_GAP
-					-- killer udah dekat (<= 12 stud): kunci hadap ke dia walau Fokus Killer mati
-					if not farTrack and gap <= 12 then
+					-- hadap killer hanya jika Fokus Killer ON
+					if HV.FeatureState.AutoParryFocus == true and not farTrack and gap <= 12 then
 						faceTarget = kHRP
 						faceUntil = os.clock() + 0.3
 					end
