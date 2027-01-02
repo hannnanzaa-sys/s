@@ -13725,6 +13725,28 @@ function HV.ensureObjectCache()
 	end
 end
 
+-- Reset cache saat masuk game baru (lobby -> game)
+local lastMap = nil
+task.spawn(function()
+	while not HV.unloaded do
+		local map = HV.Workspace:FindFirstChild("Map")
+		if map ~= lastMap then
+			lastMap = map
+			if map then
+				-- Map baru muncul, reset cache
+				HV.HanxFullVisuals.CacheReady = false
+				HV.HanxFullVisuals.CachedPallet = {}
+				HV.HanxFullVisuals.CachedSCP = {}
+				HV.HanxFullVisuals.CachedBearTrap = {}
+				HV.HanxFullVisuals.CachedVault = {}
+				pcall(HV.clearPlayerESP)
+			end
+		end
+		task.wait(1)
+	end
+end)
+
+
 -- Default NYALA. Pallet asli punya PalletPoint / PalletPointSlide di induknya
 -- (sama seperti definisi pallet di Auto Pallet), hiasan rak gudang tidak.
 -- Matikan dengan getgenv().HanxPalletNeedPoint = false sebelum menjalankan hub.
