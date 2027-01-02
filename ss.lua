@@ -19550,7 +19550,7 @@ HanxAutoParry = (function()
 	local FAST_RANGE = 8
 	local FAST_AIMDOT = 0.3
 	local FAST_COOLDOWN = 0.3 -- lebih cepat
-	local FAST_TP_MAX = 0.4 -- lebih agresif untuk HP
+	local FAST_TP_MAX = 0.2 -- deteksi lebih awal
 
 	task.spawn(function()
 		while true do
@@ -19629,7 +19629,7 @@ HanxAutoParry = (function()
 					end
 				end)
 			end
-			task.wait(0.016) -- ~60fps, VIP responsif
+			task.wait(0.02) -- ~50fps
 		end
 	end)
 
@@ -23493,9 +23493,11 @@ HanxAntiSlowVault = (function()
 		API.On = on
 		local cs = game:GetService("CollectionService")
 		if on then
+			local removed = 0
 			for _, v in ipairs(cs:GetTagged("SlowVault")) do
-				pcall(function() cs:RemoveTag(v, "SlowVault") end)
+				pcall(function() cs:RemoveTag(v, "SlowVault"); removed = removed + 1 end)
 			end
+			print("[AntiSlowVault] Removed " .. removed .. " tags")
 			if API.TagConn then pcall(function() API.TagConn:Disconnect() end) end
 			API.TagConn = cs:GetInstanceAddedSignal("SlowVault"):Connect(function(inst)
 				if API.On then pcall(function() cs:RemoveTag(inst, "SlowVault") end) end
@@ -23503,7 +23505,8 @@ HanxAntiSlowVault = (function()
 		else
 			if API.TagConn then pcall(function() API.TagConn:Disconnect() end); API.TagConn = nil end
 		end
-		applyForceFast(on)
+		local ok = pcall(applyForceFast, on)
+		print("[AntiSlowVault] Hook: " .. tostring(ok) .. " | Mod: " .. tostring(API.Mod ~= nil))
 	end
 
 	HV.SharedEnv.HanxAntiSlowVault = API
